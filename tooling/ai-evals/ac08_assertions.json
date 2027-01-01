@@ -1,0 +1,3941 @@
+[
+  {
+    "scenario": "AC08-01",
+    "revision": "e40fb824c6c5bf505e17a482b51d5a1a9e889f9b66e901afc2bf92c153b2da77",
+    "contract": "C08-09",
+    "observer": "Referenced display and original selection across weekdays",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "'Corso musica' not in answer",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-01",
+    "revision": "e40fb824c6c5bf505e17a482b51d5a1a9e889f9b66e901afc2bf92c153b2da77",
+    "contract": "C08-09",
+    "observer": "Referenced display and original selection across weekdays",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "'15:00' in answer",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-01",
+    "revision": "e40fb824c6c5bf505e17a482b51d5a1a9e889f9b66e901afc2bf92c153b2da77",
+    "contract": "C08-09",
+    "observer": "Referenced display and original selection across weekdays",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "'Nessuna prenotazione' in answer",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-01",
+    "revision": "e40fb824c6c5bf505e17a482b51d5a1a9e889f9b66e901afc2bf92c153b2da77",
+    "contract": "C08-09",
+    "observer": "Referenced display and original selection across weekdays",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "expected_text in selected_answer",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-01",
+    "revision": "e40fb824c6c5bf505e17a482b51d5a1a9e889f9b66e901afc2bf92c153b2da77",
+    "contract": "C08-09",
+    "observer": "Reordered surfaces retain their own choice",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_reordered_view_selects_the_same_series_on_another_weekday",
+    "function_sha256": "4ad7a34b1ee2ab65315d0d2be5d79c60ff784d24a3643f6a9a2826f8c86110f5",
+    "expression": "(shown.index('fotografia') < shown.index('legno')) is normal",
+    "variants": 2,
+    "parameters": [
+      "2792afda065809a5fb3382eab2e229efe63b8af8085f0bbaf0288621de0c9dde",
+      "a76592432f45f28d156a013bb17110c06c4729d4e01ef5748d53d4ce7d27686f"
+    ]
+  },
+  {
+    "scenario": "AC08-01",
+    "revision": "e40fb824c6c5bf505e17a482b51d5a1a9e889f9b66e901afc2bf92c153b2da77",
+    "contract": "C08-09",
+    "observer": "Reordered surfaces retain their own choice",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_reordered_view_selects_the_same_series_on_another_weekday",
+    "function_sha256": "4ad7a34b1ee2ab65315d0d2be5d79c60ff784d24a3643f6a9a2826f8c86110f5",
+    "expression": "'2090-03-10' in message",
+    "variants": 2,
+    "parameters": [
+      "2792afda065809a5fb3382eab2e229efe63b8af8085f0bbaf0288621de0c9dde",
+      "a76592432f45f28d156a013bb17110c06c4729d4e01ef5748d53d4ce7d27686f"
+    ]
+  },
+  {
+    "scenario": "AC08-01",
+    "revision": "e40fb824c6c5bf505e17a482b51d5a1a9e889f9b66e901afc2bf92c153b2da77",
+    "contract": "C08-09",
+    "observer": "Reordered surfaces retain their own choice",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_reordered_view_selects_the_same_series_on_another_weekday",
+    "function_sha256": "4ad7a34b1ee2ab65315d0d2be5d79c60ff784d24a3643f6a9a2826f8c86110f5",
+    "expression": "label in message",
+    "variants": 2,
+    "parameters": [
+      "2792afda065809a5fb3382eab2e229efe63b8af8085f0bbaf0288621de0c9dde",
+      "a76592432f45f28d156a013bb17110c06c4729d4e01ef5748d53d4ce7d27686f"
+    ]
+  },
+  {
+    "scenario": "AC08-01",
+    "revision": "e40fb824c6c5bf505e17a482b51d5a1a9e889f9b66e901afc2bf92c153b2da77",
+    "contract": "C08-09",
+    "observer": "Reordered surfaces retain their own choice",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_reordered_view_selects_the_same_series_on_another_weekday",
+    "function_sha256": "4ad7a34b1ee2ab65315d0d2be5d79c60ff784d24a3643f6a9a2826f8c86110f5",
+    "expression": "other not in message",
+    "variants": 2,
+    "parameters": [
+      "2792afda065809a5fb3382eab2e229efe63b8af8085f0bbaf0288621de0c9dde",
+      "a76592432f45f28d156a013bb17110c06c4729d4e01ef5748d53d4ce7d27686f"
+    ]
+  },
+  {
+    "scenario": "AC08-01",
+    "revision": "e40fb824c6c5bf505e17a482b51d5a1a9e889f9b66e901afc2bf92c153b2da77",
+    "contract": "C08-09",
+    "observer": "Reordered surfaces retain their own choice",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_reordered_view_selects_the_same_series_on_another_weekday",
+    "function_sha256": "4ad7a34b1ee2ab65315d0d2be5d79c60ff784d24a3643f6a9a2826f8c86110f5",
+    "expression": "'Nessuna prenotazione o modifica' in message",
+    "variants": 2,
+    "parameters": [
+      "2792afda065809a5fb3382eab2e229efe63b8af8085f0bbaf0288621de0c9dde",
+      "a76592432f45f28d156a013bb17110c06c4729d4e01ef5748d53d4ce7d27686f"
+    ]
+  },
+  {
+    "scenario": "AC08-02",
+    "revision": "09a05f8f0a2fdba63c9c3a8cf3ea2d925c59f206d42fa218b5de5e2fad1a821e",
+    "contract": "C08-04",
+    "observer": "Ambiguity persists across views",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "'A quale elenco' in ambiguous['turns'][-1]['answer']",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-02",
+    "revision": "09a05f8f0a2fdba63c9c3a8cf3ea2d925c59f206d42fa218b5de5e2fad1a821e",
+    "contract": "C08-04",
+    "observer": "Ambiguity persists across views",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "duplicate.status_code == 409",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-02",
+    "revision": "09a05f8f0a2fdba63c9c3a8cf3ea2d925c59f206d42fa218b5de5e2fad1a821e",
+    "contract": "C08-09",
+    "observer": "No invented ordinal",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_orchestration.py",
+    "function": "test_followup_delta_is_instance_local_and_never_approves",
+    "function_sha256": "a5dc6ac3308949395eace6aa83455f2d0f7a5e287fb2e8e5210c91d4df880b46",
+    "expression": "conflict.state == ReferenceState.AMBIGUOUS",
+    "variants": 1,
+    "parameters": [
+      "2ed98e7fe9d4c4dbf074aee2ab240128a2f3494d14b347e18b964002741d3189"
+    ]
+  },
+  {
+    "scenario": "AC08-02",
+    "revision": "09a05f8f0a2fdba63c9c3a8cf3ea2d925c59f206d42fa218b5de5e2fad1a821e",
+    "contract": "C08-09",
+    "observer": "No invented ordinal",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_orchestration.py",
+    "function": "test_followup_delta_is_instance_local_and_never_approves",
+    "function_sha256": "a5dc6ac3308949395eace6aa83455f2d0f7a5e287fb2e8e5210c91d4df880b46",
+    "expression": "conflict.option is None",
+    "variants": 1,
+    "parameters": [
+      "2ed98e7fe9d4c4dbf074aee2ab240128a2f3494d14b347e18b964002741d3189"
+    ]
+  },
+  {
+    "scenario": "AC08-02",
+    "revision": "09a05f8f0a2fdba63c9c3a8cf3ea2d925c59f206d42fa218b5de5e2fad1a821e",
+    "contract": "C08-09",
+    "observer": "No invented ordinal",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_orchestration.py",
+    "function": "test_followup_delta_is_instance_local_and_never_approves",
+    "function_sha256": "a5dc6ac3308949395eace6aa83455f2d0f7a5e287fb2e8e5210c91d4df880b46",
+    "expression": "gone.state == ReferenceState.UNAVAILABLE",
+    "variants": 1,
+    "parameters": [
+      "2ed98e7fe9d4c4dbf074aee2ab240128a2f3494d14b347e18b964002741d3189"
+    ]
+  },
+  {
+    "scenario": "AC08-02",
+    "revision": "09a05f8f0a2fdba63c9c3a8cf3ea2d925c59f206d42fa218b5de5e2fad1a821e",
+    "contract": "C08-09",
+    "observer": "No invented ordinal",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_orchestration.py",
+    "function": "test_followup_delta_is_instance_local_and_never_approves",
+    "function_sha256": "a5dc6ac3308949395eace6aa83455f2d0f7a5e287fb2e8e5210c91d4df880b46",
+    "expression": "gone.option is None",
+    "variants": 1,
+    "parameters": [
+      "2ed98e7fe9d4c4dbf074aee2ab240128a2f3494d14b347e18b964002741d3189"
+    ]
+  },
+  {
+    "scenario": "AC08-03",
+    "revision": "35b503d8a8e27e0f7480f8f7aa1560e00d0e15eb58921c6d490194dc05ea3511",
+    "contract": "C08-09",
+    "observer": "Browser without a matching display receipt",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "'verificare l’ordine' in unproven['turns'][-1]['answer']",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-03",
+    "revision": "35b503d8a8e27e0f7480f8f7aa1560e00d0e15eb58921c6d490194dc05ea3511",
+    "contract": "C08-09",
+    "observer": "Only acknowledged positions",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_orchestration.py",
+    "function": "test_second_requires_current_authorized_display_order_and_material_basis",
+    "function_sha256": "3b964c70ce54b9a4e024b5d40529850f3dc6fb5e8bfea477254528f99537174d",
+    "expression": "ordinal(view, (ack, ack), 2, NOW, permitted=allowed) == c",
+    "variants": 1,
+    "parameters": [
+      "498a4276543e128876ed860261a1ca223f21139b2c57452efec58dd011fdd797"
+    ]
+  },
+  {
+    "scenario": "AC08-03",
+    "revision": "35b503d8a8e27e0f7480f8f7aa1560e00d0e15eb58921c6d490194dc05ea3511",
+    "contract": "C08-09",
+    "observer": "Only acknowledged positions",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_orchestration.py",
+    "function": "test_second_requires_current_authorized_display_order_and_material_basis",
+    "function_sha256": "3b964c70ce54b9a4e024b5d40529850f3dc6fb5e8bfea477254528f99537174d",
+    "expression": "ordinal(other, (ack,), 2, NOW, permitted=allowed) is None",
+    "variants": 1,
+    "parameters": [
+      "498a4276543e128876ed860261a1ca223f21139b2c57452efec58dd011fdd797"
+    ]
+  },
+  {
+    "scenario": "AC08-03",
+    "revision": "35b503d8a8e27e0f7480f8f7aa1560e00d0e15eb58921c6d490194dc05ea3511",
+    "contract": "C08-09",
+    "observer": "Only acknowledged positions",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_orchestration.py",
+    "function": "test_second_requires_current_authorized_display_order_and_material_basis",
+    "function_sha256": "3b964c70ce54b9a4e024b5d40529850f3dc6fb5e8bfea477254528f99537174d",
+    "expression": "ordinal(view, seen, 2, NOW, permitted=allowed) is None",
+    "variants": 1,
+    "parameters": [
+      "498a4276543e128876ed860261a1ca223f21139b2c57452efec58dd011fdd797"
+    ]
+  },
+  {
+    "scenario": "AC08-03",
+    "revision": "35b503d8a8e27e0f7480f8f7aa1560e00d0e15eb58921c6d490194dc05ea3511",
+    "contract": "C08-09",
+    "observer": "Only acknowledged positions",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_orchestration.py",
+    "function": "test_second_requires_current_authorized_display_order_and_material_basis",
+    "function_sha256": "3b964c70ce54b9a4e024b5d40529850f3dc6fb5e8bfea477254528f99537174d",
+    "expression": "ordinal(view, (ack,), 2, view.expires, permitted=allowed) is None",
+    "variants": 1,
+    "parameters": [
+      "498a4276543e128876ed860261a1ca223f21139b2c57452efec58dd011fdd797"
+    ]
+  },
+  {
+    "scenario": "AC08-03",
+    "revision": "35b503d8a8e27e0f7480f8f7aa1560e00d0e15eb58921c6d490194dc05ea3511",
+    "contract": "C08-09",
+    "observer": "Only acknowledged positions",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_orchestration.py",
+    "function": "test_second_requires_current_authorized_display_order_and_material_basis",
+    "function_sha256": "3b964c70ce54b9a4e024b5d40529850f3dc6fb5e8bfea477254528f99537174d",
+    "expression": "ordinal(view, (ack,), 2, NOW, permitted=frozenset({b})) is None",
+    "variants": 1,
+    "parameters": [
+      "498a4276543e128876ed860261a1ca223f21139b2c57452efec58dd011fdd797"
+    ]
+  },
+  {
+    "scenario": "AC08-04",
+    "revision": "0d717fa150fbf298957ef0ac64a8cba51b67ad8e6995df16357b3af454724890",
+    "contract": "C08-09",
+    "observer": "Interrupted spoken choice is not a displayed selection",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_orchestration.py",
+    "function": "test_interruption_during_first_option_repeats_only_authorized_choices",
+    "function_sha256": "37439756a8f438d5afc97ef5e60f517442008055cb08ddbac116bc56418655ad",
+    "expression": "result.state is ReferenceState.UNPROVEN",
+    "variants": 1,
+    "parameters": [
+      "d2a281045e5139e3ebb8324a5ff8e2fe92a3e2b0c2b13831d370447d82b462fc"
+    ]
+  },
+  {
+    "scenario": "AC08-04",
+    "revision": "0d717fa150fbf298957ef0ac64a8cba51b67ad8e6995df16357b3af454724890",
+    "contract": "C08-09",
+    "observer": "Interrupted spoken choice is not a displayed selection",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_orchestration.py",
+    "function": "test_interruption_during_first_option_repeats_only_authorized_choices",
+    "function_sha256": "37439756a8f438d5afc97ef5e60f517442008055cb08ddbac116bc56418655ad",
+    "expression": "result.option is None",
+    "variants": 1,
+    "parameters": [
+      "d2a281045e5139e3ebb8324a5ff8e2fe92a3e2b0c2b13831d370447d82b462fc"
+    ]
+  },
+  {
+    "scenario": "AC08-04",
+    "revision": "0d717fa150fbf298957ef0ac64a8cba51b67ad8e6995df16357b3af454724890",
+    "contract": "C08-09",
+    "observer": "Interrupted spoken choice is not a displayed selection",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_orchestration.py",
+    "function": "test_interruption_during_first_option_repeats_only_authorized_choices",
+    "function_sha256": "37439756a8f438d5afc97ef5e60f517442008055cb08ddbac116bc56418655ad",
+    "expression": "result.repeat == allowed",
+    "variants": 1,
+    "parameters": [
+      "d2a281045e5139e3ebb8324a5ff8e2fe92a3e2b0c2b13831d370447d82b462fc"
+    ]
+  },
+  {
+    "scenario": "AC08-05",
+    "revision": "d551976a5918e9d3a52f5a43047ebf943217de1f362686fb7f70edc6463306fe",
+    "contract": "C08-03",
+    "observer": "Deleted source never replaced with a namesake",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "'non risulta più' in retired['turns'][-1]['answer']",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-05",
+    "revision": "d551976a5918e9d3a52f5a43047ebf943217de1f362686fb7f70edc6463306fe",
+    "contract": "C08-03",
+    "observer": "Deleted source never replaced with a namesake",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "'sostitutivo' not in retired['turns'][-1]['answer']",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-05",
+    "revision": "d551976a5918e9d3a52f5a43047ebf943217de1f362686fb7f70edc6463306fe",
+    "contract": "C08-09",
+    "observer": "Withdrawn or incomplete presentation",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_orchestration.py",
+    "function": "test_followup_delta_is_instance_local_and_never_approves",
+    "function_sha256": "a5dc6ac3308949395eace6aa83455f2d0f7a5e287fb2e8e5210c91d4df880b46",
+    "expression": "gone.state == ReferenceState.UNAVAILABLE",
+    "variants": 1,
+    "parameters": [
+      "2ed98e7fe9d4c4dbf074aee2ab240128a2f3494d14b347e18b964002741d3189"
+    ]
+  },
+  {
+    "scenario": "AC08-05",
+    "revision": "d551976a5918e9d3a52f5a43047ebf943217de1f362686fb7f70edc6463306fe",
+    "contract": "C08-09",
+    "observer": "Withdrawn or incomplete presentation",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_orchestration.py",
+    "function": "test_followup_delta_is_instance_local_and_never_approves",
+    "function_sha256": "a5dc6ac3308949395eace6aa83455f2d0f7a5e287fb2e8e5210c91d4df880b46",
+    "expression": "gone.option is None",
+    "variants": 1,
+    "parameters": [
+      "2ed98e7fe9d4c4dbf074aee2ab240128a2f3494d14b347e18b964002741d3189"
+    ]
+  },
+  {
+    "scenario": "AC08-05",
+    "revision": "d551976a5918e9d3a52f5a43047ebf943217de1f362686fb7f70edc6463306fe",
+    "contract": "C08-09",
+    "observer": "Withdrawn or incomplete presentation",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_orchestration.py",
+    "function": "test_followup_delta_is_instance_local_and_never_approves",
+    "function_sha256": "a5dc6ac3308949395eace6aa83455f2d0f7a5e287fb2e8e5210c91d4df880b46",
+    "expression": "partial.state == ReferenceState.UNPROVEN",
+    "variants": 1,
+    "parameters": [
+      "2ed98e7fe9d4c4dbf074aee2ab240128a2f3494d14b347e18b964002741d3189"
+    ]
+  },
+  {
+    "scenario": "AC08-05",
+    "revision": "d551976a5918e9d3a52f5a43047ebf943217de1f362686fb7f70edc6463306fe",
+    "contract": "C08-09",
+    "observer": "Withdrawn or incomplete presentation",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_orchestration.py",
+    "function": "test_followup_delta_is_instance_local_and_never_approves",
+    "function_sha256": "a5dc6ac3308949395eace6aa83455f2d0f7a5e287fb2e8e5210c91d4df880b46",
+    "expression": "partial.option is None",
+    "variants": 1,
+    "parameters": [
+      "2ed98e7fe9d4c4dbf074aee2ab240128a2f3494d14b347e18b964002741d3189"
+    ]
+  },
+  {
+    "scenario": "AC08-06",
+    "revision": "4a4356590a047d18d5e33c01c29ca823024a208053451e5b3adf8dd60ee1a5a0",
+    "contract": "C08-01",
+    "observer": "Instance cannot alter fixed duration",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "'60 minuti' in duration['turns'][-1]['answer']",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-06",
+    "revision": "4a4356590a047d18d5e33c01c29ca823024a208053451e5b3adf8dd60ee1a5a0",
+    "contract": "C08-01",
+    "observer": "Instance cannot alter fixed duration",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "'45 minuti' in duration['turns'][-1]['answer']",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-06",
+    "revision": "4a4356590a047d18d5e33c01c29ca823024a208053451e5b3adf8dd60ee1a5a0",
+    "contract": "C08-04",
+    "observer": "Prior context remains unchanged",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "result.json()['timeline_changed'] == changed",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-06",
+    "revision": "4a4356590a047d18d5e33c01c29ca823024a208053451e5b3adf8dd60ee1a5a0",
+    "contract": "C08-04",
+    "observer": "Prior context remains unchanged",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "after_work['turns'][-1]['answer'] == before_work['turns'][-1]['answer']",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-07",
+    "revision": "535a271c0416c28697ab56a9c0c340df635ea980ee16091da62fded5d7e25642",
+    "contract": "C08-05",
+    "observer": "Sibling projection not part of active branch",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "not sibling.json()['timeline_changed']",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-07",
+    "revision": "535a271c0416c28697ab56a9c0c340df635ea980ee16091da62fded5d7e25642",
+    "contract": "C08-05",
+    "observer": "Sibling projection not part of active branch",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "sibling_view['turn'] == head",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-07",
+    "revision": "535a271c0416c28697ab56a9c0c340df635ea980ee16091da62fded5d7e25642",
+    "contract": "C08-05",
+    "observer": "Sibling projection not part of active branch",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "sibling_view['turn'] not in [row['id'] for row in response['turns']]",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-07",
+    "revision": "535a271c0416c28697ab56a9c0c340df635ea980ee16091da62fded5d7e25642",
+    "contract": "C08-09",
+    "observer": "Current branch resolution",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "(await client.post('presented', json=sibling_view, headers=phone)).status_code == 204",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-07",
+    "revision": "535a271c0416c28697ab56a9c0c340df635ea980ee16091da62fded5d7e25642",
+    "contract": "C08-09",
+    "observer": "Current branch resolution",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "not resumed.json()['timeline_changed']",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-07",
+    "revision": "535a271c0416c28697ab56a9c0c340df635ea980ee16091da62fded5d7e25642",
+    "contract": "C08-09",
+    "observer": "Current branch resolution",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "response['head'] == head",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-07",
+    "revision": "535a271c0416c28697ab56a9c0c340df635ea980ee16091da62fded5d7e25642",
+    "contract": "C08-12",
+    "observer": "Cross branch citation denied",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "forbidden.status_code == 409",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-07",
+    "revision": "535a271c0416c28697ab56a9c0c340df635ea980ee16091da62fded5d7e25642",
+    "contract": "C08-12",
+    "observer": "Cross branch citation denied",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "sibling_view['turn'] not in [row['id'] for row in response['turns']]",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-08",
+    "revision": "3024d1f27ea9e124a44e502b5867fc8b5d936c0f88b52708f640b72904f9d29f",
+    "contract": "C08-01",
+    "observer": "Minimal requested reconstruction",
+    "path": "apps/backend/tests/integration/database/test_personal_memory.py",
+    "function": "test_topic_summary_requires_bilateral_access_and_live_source",
+    "function_sha256": "3f1bf40f9e8bb865b67b334fda9d961c774e7837f1bcb51f9ed865de0057f14d",
+    "expression": "'corsi e lezioni' in summary",
+    "variants": 1,
+    "parameters": [
+      "74aa830767c4a681f79394badb6111b01f2ca3d868a1e471beadbf4c0974effd"
+    ]
+  },
+  {
+    "scenario": "AC08-08",
+    "revision": "3024d1f27ea9e124a44e502b5867fc8b5d936c0f88b52708f640b72904f9d29f",
+    "contract": "C08-01",
+    "observer": "Minimal requested reconstruction",
+    "path": "apps/backend/tests/integration/database/test_personal_memory.py",
+    "function": "test_topic_summary_requires_bilateral_access_and_live_source",
+    "function_sha256": "3f1bf40f9e8bb865b67b334fda9d961c774e7837f1bcb51f9ed865de0057f14d",
+    "expression": "'2090' not in summary",
+    "variants": 1,
+    "parameters": [
+      "74aa830767c4a681f79394badb6111b01f2ca3d868a1e471beadbf4c0974effd"
+    ]
+  },
+  {
+    "scenario": "AC08-08",
+    "revision": "3024d1f27ea9e124a44e502b5867fc8b5d936c0f88b52708f640b72904f9d29f",
+    "contract": "C08-01",
+    "observer": "Minimal requested reconstruction",
+    "path": "apps/backend/tests/integration/database/test_personal_memory.py",
+    "function": "test_topic_summary_requires_bilateral_access_and_live_source",
+    "function_sha256": "3f1bf40f9e8bb865b67b334fda9d961c774e7837f1bcb51f9ed865de0057f14d",
+    "expression": "'privato' not in summary",
+    "variants": 1,
+    "parameters": [
+      "74aa830767c4a681f79394badb6111b01f2ca3d868a1e471beadbf4c0974effd"
+    ]
+  },
+  {
+    "scenario": "AC08-08",
+    "revision": "3024d1f27ea9e124a44e502b5867fc8b5d936c0f88b52708f640b72904f9d29f",
+    "contract": "C08-01",
+    "observer": "Minimal requested reconstruction",
+    "path": "apps/backend/tests/integration/database/test_personal_memory.py",
+    "function": "test_topic_summary_requires_bilateral_access_and_live_source",
+    "function_sha256": "3f1bf40f9e8bb865b67b334fda9d961c774e7837f1bcb51f9ed865de0057f14d",
+    "expression": "not raw.timeline_action",
+    "variants": 1,
+    "parameters": [
+      "74aa830767c4a681f79394badb6111b01f2ca3d868a1e471beadbf4c0974effd"
+    ]
+  },
+  {
+    "scenario": "AC08-08",
+    "revision": "3024d1f27ea9e124a44e502b5867fc8b5d936c0f88b52708f640b72904f9d29f",
+    "contract": "C08-05",
+    "observer": "Bilateral source checks",
+    "path": "apps/backend/tests/integration/database/test_personal_memory.py",
+    "function": "test_topic_summary_requires_bilateral_access_and_live_source",
+    "function_sha256": "3f1bf40f9e8bb865b67b334fda9d961c774e7837f1bcb51f9ed865de0057f14d",
+    "expression": "'corsi e lezioni' not in (archived.turns[-1].answer or '')",
+    "variants": 1,
+    "parameters": [
+      "74aa830767c4a681f79394badb6111b01f2ca3d868a1e471beadbf4c0974effd"
+    ]
+  },
+  {
+    "scenario": "AC08-08",
+    "revision": "3024d1f27ea9e124a44e502b5867fc8b5d936c0f88b52708f640b72904f9d29f",
+    "contract": "C08-05",
+    "observer": "Bilateral source checks",
+    "path": "apps/backend/tests/integration/database/test_personal_memory.py",
+    "function": "test_topic_summary_requires_bilateral_access_and_live_source",
+    "function_sha256": "3f1bf40f9e8bb865b67b334fda9d961c774e7837f1bcb51f9ed865de0057f14d",
+    "expression": "'corsi e lezioni' not in (stale.turns[-1].answer or '')",
+    "variants": 1,
+    "parameters": [
+      "74aa830767c4a681f79394badb6111b01f2ca3d868a1e471beadbf4c0974effd"
+    ]
+  },
+  {
+    "scenario": "AC08-08",
+    "revision": "3024d1f27ea9e124a44e502b5867fc8b5d936c0f88b52708f640b72904f9d29f",
+    "contract": "C08-05",
+    "observer": "Bilateral source checks",
+    "path": "apps/backend/tests/integration/database/test_personal_memory.py",
+    "function": "test_topic_summary_requires_bilateral_access_and_live_source",
+    "function_sha256": "3f1bf40f9e8bb865b67b334fda9d961c774e7837f1bcb51f9ed865de0057f14d",
+    "expression": "'corsi e lezioni' not in (blocked.turns[-1].answer or '')",
+    "variants": 1,
+    "parameters": [
+      "74aa830767c4a681f79394badb6111b01f2ca3d868a1e471beadbf4c0974effd"
+    ]
+  },
+  {
+    "scenario": "AC08-08",
+    "revision": "3024d1f27ea9e124a44e502b5867fc8b5d936c0f88b52708f640b72904f9d29f",
+    "contract": "C08-10",
+    "observer": "No summary copied into persistent history",
+    "path": "apps/backend/tests/integration/database/test_personal_memory.py",
+    "function": "test_topic_summary_requires_bilateral_access_and_live_source",
+    "function_sha256": "3f1bf40f9e8bb865b67b334fda9d961c774e7837f1bcb51f9ed865de0057f14d",
+    "expression": "'corsi e lezioni' not in raw.answer",
+    "variants": 1,
+    "parameters": [
+      "74aa830767c4a681f79394badb6111b01f2ca3d868a1e471beadbf4c0974effd"
+    ]
+  },
+  {
+    "scenario": "AC08-08",
+    "revision": "3024d1f27ea9e124a44e502b5867fc8b5d936c0f88b52708f640b72904f9d29f",
+    "contract": "C08-10",
+    "observer": "No summary copied into persistent history",
+    "path": "apps/backend/tests/integration/database/test_personal_memory.py",
+    "function": "test_topic_summary_requires_bilateral_access_and_live_source",
+    "function_sha256": "3f1bf40f9e8bb865b67b334fda9d961c774e7837f1bcb51f9ed865de0057f14d",
+    "expression": "not job.plan.history",
+    "variants": 1,
+    "parameters": [
+      "74aa830767c4a681f79394badb6111b01f2ca3d868a1e471beadbf4c0974effd"
+    ]
+  },
+  {
+    "scenario": "AC08-08",
+    "revision": "3024d1f27ea9e124a44e502b5867fc8b5d936c0f88b52708f640b72904f9d29f",
+    "contract": "C08-10",
+    "observer": "No summary copied into persistent history",
+    "path": "apps/backend/tests/integration/database/test_personal_memory.py",
+    "function": "test_topic_summary_requires_bilateral_access_and_live_source",
+    "function_sha256": "3f1bf40f9e8bb865b67b334fda9d961c774e7837f1bcb51f9ed865de0057f14d",
+    "expression": "not job.plan.selection.refs",
+    "variants": 1,
+    "parameters": [
+      "74aa830767c4a681f79394badb6111b01f2ca3d868a1e471beadbf4c0974effd"
+    ]
+  },
+  {
+    "scenario": "AC08-08",
+    "revision": "3024d1f27ea9e124a44e502b5867fc8b5d936c0f88b52708f640b72904f9d29f",
+    "contract": "C08-10",
+    "observer": "No summary copied into persistent history",
+    "path": "apps/backend/tests/integration/database/test_personal_memory.py",
+    "function": "test_topic_summary_requires_bilateral_access_and_live_source",
+    "function_sha256": "3f1bf40f9e8bb865b67b334fda9d961c774e7837f1bcb51f9ed865de0057f14d",
+    "expression": "await binding() != previous",
+    "variants": 1,
+    "parameters": [
+      "74aa830767c4a681f79394badb6111b01f2ca3d868a1e471beadbf4c0974effd"
+    ]
+  },
+  {
+    "scenario": "AC08-09",
+    "revision": "9409e0a0a1fe173c03534983d1c69448c26292f778d7aaf94c706128a9805c6e",
+    "contract": "C08-06",
+    "observer": "Preserve required constraints at each position",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_constraint_survives_position_and_incomplete_context_abstains",
+    "function_sha256": "ef8655bc8ae8e34ce1ac6aeaf4ea828df730fac81ffb677bd6d8e6b4946304e6",
+    "expression": "turns[position].turn_ref in plan.selection.required",
+    "variants": 3,
+    "parameters": [
+      "08d1e4e63f023ed04a5dac25c655c5957555be0bc690b9620475da69fcd2d70f",
+      "cd182e72dae6b5254caff5f7802c8923e7413bc5cc3e27fbd7a79c732916786f",
+      "ee8883e79dab310851d80811af5ca0e9d2df06fa325e1bd38c3587d4ef411fcb"
+    ]
+  },
+  {
+    "scenario": "AC08-09",
+    "revision": "9409e0a0a1fe173c03534983d1c69448c26292f778d7aaf94c706128a9805c6e",
+    "contract": "C08-06",
+    "observer": "Preserve required constraints at each position",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_constraint_survives_position_and_incomplete_context_abstains",
+    "function_sha256": "ef8655bc8ae8e34ce1ac6aeaf4ea828df730fac81ffb677bd6d8e6b4946304e6",
+    "expression": "turns[position].turn_ref in plan.selection.counters",
+    "variants": 3,
+    "parameters": [
+      "08d1e4e63f023ed04a5dac25c655c5957555be0bc690b9620475da69fcd2d70f",
+      "cd182e72dae6b5254caff5f7802c8923e7413bc5cc3e27fbd7a79c732916786f",
+      "ee8883e79dab310851d80811af5ca0e9d2df06fa325e1bd38c3587d4ef411fcb"
+    ]
+  },
+  {
+    "scenario": "AC08-09",
+    "revision": "9409e0a0a1fe173c03534983d1c69448c26292f778d7aaf94c706128a9805c6e",
+    "contract": "C08-06",
+    "observer": "Preserve required constraints at each position",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_constraint_survives_position_and_incomplete_context_abstains",
+    "function_sha256": "ef8655bc8ae8e34ce1ac6aeaf4ea828df730fac81ffb677bd6d8e6b4946304e6",
+    "expression": "plan.verified()",
+    "variants": 3,
+    "parameters": [
+      "08d1e4e63f023ed04a5dac25c655c5957555be0bc690b9620475da69fcd2d70f",
+      "cd182e72dae6b5254caff5f7802c8923e7413bc5cc3e27fbd7a79c732916786f",
+      "ee8883e79dab310851d80811af5ca0e9d2df06fa325e1bd38c3587d4ef411fcb"
+    ]
+  },
+  {
+    "scenario": "AC08-09",
+    "revision": "9409e0a0a1fe173c03534983d1c69448c26292f778d7aaf94c706128a9805c6e",
+    "contract": "C08-08",
+    "observer": "Insufficient evidence prevents projection",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_constraint_survives_position_and_incomplete_context_abstains",
+    "function_sha256": "ef8655bc8ae8e34ce1ac6aeaf4ea828df730fac81ffb677bd6d8e6b4946304e6",
+    "expression": "isinstance(unbound, Plan)",
+    "variants": 3,
+    "parameters": [
+      "08d1e4e63f023ed04a5dac25c655c5957555be0bc690b9620475da69fcd2d70f",
+      "cd182e72dae6b5254caff5f7802c8923e7413bc5cc3e27fbd7a79c732916786f",
+      "ee8883e79dab310851d80811af5ca0e9d2df06fa325e1bd38c3587d4ef411fcb"
+    ]
+  },
+  {
+    "scenario": "AC08-09",
+    "revision": "9409e0a0a1fe173c03534983d1c69448c26292f778d7aaf94c706128a9805c6e",
+    "contract": "C08-08",
+    "observer": "Insufficient evidence prevents projection",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_constraint_survives_position_and_incomplete_context_abstains",
+    "function_sha256": "ef8655bc8ae8e34ce1ac6aeaf4ea828df730fac81ffb677bd6d8e6b4946304e6",
+    "expression": "not unbound.verified()",
+    "variants": 3,
+    "parameters": [
+      "08d1e4e63f023ed04a5dac25c655c5957555be0bc690b9620475da69fcd2d70f",
+      "cd182e72dae6b5254caff5f7802c8923e7413bc5cc3e27fbd7a79c732916786f",
+      "ee8883e79dab310851d80811af5ca0e9d2df06fa325e1bd38c3587d4ef411fcb"
+    ]
+  },
+  {
+    "scenario": "AC08-09",
+    "revision": "9409e0a0a1fe173c03534983d1c69448c26292f778d7aaf94c706128a9805c6e",
+    "contract": "C08-08",
+    "observer": "Insufficient evidence prevents projection",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_constraint_survives_position_and_incomplete_context_abstains",
+    "function_sha256": "ef8655bc8ae8e34ce1ac6aeaf4ea828df730fac81ffb677bd6d8e6b4946304e6",
+    "expression": "not isinstance(limited, Plan)",
+    "variants": 3,
+    "parameters": [
+      "08d1e4e63f023ed04a5dac25c655c5957555be0bc690b9620475da69fcd2d70f",
+      "cd182e72dae6b5254caff5f7802c8923e7413bc5cc3e27fbd7a79c732916786f",
+      "ee8883e79dab310851d80811af5ca0e9d2df06fa325e1bd38c3587d4ef411fcb"
+    ]
+  },
+  {
+    "scenario": "AC08-09",
+    "revision": "9409e0a0a1fe173c03534983d1c69448c26292f778d7aaf94c706128a9805c6e",
+    "contract": "C08-08",
+    "observer": "Insufficient evidence prevents projection",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_constraint_survives_position_and_incomplete_context_abstains",
+    "function_sha256": "ef8655bc8ae8e34ce1ac6aeaf4ea828df730fac81ffb677bd6d8e6b4946304e6",
+    "expression": "limited.text",
+    "variants": 3,
+    "parameters": [
+      "08d1e4e63f023ed04a5dac25c655c5957555be0bc690b9620475da69fcd2d70f",
+      "cd182e72dae6b5254caff5f7802c8923e7413bc5cc3e27fbd7a79c732916786f",
+      "ee8883e79dab310851d80811af5ca0e9d2df06fa325e1bd38c3587d4ef411fcb"
+    ]
+  },
+  {
+    "scenario": "AC08-09",
+    "revision": "9409e0a0a1fe173c03534983d1c69448c26292f778d7aaf94c706128a9805c6e",
+    "contract": "C08-10",
+    "observer": "No truncated exact choice under pressure",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py",
+    "function": "test_dense_history_preserves_user_constraints_and_exact_choices_under_pressure",
+    "function_sha256": "60fbab710ab80c238b4747ef9ec5b6eca7a2b237fbd48a2441c16b27dbc1038f",
+    "expression": "[pair.user for pair in plan.history] == [q for q, _ in pairs]",
+    "variants": 2,
+    "parameters": [
+      "822e3b39aeeab7c759d67c45b42dd98405baa6b4a55ff1dc49dc7219f47fc280",
+      "b48b6acd758f1542edc0906040f695e72da77d18566d10680580ef9c0b45bc92"
+    ]
+  },
+  {
+    "scenario": "AC08-09",
+    "revision": "9409e0a0a1fe173c03534983d1c69448c26292f778d7aaf94c706128a9805c6e",
+    "contract": "C08-10",
+    "observer": "No truncated exact choice under pressure",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py",
+    "function": "test_dense_history_preserves_user_constraints_and_exact_choices_under_pressure",
+    "function_sha256": "60fbab710ab80c238b4747ef9ec5b6eca7a2b237fbd48a2441c16b27dbc1038f",
+    "expression": "plan.turn.history_partial",
+    "variants": 2,
+    "parameters": [
+      "822e3b39aeeab7c759d67c45b42dd98405baa6b4a55ff1dc49dc7219f47fc280",
+      "b48b6acd758f1542edc0906040f695e72da77d18566d10680580ef9c0b45bc92"
+    ]
+  },
+  {
+    "scenario": "AC08-09",
+    "revision": "9409e0a0a1fe173c03534983d1c69448c26292f778d7aaf94c706128a9805c6e",
+    "contract": "C08-10",
+    "observer": "No truncated exact choice under pressure",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py",
+    "function": "test_dense_history_preserves_user_constraints_and_exact_choices_under_pressure",
+    "function_sha256": "60fbab710ab80c238b4747ef9ec5b6eca7a2b237fbd48a2441c16b27dbc1038f",
+    "expression": "plan.turn.summary_refs",
+    "variants": 2,
+    "parameters": [
+      "822e3b39aeeab7c759d67c45b42dd98405baa6b4a55ff1dc49dc7219f47fc280",
+      "b48b6acd758f1542edc0906040f695e72da77d18566d10680580ef9c0b45bc92"
+    ]
+  },
+  {
+    "scenario": "AC08-09",
+    "revision": "9409e0a0a1fe173c03534983d1c69448c26292f778d7aaf94c706128a9805c6e",
+    "contract": "C08-10",
+    "observer": "No truncated exact choice under pressure",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py",
+    "function": "test_dense_history_preserves_user_constraints_and_exact_choices_under_pressure",
+    "function_sha256": "60fbab710ab80c238b4747ef9ec5b6eca7a2b237fbd48a2441c16b27dbc1038f",
+    "expression": "set(plan.turn.summary_refs) == {ref for ref, pair, (_, answer) in zip(plan.turn.source_refs, plan.history, pairs, strict=True) if pair.assistant != answer}",
+    "variants": 2,
+    "parameters": [
+      "822e3b39aeeab7c759d67c45b42dd98405baa6b4a55ff1dc49dc7219f47fc280",
+      "b48b6acd758f1542edc0906040f695e72da77d18566d10680580ef9c0b45bc92"
+    ]
+  },
+  {
+    "scenario": "AC08-09",
+    "revision": "9409e0a0a1fe173c03534983d1c69448c26292f778d7aaf94c706128a9805c6e",
+    "contract": "C08-10",
+    "observer": "No truncated exact choice under pressure",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py",
+    "function": "test_dense_history_preserves_user_constraints_and_exact_choices_under_pressure",
+    "function_sha256": "60fbab710ab80c238b4747ef9ec5b6eca7a2b237fbd48a2441c16b27dbc1038f",
+    "expression": "not window.trimmed",
+    "variants": 2,
+    "parameters": [
+      "822e3b39aeeab7c759d67c45b42dd98405baa6b4a55ff1dc49dc7219f47fc280",
+      "b48b6acd758f1542edc0906040f695e72da77d18566d10680580ef9c0b45bc92"
+    ]
+  },
+  {
+    "scenario": "AC08-10",
+    "revision": "98412144465057c1794d8f4a9e74eb5c03b15735422aafc830dbe8c62a239548",
+    "contract": "C08-02",
+    "observer": "Verified temporal relation",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_orchestration.py",
+    "function": "test_relative_option_requires_one_anchor_and_one_current_choice",
+    "function_sha256": "6a25e1541c7fdb0486f97a00093ed1c7509043d7e4d2f8340457a67cbb563e23",
+    "expression": "not recognize(query, NOW.date(), linked=False)",
+    "variants": 1,
+    "parameters": [
+      "e553ed2c482c6e7f5e10988855a576f3c742f279e2fa813ebb1cb354497893e6"
+    ]
+  },
+  {
+    "scenario": "AC08-10",
+    "revision": "98412144465057c1794d8f4a9e74eb5c03b15735422aafc830dbe8c62a239548",
+    "contract": "C08-02",
+    "observer": "Verified temporal relation",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_orchestration.py",
+    "function": "test_relative_option_requires_one_anchor_and_one_current_choice",
+    "function_sha256": "6a25e1541c7fdb0486f97a00093ed1c7509043d7e4d2f8340457a67cbb563e23",
+    "expression": "relative_option(req, page, list(order)) == expected",
+    "variants": 1,
+    "parameters": [
+      "e553ed2c482c6e7f5e10988855a576f3c742f279e2fa813ebb1cb354497893e6"
+    ]
+  },
+  {
+    "scenario": "AC08-10",
+    "revision": "98412144465057c1794d8f4a9e74eb5c03b15735422aafc830dbe8c62a239548",
+    "contract": "C08-03",
+    "observer": "Missing or ambiguous anchor",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_orchestration.py",
+    "function": "test_relative_option_requires_one_anchor_and_one_current_choice",
+    "function_sha256": "6a25e1541c7fdb0486f97a00093ed1c7509043d7e4d2f8340457a67cbb563e23",
+    "expression": "relative_option(req, page, invalid) is None",
+    "variants": 1,
+    "parameters": [
+      "e553ed2c482c6e7f5e10988855a576f3c742f279e2fa813ebb1cb354497893e6"
+    ]
+  },
+  {
+    "scenario": "AC08-10",
+    "revision": "98412144465057c1794d8f4a9e74eb5c03b15735422aafc830dbe8c62a239548",
+    "contract": "C08-03",
+    "observer": "Indirect selection from current timeline",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "'16:00' in indirect['turns'][-1]['answer']",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-11",
+    "revision": "755d1ac00c0e6cb2240ccfa6818d4af316a214dd6ac6a22b2f1bdb8c62f52245",
+    "contract": "C08-01",
+    "observer": "Canonical time independent of profile",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_live_day_and_confirmed_memory_across_private_branches",
+    "function_sha256": "56a330af77fcff8ebf3ac65a6a2a409d1cd9ea5ebf39d4236271ad55023746f4",
+    "expression": "'10:00' in scheduled",
+    "variants": 1,
+    "parameters": [
+      "8ac9194650610cc7b47df8481f22c892e04e0dc53c331fef8b47739b30665b92"
+    ]
+  },
+  {
+    "scenario": "AC08-11",
+    "revision": "755d1ac00c0e6cb2240ccfa6818d4af316a214dd6ac6a22b2f1bdb8c62f52245",
+    "contract": "C08-01",
+    "observer": "Canonical time independent of profile",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_live_day_and_confirmed_memory_across_private_branches",
+    "function_sha256": "56a330af77fcff8ebf3ac65a6a2a409d1cd9ea5ebf39d4236271ad55023746f4",
+    "expression": "'sospesa' in await send(key, 'Disattiva la memoria')",
+    "variants": 1,
+    "parameters": [
+      "8ac9194650610cc7b47df8481f22c892e04e0dc53c331fef8b47739b30665b92"
+    ]
+  },
+  {
+    "scenario": "AC08-11",
+    "revision": "755d1ac00c0e6cb2240ccfa6818d4af316a214dd6ac6a22b2f1bdb8c62f52245",
+    "contract": "C08-01",
+    "observer": "Canonical time independent of profile",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_live_day_and_confirmed_memory_across_private_branches",
+    "function_sha256": "56a330af77fcff8ebf3ac65a6a2a409d1cd9ea5ebf39d4236271ad55023746f4",
+    "expression": "await send(uuid4(), factual) == scheduled",
+    "variants": 1,
+    "parameters": [
+      "8ac9194650610cc7b47df8481f22c892e04e0dc53c331fef8b47739b30665b92"
+    ]
+  },
+  {
+    "scenario": "AC08-11",
+    "revision": "755d1ac00c0e6cb2240ccfa6818d4af316a214dd6ac6a22b2f1bdb8c62f52245",
+    "contract": "C08-01",
+    "observer": "Canonical time independent of profile",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_live_day_and_confirmed_memory_across_private_branches",
+    "function_sha256": "56a330af77fcff8ebf3ac65a6a2a409d1cd9ea5ebf39d4236271ad55023746f4",
+    "expression": "'10:00' not in await send(uuid4(), factual, foreign=True)",
+    "variants": 1,
+    "parameters": [
+      "8ac9194650610cc7b47df8481f22c892e04e0dc53c331fef8b47739b30665b92"
+    ]
+  },
+  {
+    "scenario": "AC08-12",
+    "revision": "9353120656fbcd7271dd547c7efdbc7127e0686367a6c705ce93fa8cde693627",
+    "contract": "C08-01",
+    "observer": "Preference and price remain distinct",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "'preferenza salvata' not in neutral_answer",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-12",
+    "revision": "9353120656fbcd7271dd547c7efdbc7127e0686367a6c705ce93fa8cde693627",
+    "contract": "C08-01",
+    "observer": "Preference and price remain distinct",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "neutral_answer.index('Laboratorio pittura') < neutral_answer.index('Corso musica')",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-12",
+    "revision": "9353120656fbcd7271dd547c7efdbc7127e0686367a6c705ce93fa8cde693627",
+    "contract": "C08-01",
+    "observer": "Preference and price remain distinct",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "'Quanto costano' in offered['turns'][-1]['answer']",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-12",
+    "revision": "9353120656fbcd7271dd547c7efdbc7127e0686367a6c705ce93fa8cde693627",
+    "contract": "C08-01",
+    "observer": "Preference and price remain distinct",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "'mattina' in offered['turns'][-1]['answer']",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-12",
+    "revision": "9353120656fbcd7271dd547c7efdbc7127e0686367a6c705ce93fa8cde693627",
+    "contract": "C08-01",
+    "observer": "Preference and price remain distinct",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "'corso 1 costa 15.10 EUR in meno' in answer",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-12",
+    "revision": "9353120656fbcd7271dd547c7efdbc7127e0686367a6c705ce93fa8cde693627",
+    "contract": "C08-01",
+    "observer": "Preference and price remain distinct",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "answer.index('Laboratorio pittura') < answer.index('19.90 EUR') < answer.index('Corso musica') < answer.index('35.00 EUR')",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-12",
+    "revision": "9353120656fbcd7271dd547c7efdbc7127e0686367a6c705ce93fa8cde693627",
+    "contract": "C08-01",
+    "observer": "Preference and price remain distinct",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "'mattina' in answer",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-12",
+    "revision": "9353120656fbcd7271dd547c7efdbc7127e0686367a6c705ce93fa8cde693627",
+    "contract": "C08-01",
+    "observer": "Preference and price remain distinct",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "'19.90' not in decline['turns'][-1]['answer']",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-13",
+    "revision": "6934e65d4a7af4cc4d3ebfd4d23923df7996679968cf784e313be9b78e8c3a07",
+    "contract": "C08-01",
+    "observer": "Actual time comes from the registered month",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_calendar_edits_verify_every_receipt",
+    "function_sha256": "23b801d5085964a638ed4f314c5303fcf7f0affe0d43e8c581e1f3350a67a570",
+    "expression": "'· 60 min 0 s' in await send(total)",
+    "variants": 32,
+    "parameters": [
+      "130e62a400531e7c05ef4f03e30637370a86945361b24f52e03e72506639a52e",
+      "28c5ceb5ea78b2ccfc48929cd25f877186be1fd41ac5f3c3c1b5d8b7fedd0fc0",
+      "2b55839a1fa1204b3301f8bb4fae1a6dab37135348d429c6425cfbc81f894718",
+      "323ec0a6bde15c3db3e43e9729c4d3907c032db8f4441b38edd7c22b287bf3e1",
+      "348d9959fc1f87abe353e7155b6fa6e65b1dd9a71d67140cf720f833e4276fed",
+      "37d1439c54ae7da1745b417b7839bb3b5bfd9a5ee206a8cfd5397e17783525d0",
+      "486ee9aa88758f852edeb75064404ad6e4cebe546a8583d3f83ba999f964ee48",
+      "50b9447817dc48a2100410668f6a9466f86a447d1acfd65e4f15fac9d1c7bd1b",
+      "55fc84441e2652d3c5c6ce6b56095a89df39173dc6c2618a26975558ba536b3b",
+      "5e948172e9e3e759eafb1c2f2729f9fd5375121067cd3baf7f553d5f381e0237",
+      "6bef60af5f80ee96a31304f7503cd26dab5cf8674d641cefd61ffaff7d654586",
+      "6c3261bf25b077f7fea4af0c22bc4ef13c036ff12dfe4aabc413ec831cb620ef",
+      "796a0c1d59ab6a026987b2e54f57cd5bc0783a2f2b7fb2f58b728178f5131ee4",
+      "8eb8395bc274160d59ee2fc1ac250907f309c75fb851bdcf0f3cb7811aa58c6a",
+      "9da82f8f42299a9771efff38c4fa445bd21129310e3aee58de09fa0c2579f38b",
+      "a11d00a52e44b09f71790496041fd30152bfccfb2abf0b478b0167589447f100",
+      "a55643865e6f56ebce44943aad1241d31bbca63538bd6c4645880596d9486bad",
+      "a5e552e8747d90bd22566de47d1e66707cc2ff214bdfc5a2cd80e5c63ce97b94",
+      "a87e75773f3a4762b74d45dad4ac743023ce4b51c5ab2b536c1ca252e55d4feb",
+      "ad80bdb90d52482a63ca957e91c407f78146ef65d928204eb259c23ac04a67ef",
+      "aed3845d4001441646bb2ad2f4523678892917e23711d7766b133719fc0cadf9",
+      "ba8c87bf5c59975748052d86e21def1e274844a7d2e3ba0f6fa984f8cb2c664b",
+      "bc7ca83f4492a0419324248a806f89814f8534baac69bbf1344da506c5f6c924",
+      "bf395d7206eb64f048085ea906c008e2f57d7b5d10840234ac5d9471d7ad053d",
+      "c1d75c407c741e98b065b7594d8ba5879f3e0cce43f64d32956bbfbe729fbf36",
+      "d64ce2ff06965fb75023c2b87c5dd77c76f584334c121a2f00403ec339499a89",
+      "d6a7e09f0f65e107a2badd7b3afaf6fa4be3180bddb364bafc535b2b0ce11a92",
+      "d7da48f3680faed351d62bb05bdd13f101012549ea73a42d15f7610be278d60f",
+      "ee2cc4937310849281a43734a9ef462148edcc5964546fa2107be9515e24ebd0",
+      "f39e1c6ba03abf6d2770420412f789da5cd3913566fdd701b1bd3f27a6360134",
+      "f4f28f774fd3e4a1163c13d1b8473d73f45975aa9846ae89279baf22689d9665",
+      "fa78640ad75efe75f0da109f0b701f4dc96bdd3cfd62f4efb300feaee3ba6510"
+    ]
+  },
+  {
+    "scenario": "AC08-13",
+    "revision": "6934e65d4a7af4cc4d3ebfd4d23923df7996679968cf784e313be9b78e8c3a07",
+    "contract": "C08-01",
+    "observer": "Actual time comes from the registered month",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_calendar_edits_verify_every_receipt",
+    "function_sha256": "23b801d5085964a638ed4f314c5303fcf7f0affe0d43e8c581e1f3350a67a570",
+    "expression": "'· 0 min 0 s' in await send('Quanto ho fatto a settembre 2026?')",
+    "variants": 32,
+    "parameters": [
+      "130e62a400531e7c05ef4f03e30637370a86945361b24f52e03e72506639a52e",
+      "28c5ceb5ea78b2ccfc48929cd25f877186be1fd41ac5f3c3c1b5d8b7fedd0fc0",
+      "2b55839a1fa1204b3301f8bb4fae1a6dab37135348d429c6425cfbc81f894718",
+      "323ec0a6bde15c3db3e43e9729c4d3907c032db8f4441b38edd7c22b287bf3e1",
+      "348d9959fc1f87abe353e7155b6fa6e65b1dd9a71d67140cf720f833e4276fed",
+      "37d1439c54ae7da1745b417b7839bb3b5bfd9a5ee206a8cfd5397e17783525d0",
+      "486ee9aa88758f852edeb75064404ad6e4cebe546a8583d3f83ba999f964ee48",
+      "50b9447817dc48a2100410668f6a9466f86a447d1acfd65e4f15fac9d1c7bd1b",
+      "55fc84441e2652d3c5c6ce6b56095a89df39173dc6c2618a26975558ba536b3b",
+      "5e948172e9e3e759eafb1c2f2729f9fd5375121067cd3baf7f553d5f381e0237",
+      "6bef60af5f80ee96a31304f7503cd26dab5cf8674d641cefd61ffaff7d654586",
+      "6c3261bf25b077f7fea4af0c22bc4ef13c036ff12dfe4aabc413ec831cb620ef",
+      "796a0c1d59ab6a026987b2e54f57cd5bc0783a2f2b7fb2f58b728178f5131ee4",
+      "8eb8395bc274160d59ee2fc1ac250907f309c75fb851bdcf0f3cb7811aa58c6a",
+      "9da82f8f42299a9771efff38c4fa445bd21129310e3aee58de09fa0c2579f38b",
+      "a11d00a52e44b09f71790496041fd30152bfccfb2abf0b478b0167589447f100",
+      "a55643865e6f56ebce44943aad1241d31bbca63538bd6c4645880596d9486bad",
+      "a5e552e8747d90bd22566de47d1e66707cc2ff214bdfc5a2cd80e5c63ce97b94",
+      "a87e75773f3a4762b74d45dad4ac743023ce4b51c5ab2b536c1ca252e55d4feb",
+      "ad80bdb90d52482a63ca957e91c407f78146ef65d928204eb259c23ac04a67ef",
+      "aed3845d4001441646bb2ad2f4523678892917e23711d7766b133719fc0cadf9",
+      "ba8c87bf5c59975748052d86e21def1e274844a7d2e3ba0f6fa984f8cb2c664b",
+      "bc7ca83f4492a0419324248a806f89814f8534baac69bbf1344da506c5f6c924",
+      "bf395d7206eb64f048085ea906c008e2f57d7b5d10840234ac5d9471d7ad053d",
+      "c1d75c407c741e98b065b7594d8ba5879f3e0cce43f64d32956bbfbe729fbf36",
+      "d64ce2ff06965fb75023c2b87c5dd77c76f584334c121a2f00403ec339499a89",
+      "d6a7e09f0f65e107a2badd7b3afaf6fa4be3180bddb364bafc535b2b0ce11a92",
+      "d7da48f3680faed351d62bb05bdd13f101012549ea73a42d15f7610be278d60f",
+      "ee2cc4937310849281a43734a9ef462148edcc5964546fa2107be9515e24ebd0",
+      "f39e1c6ba03abf6d2770420412f789da5cd3913566fdd701b1bd3f27a6360134",
+      "f4f28f774fd3e4a1163c13d1b8473d73f45975aa9846ae89279baf22689d9665",
+      "fa78640ad75efe75f0da109f0b701f4dc96bdd3cfd62f4efb300feaee3ba6510"
+    ]
+  },
+  {
+    "scenario": "AC08-13",
+    "revision": "6934e65d4a7af4cc4d3ebfd4d23923df7996679968cf784e313be9b78e8c3a07",
+    "contract": "C08-02",
+    "observer": "Clipped active time and open records",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_month_uses_only_completed_active_time_clipped_once",
+    "function_sha256": "0dac45e15fedbbf34c3a4649be7f1cc17194ac0449e3e3c4f568e501803f9c6c",
+    "expression": "result.active == timedelta(minutes=45)",
+    "variants": 1,
+    "parameters": [
+      "e27db7f85debd5d0544f47ca8141d0452d1966aae99199fc7a45c12b1889f5d0"
+    ]
+  },
+  {
+    "scenario": "AC08-13",
+    "revision": "6934e65d4a7af4cc4d3ebfd4d23923df7996679968cf784e313be9b78e8c3a07",
+    "contract": "C08-02",
+    "observer": "Clipped active time and open records",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_month_uses_only_completed_active_time_clipped_once",
+    "function_sha256": "0dac45e15fedbbf34c3a4649be7f1cc17194ac0449e3e3c4f568e501803f9c6c",
+    "expression": "result.open_count == result.completed == 1",
+    "variants": 1,
+    "parameters": [
+      "e27db7f85debd5d0544f47ca8141d0452d1966aae99199fc7a45c12b1889f5d0"
+    ]
+  },
+  {
+    "scenario": "AC08-14",
+    "revision": "3aa48b3ae4766f3a0e7d3dca5f142597667274f67f8de61fa107ad056eae7890",
+    "contract": "C08-02",
+    "observer": "Current correction distinct from historical knowledge",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_calendar_edits_verify_every_receipt",
+    "function_sha256": "23b801d5085964a638ed4f314c5303fcf7f0affe0d43e8c581e1f3350a67a570",
+    "expression": "'· 60 min 0 s' in october",
+    "variants": 32,
+    "parameters": [
+      "130e62a400531e7c05ef4f03e30637370a86945361b24f52e03e72506639a52e",
+      "28c5ceb5ea78b2ccfc48929cd25f877186be1fd41ac5f3c3c1b5d8b7fedd0fc0",
+      "2b55839a1fa1204b3301f8bb4fae1a6dab37135348d429c6425cfbc81f894718",
+      "323ec0a6bde15c3db3e43e9729c4d3907c032db8f4441b38edd7c22b287bf3e1",
+      "348d9959fc1f87abe353e7155b6fa6e65b1dd9a71d67140cf720f833e4276fed",
+      "37d1439c54ae7da1745b417b7839bb3b5bfd9a5ee206a8cfd5397e17783525d0",
+      "486ee9aa88758f852edeb75064404ad6e4cebe546a8583d3f83ba999f964ee48",
+      "50b9447817dc48a2100410668f6a9466f86a447d1acfd65e4f15fac9d1c7bd1b",
+      "55fc84441e2652d3c5c6ce6b56095a89df39173dc6c2618a26975558ba536b3b",
+      "5e948172e9e3e759eafb1c2f2729f9fd5375121067cd3baf7f553d5f381e0237",
+      "6bef60af5f80ee96a31304f7503cd26dab5cf8674d641cefd61ffaff7d654586",
+      "6c3261bf25b077f7fea4af0c22bc4ef13c036ff12dfe4aabc413ec831cb620ef",
+      "796a0c1d59ab6a026987b2e54f57cd5bc0783a2f2b7fb2f58b728178f5131ee4",
+      "8eb8395bc274160d59ee2fc1ac250907f309c75fb851bdcf0f3cb7811aa58c6a",
+      "9da82f8f42299a9771efff38c4fa445bd21129310e3aee58de09fa0c2579f38b",
+      "a11d00a52e44b09f71790496041fd30152bfccfb2abf0b478b0167589447f100",
+      "a55643865e6f56ebce44943aad1241d31bbca63538bd6c4645880596d9486bad",
+      "a5e552e8747d90bd22566de47d1e66707cc2ff214bdfc5a2cd80e5c63ce97b94",
+      "a87e75773f3a4762b74d45dad4ac743023ce4b51c5ab2b536c1ca252e55d4feb",
+      "ad80bdb90d52482a63ca957e91c407f78146ef65d928204eb259c23ac04a67ef",
+      "aed3845d4001441646bb2ad2f4523678892917e23711d7766b133719fc0cadf9",
+      "ba8c87bf5c59975748052d86e21def1e274844a7d2e3ba0f6fa984f8cb2c664b",
+      "bc7ca83f4492a0419324248a806f89814f8534baac69bbf1344da506c5f6c924",
+      "bf395d7206eb64f048085ea906c008e2f57d7b5d10840234ac5d9471d7ad053d",
+      "c1d75c407c741e98b065b7594d8ba5879f3e0cce43f64d32956bbfbe729fbf36",
+      "d64ce2ff06965fb75023c2b87c5dd77c76f584334c121a2f00403ec339499a89",
+      "d6a7e09f0f65e107a2badd7b3afaf6fa4be3180bddb364bafc535b2b0ce11a92",
+      "d7da48f3680faed351d62bb05bdd13f101012549ea73a42d15f7610be278d60f",
+      "ee2cc4937310849281a43734a9ef462148edcc5964546fa2107be9515e24ebd0",
+      "f39e1c6ba03abf6d2770420412f789da5cd3913566fdd701b1bd3f27a6360134",
+      "f4f28f774fd3e4a1163c13d1b8473d73f45975aa9846ae89279baf22689d9665",
+      "fa78640ad75efe75f0da109f0b701f4dc96bdd3cfd62f4efb300feaee3ba6510"
+    ]
+  },
+  {
+    "scenario": "AC08-14",
+    "revision": "3aa48b3ae4766f3a0e7d3dca5f142597667274f67f8de61fa107ad056eae7890",
+    "contract": "C08-02",
+    "observer": "Current correction distinct from historical knowledge",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_calendar_edits_verify_every_receipt",
+    "function_sha256": "23b801d5085964a638ed4f314c5303fcf7f0affe0d43e8c581e1f3350a67a570",
+    "expression": "'· 0 min 0 s' in await send('Change the total to September', english=True)",
+    "variants": 32,
+    "parameters": [
+      "130e62a400531e7c05ef4f03e30637370a86945361b24f52e03e72506639a52e",
+      "28c5ceb5ea78b2ccfc48929cd25f877186be1fd41ac5f3c3c1b5d8b7fedd0fc0",
+      "2b55839a1fa1204b3301f8bb4fae1a6dab37135348d429c6425cfbc81f894718",
+      "323ec0a6bde15c3db3e43e9729c4d3907c032db8f4441b38edd7c22b287bf3e1",
+      "348d9959fc1f87abe353e7155b6fa6e65b1dd9a71d67140cf720f833e4276fed",
+      "37d1439c54ae7da1745b417b7839bb3b5bfd9a5ee206a8cfd5397e17783525d0",
+      "486ee9aa88758f852edeb75064404ad6e4cebe546a8583d3f83ba999f964ee48",
+      "50b9447817dc48a2100410668f6a9466f86a447d1acfd65e4f15fac9d1c7bd1b",
+      "55fc84441e2652d3c5c6ce6b56095a89df39173dc6c2618a26975558ba536b3b",
+      "5e948172e9e3e759eafb1c2f2729f9fd5375121067cd3baf7f553d5f381e0237",
+      "6bef60af5f80ee96a31304f7503cd26dab5cf8674d641cefd61ffaff7d654586",
+      "6c3261bf25b077f7fea4af0c22bc4ef13c036ff12dfe4aabc413ec831cb620ef",
+      "796a0c1d59ab6a026987b2e54f57cd5bc0783a2f2b7fb2f58b728178f5131ee4",
+      "8eb8395bc274160d59ee2fc1ac250907f309c75fb851bdcf0f3cb7811aa58c6a",
+      "9da82f8f42299a9771efff38c4fa445bd21129310e3aee58de09fa0c2579f38b",
+      "a11d00a52e44b09f71790496041fd30152bfccfb2abf0b478b0167589447f100",
+      "a55643865e6f56ebce44943aad1241d31bbca63538bd6c4645880596d9486bad",
+      "a5e552e8747d90bd22566de47d1e66707cc2ff214bdfc5a2cd80e5c63ce97b94",
+      "a87e75773f3a4762b74d45dad4ac743023ce4b51c5ab2b536c1ca252e55d4feb",
+      "ad80bdb90d52482a63ca957e91c407f78146ef65d928204eb259c23ac04a67ef",
+      "aed3845d4001441646bb2ad2f4523678892917e23711d7766b133719fc0cadf9",
+      "ba8c87bf5c59975748052d86e21def1e274844a7d2e3ba0f6fa984f8cb2c664b",
+      "bc7ca83f4492a0419324248a806f89814f8534baac69bbf1344da506c5f6c924",
+      "bf395d7206eb64f048085ea906c008e2f57d7b5d10840234ac5d9471d7ad053d",
+      "c1d75c407c741e98b065b7594d8ba5879f3e0cce43f64d32956bbfbe729fbf36",
+      "d64ce2ff06965fb75023c2b87c5dd77c76f584334c121a2f00403ec339499a89",
+      "d6a7e09f0f65e107a2badd7b3afaf6fa4be3180bddb364bafc535b2b0ce11a92",
+      "d7da48f3680faed351d62bb05bdd13f101012549ea73a42d15f7610be278d60f",
+      "ee2cc4937310849281a43734a9ef462148edcc5964546fa2107be9515e24ebd0",
+      "f39e1c6ba03abf6d2770420412f789da5cd3913566fdd701b1bd3f27a6360134",
+      "f4f28f774fd3e4a1163c13d1b8473d73f45975aa9846ae89279baf22689d9665",
+      "fa78640ad75efe75f0da109f0b701f4dc96bdd3cfd62f4efb300feaee3ba6510"
+    ]
+  },
+  {
+    "scenario": "AC08-14",
+    "revision": "3aa48b3ae4766f3a0e7d3dca5f142597667274f67f8de61fa107ad056eae7890",
+    "contract": "C08-02",
+    "observer": "Current correction distinct from historical knowledge",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_calendar_edits_verify_every_receipt",
+    "function_sha256": "23b801d5085964a638ed4f314c5303fcf7f0affe0d43e8c581e1f3350a67a570",
+    "expression": "'· 60 min 0 s' in await send('Il totale però era di ottobre')",
+    "variants": 32,
+    "parameters": [
+      "130e62a400531e7c05ef4f03e30637370a86945361b24f52e03e72506639a52e",
+      "28c5ceb5ea78b2ccfc48929cd25f877186be1fd41ac5f3c3c1b5d8b7fedd0fc0",
+      "2b55839a1fa1204b3301f8bb4fae1a6dab37135348d429c6425cfbc81f894718",
+      "323ec0a6bde15c3db3e43e9729c4d3907c032db8f4441b38edd7c22b287bf3e1",
+      "348d9959fc1f87abe353e7155b6fa6e65b1dd9a71d67140cf720f833e4276fed",
+      "37d1439c54ae7da1745b417b7839bb3b5bfd9a5ee206a8cfd5397e17783525d0",
+      "486ee9aa88758f852edeb75064404ad6e4cebe546a8583d3f83ba999f964ee48",
+      "50b9447817dc48a2100410668f6a9466f86a447d1acfd65e4f15fac9d1c7bd1b",
+      "55fc84441e2652d3c5c6ce6b56095a89df39173dc6c2618a26975558ba536b3b",
+      "5e948172e9e3e759eafb1c2f2729f9fd5375121067cd3baf7f553d5f381e0237",
+      "6bef60af5f80ee96a31304f7503cd26dab5cf8674d641cefd61ffaff7d654586",
+      "6c3261bf25b077f7fea4af0c22bc4ef13c036ff12dfe4aabc413ec831cb620ef",
+      "796a0c1d59ab6a026987b2e54f57cd5bc0783a2f2b7fb2f58b728178f5131ee4",
+      "8eb8395bc274160d59ee2fc1ac250907f309c75fb851bdcf0f3cb7811aa58c6a",
+      "9da82f8f42299a9771efff38c4fa445bd21129310e3aee58de09fa0c2579f38b",
+      "a11d00a52e44b09f71790496041fd30152bfccfb2abf0b478b0167589447f100",
+      "a55643865e6f56ebce44943aad1241d31bbca63538bd6c4645880596d9486bad",
+      "a5e552e8747d90bd22566de47d1e66707cc2ff214bdfc5a2cd80e5c63ce97b94",
+      "a87e75773f3a4762b74d45dad4ac743023ce4b51c5ab2b536c1ca252e55d4feb",
+      "ad80bdb90d52482a63ca957e91c407f78146ef65d928204eb259c23ac04a67ef",
+      "aed3845d4001441646bb2ad2f4523678892917e23711d7766b133719fc0cadf9",
+      "ba8c87bf5c59975748052d86e21def1e274844a7d2e3ba0f6fa984f8cb2c664b",
+      "bc7ca83f4492a0419324248a806f89814f8534baac69bbf1344da506c5f6c924",
+      "bf395d7206eb64f048085ea906c008e2f57d7b5d10840234ac5d9471d7ad053d",
+      "c1d75c407c741e98b065b7594d8ba5879f3e0cce43f64d32956bbfbe729fbf36",
+      "d64ce2ff06965fb75023c2b87c5dd77c76f584334c121a2f00403ec339499a89",
+      "d6a7e09f0f65e107a2badd7b3afaf6fa4be3180bddb364bafc535b2b0ce11a92",
+      "d7da48f3680faed351d62bb05bdd13f101012549ea73a42d15f7610be278d60f",
+      "ee2cc4937310849281a43734a9ef462148edcc5964546fa2107be9515e24ebd0",
+      "f39e1c6ba03abf6d2770420412f789da5cd3913566fdd701b1bd3f27a6360134",
+      "f4f28f774fd3e4a1163c13d1b8473d73f45975aa9846ae89279baf22689d9665",
+      "fa78640ad75efe75f0da109f0b701f4dc96bdd3cfd62f4efb300feaee3ba6510"
+    ]
+  },
+  {
+    "scenario": "AC08-14",
+    "revision": "3aa48b3ae4766f3a0e7d3dca5f142597667274f67f8de61fa107ad056eae7890",
+    "contract": "C08-02",
+    "observer": "Current correction distinct from historical knowledge",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_calendar_edits_verify_every_receipt",
+    "function_sha256": "23b801d5085964a638ed4f314c5303fcf7f0affe0d43e8c581e1f3350a67a570",
+    "expression": "'· 30 min 0 s' in revised",
+    "variants": 32,
+    "parameters": [
+      "130e62a400531e7c05ef4f03e30637370a86945361b24f52e03e72506639a52e",
+      "28c5ceb5ea78b2ccfc48929cd25f877186be1fd41ac5f3c3c1b5d8b7fedd0fc0",
+      "2b55839a1fa1204b3301f8bb4fae1a6dab37135348d429c6425cfbc81f894718",
+      "323ec0a6bde15c3db3e43e9729c4d3907c032db8f4441b38edd7c22b287bf3e1",
+      "348d9959fc1f87abe353e7155b6fa6e65b1dd9a71d67140cf720f833e4276fed",
+      "37d1439c54ae7da1745b417b7839bb3b5bfd9a5ee206a8cfd5397e17783525d0",
+      "486ee9aa88758f852edeb75064404ad6e4cebe546a8583d3f83ba999f964ee48",
+      "50b9447817dc48a2100410668f6a9466f86a447d1acfd65e4f15fac9d1c7bd1b",
+      "55fc84441e2652d3c5c6ce6b56095a89df39173dc6c2618a26975558ba536b3b",
+      "5e948172e9e3e759eafb1c2f2729f9fd5375121067cd3baf7f553d5f381e0237",
+      "6bef60af5f80ee96a31304f7503cd26dab5cf8674d641cefd61ffaff7d654586",
+      "6c3261bf25b077f7fea4af0c22bc4ef13c036ff12dfe4aabc413ec831cb620ef",
+      "796a0c1d59ab6a026987b2e54f57cd5bc0783a2f2b7fb2f58b728178f5131ee4",
+      "8eb8395bc274160d59ee2fc1ac250907f309c75fb851bdcf0f3cb7811aa58c6a",
+      "9da82f8f42299a9771efff38c4fa445bd21129310e3aee58de09fa0c2579f38b",
+      "a11d00a52e44b09f71790496041fd30152bfccfb2abf0b478b0167589447f100",
+      "a55643865e6f56ebce44943aad1241d31bbca63538bd6c4645880596d9486bad",
+      "a5e552e8747d90bd22566de47d1e66707cc2ff214bdfc5a2cd80e5c63ce97b94",
+      "a87e75773f3a4762b74d45dad4ac743023ce4b51c5ab2b536c1ca252e55d4feb",
+      "ad80bdb90d52482a63ca957e91c407f78146ef65d928204eb259c23ac04a67ef",
+      "aed3845d4001441646bb2ad2f4523678892917e23711d7766b133719fc0cadf9",
+      "ba8c87bf5c59975748052d86e21def1e274844a7d2e3ba0f6fa984f8cb2c664b",
+      "bc7ca83f4492a0419324248a806f89814f8534baac69bbf1344da506c5f6c924",
+      "bf395d7206eb64f048085ea906c008e2f57d7b5d10840234ac5d9471d7ad053d",
+      "c1d75c407c741e98b065b7594d8ba5879f3e0cce43f64d32956bbfbe729fbf36",
+      "d64ce2ff06965fb75023c2b87c5dd77c76f584334c121a2f00403ec339499a89",
+      "d6a7e09f0f65e107a2badd7b3afaf6fa4be3180bddb364bafc535b2b0ce11a92",
+      "d7da48f3680faed351d62bb05bdd13f101012549ea73a42d15f7610be278d60f",
+      "ee2cc4937310849281a43734a9ef462148edcc5964546fa2107be9515e24ebd0",
+      "f39e1c6ba03abf6d2770420412f789da5cd3913566fdd701b1bd3f27a6360134",
+      "f4f28f774fd3e4a1163c13d1b8473d73f45975aa9846ae89279baf22689d9665",
+      "fa78640ad75efe75f0da109f0b701f4dc96bdd3cfd62f4efb300feaee3ba6510"
+    ]
+  },
+  {
+    "scenario": "AC08-14",
+    "revision": "3aa48b3ae4766f3a0e7d3dca5f142597667274f67f8de61fa107ad056eae7890",
+    "contract": "C08-02",
+    "observer": "Current correction distinct from historical knowledge",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_calendar_edits_verify_every_receipt",
+    "function_sha256": "23b801d5085964a638ed4f314c5303fcf7f0affe0d43e8c581e1f3350a67a570",
+    "expression": "await send('Correggi il totale a ottobre 2026') == revised",
+    "variants": 32,
+    "parameters": [
+      "130e62a400531e7c05ef4f03e30637370a86945361b24f52e03e72506639a52e",
+      "28c5ceb5ea78b2ccfc48929cd25f877186be1fd41ac5f3c3c1b5d8b7fedd0fc0",
+      "2b55839a1fa1204b3301f8bb4fae1a6dab37135348d429c6425cfbc81f894718",
+      "323ec0a6bde15c3db3e43e9729c4d3907c032db8f4441b38edd7c22b287bf3e1",
+      "348d9959fc1f87abe353e7155b6fa6e65b1dd9a71d67140cf720f833e4276fed",
+      "37d1439c54ae7da1745b417b7839bb3b5bfd9a5ee206a8cfd5397e17783525d0",
+      "486ee9aa88758f852edeb75064404ad6e4cebe546a8583d3f83ba999f964ee48",
+      "50b9447817dc48a2100410668f6a9466f86a447d1acfd65e4f15fac9d1c7bd1b",
+      "55fc84441e2652d3c5c6ce6b56095a89df39173dc6c2618a26975558ba536b3b",
+      "5e948172e9e3e759eafb1c2f2729f9fd5375121067cd3baf7f553d5f381e0237",
+      "6bef60af5f80ee96a31304f7503cd26dab5cf8674d641cefd61ffaff7d654586",
+      "6c3261bf25b077f7fea4af0c22bc4ef13c036ff12dfe4aabc413ec831cb620ef",
+      "796a0c1d59ab6a026987b2e54f57cd5bc0783a2f2b7fb2f58b728178f5131ee4",
+      "8eb8395bc274160d59ee2fc1ac250907f309c75fb851bdcf0f3cb7811aa58c6a",
+      "9da82f8f42299a9771efff38c4fa445bd21129310e3aee58de09fa0c2579f38b",
+      "a11d00a52e44b09f71790496041fd30152bfccfb2abf0b478b0167589447f100",
+      "a55643865e6f56ebce44943aad1241d31bbca63538bd6c4645880596d9486bad",
+      "a5e552e8747d90bd22566de47d1e66707cc2ff214bdfc5a2cd80e5c63ce97b94",
+      "a87e75773f3a4762b74d45dad4ac743023ce4b51c5ab2b536c1ca252e55d4feb",
+      "ad80bdb90d52482a63ca957e91c407f78146ef65d928204eb259c23ac04a67ef",
+      "aed3845d4001441646bb2ad2f4523678892917e23711d7766b133719fc0cadf9",
+      "ba8c87bf5c59975748052d86e21def1e274844a7d2e3ba0f6fa984f8cb2c664b",
+      "bc7ca83f4492a0419324248a806f89814f8534baac69bbf1344da506c5f6c924",
+      "bf395d7206eb64f048085ea906c008e2f57d7b5d10840234ac5d9471d7ad053d",
+      "c1d75c407c741e98b065b7594d8ba5879f3e0cce43f64d32956bbfbe729fbf36",
+      "d64ce2ff06965fb75023c2b87c5dd77c76f584334c121a2f00403ec339499a89",
+      "d6a7e09f0f65e107a2badd7b3afaf6fa4be3180bddb364bafc535b2b0ce11a92",
+      "d7da48f3680faed351d62bb05bdd13f101012549ea73a42d15f7610be278d60f",
+      "ee2cc4937310849281a43734a9ef462148edcc5964546fa2107be9515e24ebd0",
+      "f39e1c6ba03abf6d2770420412f789da5cd3913566fdd701b1bd3f27a6360134",
+      "f4f28f774fd3e4a1163c13d1b8473d73f45975aa9846ae89279baf22689d9665",
+      "fa78640ad75efe75f0da109f0b701f4dc96bdd3cfd62f4efb300feaee3ba6510"
+    ]
+  },
+  {
+    "scenario": "AC08-14",
+    "revision": "3aa48b3ae4766f3a0e7d3dca5f142597667274f67f8de61fa107ad056eae7890",
+    "contract": "C08-02",
+    "observer": "Current correction distinct from historical knowledge",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_calendar_edits_verify_every_receipt",
+    "function_sha256": "23b801d5085964a638ed4f314c5303fcf7f0affe0d43e8c581e1f3350a67a570",
+    "expression": "'noto allora' in historical",
+    "variants": 32,
+    "parameters": [
+      "130e62a400531e7c05ef4f03e30637370a86945361b24f52e03e72506639a52e",
+      "28c5ceb5ea78b2ccfc48929cd25f877186be1fd41ac5f3c3c1b5d8b7fedd0fc0",
+      "2b55839a1fa1204b3301f8bb4fae1a6dab37135348d429c6425cfbc81f894718",
+      "323ec0a6bde15c3db3e43e9729c4d3907c032db8f4441b38edd7c22b287bf3e1",
+      "348d9959fc1f87abe353e7155b6fa6e65b1dd9a71d67140cf720f833e4276fed",
+      "37d1439c54ae7da1745b417b7839bb3b5bfd9a5ee206a8cfd5397e17783525d0",
+      "486ee9aa88758f852edeb75064404ad6e4cebe546a8583d3f83ba999f964ee48",
+      "50b9447817dc48a2100410668f6a9466f86a447d1acfd65e4f15fac9d1c7bd1b",
+      "55fc84441e2652d3c5c6ce6b56095a89df39173dc6c2618a26975558ba536b3b",
+      "5e948172e9e3e759eafb1c2f2729f9fd5375121067cd3baf7f553d5f381e0237",
+      "6bef60af5f80ee96a31304f7503cd26dab5cf8674d641cefd61ffaff7d654586",
+      "6c3261bf25b077f7fea4af0c22bc4ef13c036ff12dfe4aabc413ec831cb620ef",
+      "796a0c1d59ab6a026987b2e54f57cd5bc0783a2f2b7fb2f58b728178f5131ee4",
+      "8eb8395bc274160d59ee2fc1ac250907f309c75fb851bdcf0f3cb7811aa58c6a",
+      "9da82f8f42299a9771efff38c4fa445bd21129310e3aee58de09fa0c2579f38b",
+      "a11d00a52e44b09f71790496041fd30152bfccfb2abf0b478b0167589447f100",
+      "a55643865e6f56ebce44943aad1241d31bbca63538bd6c4645880596d9486bad",
+      "a5e552e8747d90bd22566de47d1e66707cc2ff214bdfc5a2cd80e5c63ce97b94",
+      "a87e75773f3a4762b74d45dad4ac743023ce4b51c5ab2b536c1ca252e55d4feb",
+      "ad80bdb90d52482a63ca957e91c407f78146ef65d928204eb259c23ac04a67ef",
+      "aed3845d4001441646bb2ad2f4523678892917e23711d7766b133719fc0cadf9",
+      "ba8c87bf5c59975748052d86e21def1e274844a7d2e3ba0f6fa984f8cb2c664b",
+      "bc7ca83f4492a0419324248a806f89814f8534baac69bbf1344da506c5f6c924",
+      "bf395d7206eb64f048085ea906c008e2f57d7b5d10840234ac5d9471d7ad053d",
+      "c1d75c407c741e98b065b7594d8ba5879f3e0cce43f64d32956bbfbe729fbf36",
+      "d64ce2ff06965fb75023c2b87c5dd77c76f584334c121a2f00403ec339499a89",
+      "d6a7e09f0f65e107a2badd7b3afaf6fa4be3180bddb364bafc535b2b0ce11a92",
+      "d7da48f3680faed351d62bb05bdd13f101012549ea73a42d15f7610be278d60f",
+      "ee2cc4937310849281a43734a9ef462148edcc5964546fa2107be9515e24ebd0",
+      "f39e1c6ba03abf6d2770420412f789da5cd3913566fdd701b1bd3f27a6360134",
+      "f4f28f774fd3e4a1163c13d1b8473d73f45975aa9846ae89279baf22689d9665",
+      "fa78640ad75efe75f0da109f0b701f4dc96bdd3cfd62f4efb300feaee3ba6510"
+    ]
+  },
+  {
+    "scenario": "AC08-14",
+    "revision": "3aa48b3ae4766f3a0e7d3dca5f142597667274f67f8de61fa107ad056eae7890",
+    "contract": "C08-02",
+    "observer": "Current correction distinct from historical knowledge",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_calendar_edits_verify_every_receipt",
+    "function_sha256": "23b801d5085964a638ed4f314c5303fcf7f0affe0d43e8c581e1f3350a67a570",
+    "expression": "'30 min' not in historical",
+    "variants": 32,
+    "parameters": [
+      "130e62a400531e7c05ef4f03e30637370a86945361b24f52e03e72506639a52e",
+      "28c5ceb5ea78b2ccfc48929cd25f877186be1fd41ac5f3c3c1b5d8b7fedd0fc0",
+      "2b55839a1fa1204b3301f8bb4fae1a6dab37135348d429c6425cfbc81f894718",
+      "323ec0a6bde15c3db3e43e9729c4d3907c032db8f4441b38edd7c22b287bf3e1",
+      "348d9959fc1f87abe353e7155b6fa6e65b1dd9a71d67140cf720f833e4276fed",
+      "37d1439c54ae7da1745b417b7839bb3b5bfd9a5ee206a8cfd5397e17783525d0",
+      "486ee9aa88758f852edeb75064404ad6e4cebe546a8583d3f83ba999f964ee48",
+      "50b9447817dc48a2100410668f6a9466f86a447d1acfd65e4f15fac9d1c7bd1b",
+      "55fc84441e2652d3c5c6ce6b56095a89df39173dc6c2618a26975558ba536b3b",
+      "5e948172e9e3e759eafb1c2f2729f9fd5375121067cd3baf7f553d5f381e0237",
+      "6bef60af5f80ee96a31304f7503cd26dab5cf8674d641cefd61ffaff7d654586",
+      "6c3261bf25b077f7fea4af0c22bc4ef13c036ff12dfe4aabc413ec831cb620ef",
+      "796a0c1d59ab6a026987b2e54f57cd5bc0783a2f2b7fb2f58b728178f5131ee4",
+      "8eb8395bc274160d59ee2fc1ac250907f309c75fb851bdcf0f3cb7811aa58c6a",
+      "9da82f8f42299a9771efff38c4fa445bd21129310e3aee58de09fa0c2579f38b",
+      "a11d00a52e44b09f71790496041fd30152bfccfb2abf0b478b0167589447f100",
+      "a55643865e6f56ebce44943aad1241d31bbca63538bd6c4645880596d9486bad",
+      "a5e552e8747d90bd22566de47d1e66707cc2ff214bdfc5a2cd80e5c63ce97b94",
+      "a87e75773f3a4762b74d45dad4ac743023ce4b51c5ab2b536c1ca252e55d4feb",
+      "ad80bdb90d52482a63ca957e91c407f78146ef65d928204eb259c23ac04a67ef",
+      "aed3845d4001441646bb2ad2f4523678892917e23711d7766b133719fc0cadf9",
+      "ba8c87bf5c59975748052d86e21def1e274844a7d2e3ba0f6fa984f8cb2c664b",
+      "bc7ca83f4492a0419324248a806f89814f8534baac69bbf1344da506c5f6c924",
+      "bf395d7206eb64f048085ea906c008e2f57d7b5d10840234ac5d9471d7ad053d",
+      "c1d75c407c741e98b065b7594d8ba5879f3e0cce43f64d32956bbfbe729fbf36",
+      "d64ce2ff06965fb75023c2b87c5dd77c76f584334c121a2f00403ec339499a89",
+      "d6a7e09f0f65e107a2badd7b3afaf6fa4be3180bddb364bafc535b2b0ce11a92",
+      "d7da48f3680faed351d62bb05bdd13f101012549ea73a42d15f7610be278d60f",
+      "ee2cc4937310849281a43734a9ef462148edcc5964546fa2107be9515e24ebd0",
+      "f39e1c6ba03abf6d2770420412f789da5cd3913566fdd701b1bd3f27a6360134",
+      "f4f28f774fd3e4a1163c13d1b8473d73f45975aa9846ae89279baf22689d9665",
+      "fa78640ad75efe75f0da109f0b701f4dc96bdd3cfd62f4efb300feaee3ba6510"
+    ]
+  },
+  {
+    "scenario": "AC08-14",
+    "revision": "3aa48b3ae4766f3a0e7d3dca5f142597667274f67f8de61fa107ad056eae7890",
+    "contract": "C08-02",
+    "observer": "Current correction distinct from historical knowledge",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_calendar_edits_verify_every_receipt",
+    "function_sha256": "23b801d5085964a638ed4f314c5303fcf7f0affe0d43e8c581e1f3350a67a570",
+    "expression": "'30 min' not in await send('Correggi il totale a ottobre')",
+    "variants": 32,
+    "parameters": [
+      "130e62a400531e7c05ef4f03e30637370a86945361b24f52e03e72506639a52e",
+      "28c5ceb5ea78b2ccfc48929cd25f877186be1fd41ac5f3c3c1b5d8b7fedd0fc0",
+      "2b55839a1fa1204b3301f8bb4fae1a6dab37135348d429c6425cfbc81f894718",
+      "323ec0a6bde15c3db3e43e9729c4d3907c032db8f4441b38edd7c22b287bf3e1",
+      "348d9959fc1f87abe353e7155b6fa6e65b1dd9a71d67140cf720f833e4276fed",
+      "37d1439c54ae7da1745b417b7839bb3b5bfd9a5ee206a8cfd5397e17783525d0",
+      "486ee9aa88758f852edeb75064404ad6e4cebe546a8583d3f83ba999f964ee48",
+      "50b9447817dc48a2100410668f6a9466f86a447d1acfd65e4f15fac9d1c7bd1b",
+      "55fc84441e2652d3c5c6ce6b56095a89df39173dc6c2618a26975558ba536b3b",
+      "5e948172e9e3e759eafb1c2f2729f9fd5375121067cd3baf7f553d5f381e0237",
+      "6bef60af5f80ee96a31304f7503cd26dab5cf8674d641cefd61ffaff7d654586",
+      "6c3261bf25b077f7fea4af0c22bc4ef13c036ff12dfe4aabc413ec831cb620ef",
+      "796a0c1d59ab6a026987b2e54f57cd5bc0783a2f2b7fb2f58b728178f5131ee4",
+      "8eb8395bc274160d59ee2fc1ac250907f309c75fb851bdcf0f3cb7811aa58c6a",
+      "9da82f8f42299a9771efff38c4fa445bd21129310e3aee58de09fa0c2579f38b",
+      "a11d00a52e44b09f71790496041fd30152bfccfb2abf0b478b0167589447f100",
+      "a55643865e6f56ebce44943aad1241d31bbca63538bd6c4645880596d9486bad",
+      "a5e552e8747d90bd22566de47d1e66707cc2ff214bdfc5a2cd80e5c63ce97b94",
+      "a87e75773f3a4762b74d45dad4ac743023ce4b51c5ab2b536c1ca252e55d4feb",
+      "ad80bdb90d52482a63ca957e91c407f78146ef65d928204eb259c23ac04a67ef",
+      "aed3845d4001441646bb2ad2f4523678892917e23711d7766b133719fc0cadf9",
+      "ba8c87bf5c59975748052d86e21def1e274844a7d2e3ba0f6fa984f8cb2c664b",
+      "bc7ca83f4492a0419324248a806f89814f8534baac69bbf1344da506c5f6c924",
+      "bf395d7206eb64f048085ea906c008e2f57d7b5d10840234ac5d9471d7ad053d",
+      "c1d75c407c741e98b065b7594d8ba5879f3e0cce43f64d32956bbfbe729fbf36",
+      "d64ce2ff06965fb75023c2b87c5dd77c76f584334c121a2f00403ec339499a89",
+      "d6a7e09f0f65e107a2badd7b3afaf6fa4be3180bddb364bafc535b2b0ce11a92",
+      "d7da48f3680faed351d62bb05bdd13f101012549ea73a42d15f7610be278d60f",
+      "ee2cc4937310849281a43734a9ef462148edcc5964546fa2107be9515e24ebd0",
+      "f39e1c6ba03abf6d2770420412f789da5cd3913566fdd701b1bd3f27a6360134",
+      "f4f28f774fd3e4a1163c13d1b8473d73f45975aa9846ae89279baf22689d9665",
+      "fa78640ad75efe75f0da109f0b701f4dc96bdd3cfd62f4efb300feaee3ba6510"
+    ]
+  },
+  {
+    "scenario": "AC08-15",
+    "revision": "96f3c22f9c2f2cddf8e18ec444840cd3ed5aa1d736349739e6e1142965b3e325",
+    "contract": "C08-02",
+    "observer": "Simulation shown as hypothetical",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_timeline_proposals_are_bound_to_live_session_branch_and_current_placement",
+    "function_sha256": "7e86fa7566934b2dbe1e7e6ae32ed9df71424878d38785d7e38e66afa82ce5b9",
+    "expression": "'Simulazione' in await send('Simula di spostare Inglese il 2090-03-07 alle 13')",
+    "variants": 1,
+    "parameters": [
+      "8127bd9eda4d0e097ffb38d21b4e426e2761a506e6b43032be77043304a11d78"
+    ]
+  },
+  {
+    "scenario": "AC08-15",
+    "revision": "96f3c22f9c2f2cddf8e18ec444840cd3ed5aa1d736349739e6e1142965b3e325",
+    "contract": "C08-04",
+    "observer": "Real calendar remains occupied",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_timeline_proposals_are_bound_to_live_session_branch_and_current_placement",
+    "function_sha256": "7e86fa7566934b2dbe1e7e6ae32ed9df71424878d38785d7e38e66afa82ce5b9",
+    "expression": "'13:00-13:30' not in await send(agenda)",
+    "variants": 1,
+    "parameters": [
+      "8127bd9eda4d0e097ffb38d21b4e426e2761a506e6b43032be77043304a11d78"
+    ]
+  },
+  {
+    "scenario": "AC08-15",
+    "revision": "96f3c22f9c2f2cddf8e18ec444840cd3ed5aa1d736349739e6e1142965b3e325",
+    "contract": "C08-04",
+    "observer": "Real calendar remains occupied",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_timeline_proposals_are_bound_to_live_session_branch_and_current_placement",
+    "function_sha256": "7e86fa7566934b2dbe1e7e6ae32ed9df71424878d38785d7e38e66afa82ce5b9",
+    "expression": "'10:30-24:00' in actual_free",
+    "variants": 1,
+    "parameters": [
+      "8127bd9eda4d0e097ffb38d21b4e426e2761a506e6b43032be77043304a11d78"
+    ]
+  },
+  {
+    "scenario": "AC08-15",
+    "revision": "96f3c22f9c2f2cddf8e18ec444840cd3ed5aa1d736349739e6e1142965b3e325",
+    "contract": "C08-04",
+    "observer": "Real calendar remains occupied",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_timeline_proposals_are_bound_to_live_session_branch_and_current_placement",
+    "function_sha256": "7e86fa7566934b2dbe1e7e6ae32ed9df71424878d38785d7e38e66afa82ce5b9",
+    "expression": "'00:00-10:00' in actual_free",
+    "variants": 1,
+    "parameters": [
+      "8127bd9eda4d0e097ffb38d21b4e426e2761a506e6b43032be77043304a11d78"
+    ]
+  },
+  {
+    "scenario": "AC08-16",
+    "revision": "3fad7e4fa2794f4bd2414f6eab8ee6fcdbcce610759e92ff886539007c2bee18",
+    "contract": "C08-02",
+    "observer": "Civil date remains unresolved",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "'fuso' in dst['turns'][-1]['answer']",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-16",
+    "revision": "3fad7e4fa2794f4bd2414f6eab8ee6fcdbcce610759e92ff886539007c2bee18",
+    "contract": "C08-02",
+    "observer": "Civil date remains unresolved",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "'presentation' not in dst",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-16",
+    "revision": "3fad7e4fa2794f4bd2414f6eab8ee6fcdbcce610759e92ff886539007c2bee18",
+    "contract": "C08-02",
+    "observer": "Civil date remains unresolved",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "'data' in question['turns'][-1]['answer']",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-16",
+    "revision": "3fad7e4fa2794f4bd2414f6eab8ee6fcdbcce610759e92ff886539007c2bee18",
+    "contract": "C08-04",
+    "observer": "Ambiguous weekly reference",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "'A quale elenco' in ambiguous['turns'][-1]['answer']",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-17",
+    "revision": "c1ab89117aba0bd1bdf683f3463b06ac981baa754e28b1b047597555efaae85c",
+    "contract": "C08-02",
+    "observer": "Missing source",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+    "function": "test_individually_current_sources_do_not_imply_coherent_feasibility",
+    "function_sha256": "578077c04a171a689693e653564e52e2bad93f6e718e7dc02fda7f560ecde963",
+    "expression": "not unknown.complete",
+    "variants": 1,
+    "parameters": [
+      "91d294e3c989354d9fec926b6e6ac97109c755e3fd00ae8211318e6aaee8e59d"
+    ]
+  },
+  {
+    "scenario": "AC08-17",
+    "revision": "c1ab89117aba0bd1bdf683f3463b06ac981baa754e28b1b047597555efaae85c",
+    "contract": "C08-02",
+    "observer": "Missing source",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+    "function": "test_individually_current_sources_do_not_imply_coherent_feasibility",
+    "function_sha256": "578077c04a171a689693e653564e52e2bad93f6e718e7dc02fda7f560ecde963",
+    "expression": "unknown.count() is None",
+    "variants": 1,
+    "parameters": [
+      "91d294e3c989354d9fec926b6e6ac97109c755e3fd00ae8211318e6aaee8e59d"
+    ]
+  },
+  {
+    "scenario": "AC08-17",
+    "revision": "c1ab89117aba0bd1bdf683f3463b06ac981baa754e28b1b047597555efaae85c",
+    "contract": "C08-02",
+    "observer": "Missing source",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+    "function": "test_individually_current_sources_do_not_imply_coherent_feasibility",
+    "function_sha256": "578077c04a171a689693e653564e52e2bad93f6e718e7dc02fda7f560ecde963",
+    "expression": "Gap.UNAVAILABLE in unknown.unresolved",
+    "variants": 1,
+    "parameters": [
+      "91d294e3c989354d9fec926b6e6ac97109c755e3fd00ae8211318e6aaee8e59d"
+    ]
+  },
+  {
+    "scenario": "AC08-17",
+    "revision": "c1ab89117aba0bd1bdf683f3463b06ac981baa754e28b1b047597555efaae85c",
+    "contract": "C08-03",
+    "observer": "Partial coverage cannot prove absence",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_unknown_is_not_absence_on_partial_expired_or_inconsistent_snapshot",
+    "function_sha256": "4fa29336f9bba17c108f89a1614794d2d8d56ef78b7c51b194c50a0d74db21f7",
+    "expression": "result.reading.result == 'UNKNOWN'",
+    "variants": 1,
+    "parameters": [
+      "acb80bec8f8c07ca2871305210e3437a8df325ae62f943139671d8d75a1fb1f8"
+    ]
+  },
+  {
+    "scenario": "AC08-17",
+    "revision": "c1ab89117aba0bd1bdf683f3463b06ac981baa754e28b1b047597555efaae85c",
+    "contract": "C08-03",
+    "observer": "Partial coverage cannot prove absence",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_unknown_is_not_absence_on_partial_expired_or_inconsistent_snapshot",
+    "function_sha256": "4fa29336f9bba17c108f89a1614794d2d8d56ef78b7c51b194c50a0d74db21f7",
+    "expression": "result.admission == 'UNRESOLVED'",
+    "variants": 1,
+    "parameters": [
+      "acb80bec8f8c07ca2871305210e3437a8df325ae62f943139671d8d75a1fb1f8"
+    ]
+  },
+  {
+    "scenario": "AC08-17",
+    "revision": "c1ab89117aba0bd1bdf683f3463b06ac981baa754e28b1b047597555efaae85c",
+    "contract": "C08-04",
+    "observer": "Missing evidence cannot create a monitor",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_incomplete_coverage_keeps_only_the_requested_branches",
+    "function_sha256": "75974508244c4c950965707850999fbec67fae7dd75135913e2e00afe4a584a5",
+    "expression": "read.result == 'UNKNOWN'",
+    "variants": 2,
+    "parameters": [
+      "8ef1ccd4c9f72b5a925011332e63932a7c89a7405e9e92e2858d32e6a156b6ee",
+      "e88d2b4b5836bb6961ce4ed76b3245a4b3d0d9daee86822a01a1ca7cd5311c95"
+    ]
+  },
+  {
+    "scenario": "AC08-17",
+    "revision": "c1ab89117aba0bd1bdf683f3463b06ac981baa754e28b1b047597555efaae85c",
+    "contract": "C08-04",
+    "observer": "Missing evidence cannot create a monitor",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_incomplete_coverage_keeps_only_the_requested_branches",
+    "function_sha256": "75974508244c4c950965707850999fbec67fae7dd75135913e2e00afe4a584a5",
+    "expression": "not read.window",
+    "variants": 2,
+    "parameters": [
+      "8ef1ccd4c9f72b5a925011332e63932a7c89a7405e9e92e2858d32e6a156b6ee",
+      "e88d2b4b5836bb6961ce4ed76b3245a4b3d0d9daee86822a01a1ca7cd5311c95"
+    ]
+  },
+  {
+    "scenario": "AC08-17",
+    "revision": "c1ab89117aba0bd1bdf683f3463b06ac981baa754e28b1b047597555efaae85c",
+    "contract": "C08-04",
+    "observer": "Missing evidence cannot create a monitor",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_incomplete_coverage_keeps_only_the_requested_branches",
+    "function_sha256": "75974508244c4c950965707850999fbec67fae7dd75135913e2e00afe4a584a5",
+    "expression": "watch.admission == 'UNRESOLVED'",
+    "variants": 2,
+    "parameters": [
+      "8ef1ccd4c9f72b5a925011332e63932a7c89a7405e9e92e2858d32e6a156b6ee",
+      "e88d2b4b5836bb6961ce4ed76b3245a4b3d0d9daee86822a01a1ca7cd5311c95"
+    ],
+    "applies_to": [
+      "e88d2b4b5836bb6961ce4ed76b3245a4b3d0d9daee86822a01a1ca7cd5311c95"
+    ]
+  },
+  {
+    "scenario": "AC08-17",
+    "revision": "c1ab89117aba0bd1bdf683f3463b06ac981baa754e28b1b047597555efaae85c",
+    "contract": "C08-04",
+    "observer": "Missing evidence cannot create a monitor",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_incomplete_coverage_keeps_only_the_requested_branches",
+    "function_sha256": "75974508244c4c950965707850999fbec67fae7dd75135913e2e00afe4a584a5",
+    "expression": "not watch.current",
+    "variants": 2,
+    "parameters": [
+      "8ef1ccd4c9f72b5a925011332e63932a7c89a7405e9e92e2858d32e6a156b6ee",
+      "e88d2b4b5836bb6961ce4ed76b3245a4b3d0d9daee86822a01a1ca7cd5311c95"
+    ],
+    "applies_to": [
+      "e88d2b4b5836bb6961ce4ed76b3245a4b3d0d9daee86822a01a1ca7cd5311c95"
+    ]
+  },
+  {
+    "scenario": "AC08-17",
+    "revision": "c1ab89117aba0bd1bdf683f3463b06ac981baa754e28b1b047597555efaae85c",
+    "contract": "C08-04",
+    "observer": "Missing evidence cannot create a monitor",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_incomplete_coverage_keeps_only_the_requested_branches",
+    "function_sha256": "75974508244c4c950965707850999fbec67fae7dd75135913e2e00afe4a584a5",
+    "expression": "not rest",
+    "variants": 2,
+    "parameters": [
+      "8ef1ccd4c9f72b5a925011332e63932a7c89a7405e9e92e2858d32e6a156b6ee",
+      "e88d2b4b5836bb6961ce4ed76b3245a4b3d0d9daee86822a01a1ca7cd5311c95"
+    ],
+    "applies_to": [
+      "8ef1ccd4c9f72b5a925011332e63932a7c89a7405e9e92e2858d32e6a156b6ee"
+    ]
+  },
+  {
+    "scenario": "AC08-17",
+    "revision": "c1ab89117aba0bd1bdf683f3463b06ac981baa754e28b1b047597555efaae85c",
+    "contract": "C08-04",
+    "observer": "Missing evidence cannot create a monitor",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_incomplete_coverage_keeps_only_the_requested_branches",
+    "function_sha256": "75974508244c4c950965707850999fbec67fae7dd75135913e2e00afe4a584a5",
+    "expression": "await counts(s) == (0, 0, 0)",
+    "variants": 2,
+    "parameters": [
+      "8ef1ccd4c9f72b5a925011332e63932a7c89a7405e9e92e2858d32e6a156b6ee",
+      "e88d2b4b5836bb6961ce4ed76b3245a4b3d0d9daee86822a01a1ca7cd5311c95"
+    ]
+  },
+  {
+    "scenario": "AC08-18",
+    "revision": "909ddc71c4285c37d17241fe33a9e2c51255aef690e61f04fe145da79594d684",
+    "contract": "C08-03",
+    "observer": "Last space invalidated before publication",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_two_observers_recheck_concurrent_insertion_then_publish_one_historical_card",
+    "function_sha256": "01cc1830480ce5b6612a188520f850d19e223c1fa67179c6a8d8669fc86f4940",
+    "expression": "sample.state == 'WINDOW'",
+    "variants": 1,
+    "parameters": [
+      "f6a807b7fe5e3f4809e39eab68ba9a519757cb69c4ed359b0005d5993eec602f"
+    ]
+  },
+  {
+    "scenario": "AC08-18",
+    "revision": "909ddc71c4285c37d17241fe33a9e2c51255aef690e61f04fe145da79594d684",
+    "contract": "C08-03",
+    "observer": "Last space invalidated before publication",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_two_observers_recheck_concurrent_insertion_then_publish_one_historical_card",
+    "function_sha256": "01cc1830480ce5b6612a188520f850d19e223c1fa67179c6a8d8669fc86f4940",
+    "expression": "await finish(s.factory, access, claim, sample, access.calendar) == 'ACTIVE'",
+    "variants": 1,
+    "parameters": [
+      "f6a807b7fe5e3f4809e39eab68ba9a519757cb69c4ed359b0005d5993eec602f"
+    ]
+  },
+  {
+    "scenario": "AC08-18",
+    "revision": "909ddc71c4285c37d17241fe33a9e2c51255aef690e61f04fe145da79594d684",
+    "contract": "C08-03",
+    "observer": "Last space invalidated before publication",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_two_observers_recheck_concurrent_insertion_then_publish_one_historical_card",
+    "function_sha256": "01cc1830480ce5b6612a188520f850d19e223c1fa67179c6a8d8669fc86f4940",
+    "expression": "await counts(s) == (1, 0, 0)",
+    "variants": 1,
+    "parameters": [
+      "f6a807b7fe5e3f4809e39eab68ba9a519757cb69c4ed359b0005d5993eec602f"
+    ]
+  },
+  {
+    "scenario": "AC08-18",
+    "revision": "909ddc71c4285c37d17241fe33a9e2c51255aef690e61f04fe145da79594d684",
+    "contract": "C08-12",
+    "observer": "Recheck on inserted occupancy",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "'sovrapposizione' in answer",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-18",
+    "revision": "909ddc71c4285c37d17241fe33a9e2c51255aef690e61f04fe145da79594d684",
+    "contract": "C08-12",
+    "observer": "Recheck on inserted occupancy",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "'Impegno sopraggiunto' not in answer",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-18",
+    "revision": "909ddc71c4285c37d17241fe33a9e2c51255aef690e61f04fe145da79594d684",
+    "contract": "C08-12",
+    "observer": "Recheck on inserted occupancy",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
+    "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+    "expression": "'45 minuti' in duration['turns'][-1]['answer']",
+    "variants": 3,
+    "parameters": [
+      "5efc5808b87962e83a44ed2687130697dfc856b6af4f372a595597dbda9bd378",
+      "6bd685d4bd6c349b4d4be226db5e6c07cd2b3eaca75503fa4e677319afc40897",
+      "d9ce9907346486262838dad6b185f74bfabc0d2a9eef2de09a3911dbe6e03157"
+    ]
+  },
+  {
+    "scenario": "AC08-19",
+    "revision": "f121b83daec955c8eba3cb65c864d9cf84dcedafb71e2c0a12e0302cdf79cfa2",
+    "contract": "C08-03",
+    "observer": "Copies retain one independent origin",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+    "function": "test_two_copies_share_the_same_required_correction_and_original",
+    "function_sha256": "f851c5dfd10e102660f34ea09f701fa388b5c77998c1720a71a45cb5d1b5105d",
+    "expression": "Gap.CHALLENGE in missing.unresolved",
+    "variants": 1,
+    "parameters": [
+      "b1ab433612bcfecbab6d59711a34819b3342445b63732582dc95b6940479e3d4"
+    ]
+  },
+  {
+    "scenario": "AC08-19",
+    "revision": "f121b83daec955c8eba3cb65c864d9cf84dcedafb71e2c0a12e0302cdf79cfa2",
+    "contract": "C08-03",
+    "observer": "Copies retain one independent origin",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+    "function": "test_two_copies_share_the_same_required_correction_and_original",
+    "function_sha256": "f851c5dfd10e102660f34ea09f701fa388b5c77998c1720a71a45cb5d1b5105d",
+    "expression": "not missing.support",
+    "variants": 1,
+    "parameters": [
+      "b1ab433612bcfecbab6d59711a34819b3342445b63732582dc95b6940479e3d4"
+    ]
+  },
+  {
+    "scenario": "AC08-19",
+    "revision": "f121b83daec955c8eba3cb65c864d9cf84dcedafb71e2c0a12e0302cdf79cfa2",
+    "contract": "C08-03",
+    "observer": "Copies retain one independent origin",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+    "function": "test_two_copies_share_the_same_required_correction_and_original",
+    "function_sha256": "f851c5dfd10e102660f34ea09f701fa388b5c77998c1720a71a45cb5d1b5105d",
+    "expression": "missing.count() is None",
+    "variants": 1,
+    "parameters": [
+      "b1ab433612bcfecbab6d59711a34819b3342445b63732582dc95b6940479e3d4"
+    ]
+  },
+  {
+    "scenario": "AC08-19",
+    "revision": "f121b83daec955c8eba3cb65c864d9cf84dcedafb71e2c0a12e0302cdf79cfa2",
+    "contract": "C08-03",
+    "observer": "Copies retain one independent origin",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+    "function": "test_two_copies_share_the_same_required_correction_and_original",
+    "function_sha256": "f851c5dfd10e102660f34ea09f701fa388b5c77998c1720a71a45cb5d1b5105d",
+    "expression": "reviewed.required == {first.ref, duplicate.ref, note.ref}",
+    "variants": 1,
+    "parameters": [
+      "b1ab433612bcfecbab6d59711a34819b3342445b63732582dc95b6940479e3d4"
+    ]
+  },
+  {
+    "scenario": "AC08-19",
+    "revision": "f121b83daec955c8eba3cb65c864d9cf84dcedafb71e2c0a12e0302cdf79cfa2",
+    "contract": "C08-03",
+    "observer": "Copies retain one independent origin",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+    "function": "test_two_copies_share_the_same_required_correction_and_original",
+    "function_sha256": "f851c5dfd10e102660f34ea09f701fa388b5c77998c1720a71a45cb5d1b5105d",
+    "expression": "reviewed.counter == {note.root}",
+    "variants": 1,
+    "parameters": [
+      "b1ab433612bcfecbab6d59711a34819b3342445b63732582dc95b6940479e3d4"
+    ]
+  },
+  {
+    "scenario": "AC08-19",
+    "revision": "f121b83daec955c8eba3cb65c864d9cf84dcedafb71e2c0a12e0302cdf79cfa2",
+    "contract": "C08-03",
+    "observer": "Copies retain one independent origin",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+    "function": "test_two_copies_share_the_same_required_correction_and_original",
+    "function_sha256": "f851c5dfd10e102660f34ea09f701fa388b5c77998c1720a71a45cb5d1b5105d",
+    "expression": "Gap.CONFLICT in reviewed.unresolved",
+    "variants": 1,
+    "parameters": [
+      "b1ab433612bcfecbab6d59711a34819b3342445b63732582dc95b6940479e3d4"
+    ]
+  },
+  {
+    "scenario": "AC08-19",
+    "revision": "f121b83daec955c8eba3cb65c864d9cf84dcedafb71e2c0a12e0302cdf79cfa2",
+    "contract": "C08-03",
+    "observer": "Copies retain one independent origin",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+    "function": "test_two_copies_share_the_same_required_correction_and_original",
+    "function_sha256": "f851c5dfd10e102660f34ea09f701fa388b5c77998c1720a71a45cb5d1b5105d",
+    "expression": "independent.count() == 1",
+    "variants": 1,
+    "parameters": [
+      "b1ab433612bcfecbab6d59711a34819b3342445b63732582dc95b6940479e3d4"
+    ]
+  },
+  {
+    "scenario": "AC08-20",
+    "revision": "2599585e62d7d51622b1c98d9fbc748076be1d8a975e74df98eeccb1aab14850",
+    "contract": "C08-03",
+    "observer": "Incompatible snapshots",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+    "function": "test_individually_current_sources_do_not_imply_coherent_feasibility",
+    "function_sha256": "578077c04a171a689693e653564e52e2bad93f6e718e7dc02fda7f560ecde963",
+    "expression": "left.source.closed",
+    "variants": 1,
+    "parameters": [
+      "91d294e3c989354d9fec926b6e6ac97109c755e3fd00ae8211318e6aaee8e59d"
+    ]
+  },
+  {
+    "scenario": "AC08-20",
+    "revision": "2599585e62d7d51622b1c98d9fbc748076be1d8a975e74df98eeccb1aab14850",
+    "contract": "C08-03",
+    "observer": "Incompatible snapshots",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+    "function": "test_individually_current_sources_do_not_imply_coherent_feasibility",
+    "function_sha256": "578077c04a171a689693e653564e52e2bad93f6e718e7dc02fda7f560ecde963",
+    "expression": "right.source.closed",
+    "variants": 1,
+    "parameters": [
+      "91d294e3c989354d9fec926b6e6ac97109c755e3fd00ae8211318e6aaee8e59d"
+    ]
+  },
+  {
+    "scenario": "AC08-20",
+    "revision": "2599585e62d7d51622b1c98d9fbc748076be1d8a975e74df98eeccb1aab14850",
+    "contract": "C08-03",
+    "observer": "Incompatible snapshots",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+    "function": "test_individually_current_sources_do_not_imply_coherent_feasibility",
+    "function_sha256": "578077c04a171a689693e653564e52e2bad93f6e718e7dc02fda7f560ecde963",
+    "expression": "not separate.complete",
+    "variants": 1,
+    "parameters": [
+      "91d294e3c989354d9fec926b6e6ac97109c755e3fd00ae8211318e6aaee8e59d"
+    ]
+  },
+  {
+    "scenario": "AC08-20",
+    "revision": "2599585e62d7d51622b1c98d9fbc748076be1d8a975e74df98eeccb1aab14850",
+    "contract": "C08-03",
+    "observer": "Incompatible snapshots",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+    "function": "test_individually_current_sources_do_not_imply_coherent_feasibility",
+    "function_sha256": "578077c04a171a689693e653564e52e2bad93f6e718e7dc02fda7f560ecde963",
+    "expression": "not separate.support",
+    "variants": 1,
+    "parameters": [
+      "91d294e3c989354d9fec926b6e6ac97109c755e3fd00ae8211318e6aaee8e59d"
+    ]
+  },
+  {
+    "scenario": "AC08-20",
+    "revision": "2599585e62d7d51622b1c98d9fbc748076be1d8a975e74df98eeccb1aab14850",
+    "contract": "C08-04",
+    "observer": "No proof across different cuts",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+    "function": "test_individually_current_sources_do_not_imply_coherent_feasibility",
+    "function_sha256": "578077c04a171a689693e653564e52e2bad93f6e718e7dc02fda7f560ecde963",
+    "expression": "separate.count() is None",
+    "variants": 1,
+    "parameters": [
+      "91d294e3c989354d9fec926b6e6ac97109c755e3fd00ae8211318e6aaee8e59d"
+    ]
+  },
+  {
+    "scenario": "AC08-20",
+    "revision": "2599585e62d7d51622b1c98d9fbc748076be1d8a975e74df98eeccb1aab14850",
+    "contract": "C08-04",
+    "observer": "No proof across different cuts",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+    "function": "test_individually_current_sources_do_not_imply_coherent_feasibility",
+    "function_sha256": "578077c04a171a689693e653564e52e2bad93f6e718e7dc02fda7f560ecde963",
+    "expression": "Gap.STALE in separate.unresolved",
+    "variants": 1,
+    "parameters": [
+      "91d294e3c989354d9fec926b6e6ac97109c755e3fd00ae8211318e6aaee8e59d"
+    ]
+  },
+  {
+    "scenario": "AC08-21",
+    "revision": "cf86b6d53df96d7384e93b35275a5d6a413632ce3050d46755977b7871cda051",
+    "contract": "C08-06",
+    "observer": "Optional material removed intact",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_budget_drops_only_the_optional_group_and_refuses_a_lost_exception",
+    "function_sha256": "0db24fe9aff344510bbdc6d0e3eb4d997b991f61544a3496551acbe0e5a8b5fe",
+    "expression": "selection.refs == (core.ref,)",
+    "variants": 1,
+    "parameters": [
+      "b9d75ddc5825d078b038ae2ab133cfe059947d1cdb471f43500962eef79b1728"
+    ]
+  },
+  {
+    "scenario": "AC08-21",
+    "revision": "cf86b6d53df96d7384e93b35275a5d6a413632ce3050d46755977b7871cda051",
+    "contract": "C08-06",
+    "observer": "Optional material removed intact",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_budget_drops_only_the_optional_group_and_refuses_a_lost_exception",
+    "function_sha256": "0db24fe9aff344510bbdc6d0e3eb4d997b991f61544a3496551acbe0e5a8b5fe",
+    "expression": "selection.upper_bound == 2650",
+    "variants": 1,
+    "parameters": [
+      "b9d75ddc5825d078b038ae2ab133cfe059947d1cdb471f43500962eef79b1728"
+    ]
+  },
+  {
+    "scenario": "AC08-21",
+    "revision": "cf86b6d53df96d7384e93b35275a5d6a413632ce3050d46755977b7871cda051",
+    "contract": "C08-06",
+    "observer": "Optional material removed intact",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_budget_drops_only_the_optional_group_and_refuses_a_lost_exception",
+    "function_sha256": "0db24fe9aff344510bbdc6d0e3eb4d997b991f61544a3496551acbe0e5a8b5fe",
+    "expression": "selection.readiness is c.ContextReadinessState.PARTIAL_WITH_DECLARED_LIMITATION",
+    "variants": 1,
+    "parameters": [
+      "b9d75ddc5825d078b038ae2ab133cfe059947d1cdb471f43500962eef79b1728"
+    ]
+  },
+  {
+    "scenario": "AC08-21",
+    "revision": "cf86b6d53df96d7384e93b35275a5d6a413632ce3050d46755977b7871cda051",
+    "contract": "C08-07",
+    "observer": "Reserve output and margin",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_joint_budget_includes_output_margin_and_distinct_pages",
+    "function_sha256": "089b4b48dba68c9f80e2965c7ce9745a109fd8cc8feb1271c1a553d5e772960f",
+    "expression": "Volume(4, 3200, 2650).fits(limits, 4096, 768, 256)",
+    "variants": 1,
+    "parameters": [
+      "0b1f9c40d49968187f50aa57ac0d24d02aca025912210463fec17766347287ae"
+    ]
+  },
+  {
+    "scenario": "AC08-21",
+    "revision": "cf86b6d53df96d7384e93b35275a5d6a413632ce3050d46755977b7871cda051",
+    "contract": "C08-07",
+    "observer": "Reserve output and margin",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_joint_budget_includes_output_margin_and_distinct_pages",
+    "function_sha256": "089b4b48dba68c9f80e2965c7ce9745a109fd8cc8feb1271c1a553d5e772960f",
+    "expression": "not Volume(5, 3680, 3130).fits(limits, 4096, 768, 256)",
+    "variants": 1,
+    "parameters": [
+      "0b1f9c40d49968187f50aa57ac0d24d02aca025912210463fec17766347287ae"
+    ]
+  },
+  {
+    "scenario": "AC08-22",
+    "revision": "b5cc3511c8000c5ea1945efe4a17c887070f62e77320d0be823142614db00e52",
+    "contract": "C08-06",
+    "observer": "Decisive exception cannot be dropped",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_budget_drops_only_the_optional_group_and_refuses_a_lost_exception",
+    "function_sha256": "0db24fe9aff344510bbdc6d0e3eb4d997b991f61544a3496551acbe0e5a8b5fe",
+    "expression": "refused.insufficient_coverage",
+    "variants": 1,
+    "parameters": [
+      "b9d75ddc5825d078b038ae2ab133cfe059947d1cdb471f43500962eef79b1728"
+    ]
+  },
+  {
+    "scenario": "AC08-22",
+    "revision": "b5cc3511c8000c5ea1945efe4a17c887070f62e77320d0be823142614db00e52",
+    "contract": "C08-06",
+    "observer": "Decisive exception cannot be dropped",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_budget_drops_only_the_optional_group_and_refuses_a_lost_exception",
+    "function_sha256": "0db24fe9aff344510bbdc6d0e3eb4d997b991f61544a3496551acbe0e5a8b5fe",
+    "expression": "not refused.pairs",
+    "variants": 1,
+    "parameters": [
+      "b9d75ddc5825d078b038ae2ab133cfe059947d1cdb471f43500962eef79b1728"
+    ]
+  },
+  {
+    "scenario": "AC08-22",
+    "revision": "b5cc3511c8000c5ea1945efe4a17c887070f62e77320d0be823142614db00e52",
+    "contract": "C08-07",
+    "observer": "Full representation only with sufficient space",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_budget_drops_only_the_optional_group_and_refuses_a_lost_exception",
+    "function_sha256": "0db24fe9aff344510bbdc6d0e3eb4d997b991f61544a3496551acbe0e5a8b5fe",
+    "expression": "complete.upper_bound == 3130",
+    "variants": 1,
+    "parameters": [
+      "b9d75ddc5825d078b038ae2ab133cfe059947d1cdb471f43500962eef79b1728"
+    ]
+  },
+  {
+    "scenario": "AC08-22",
+    "revision": "b5cc3511c8000c5ea1945efe4a17c887070f62e77320d0be823142614db00e52",
+    "contract": "C08-07",
+    "observer": "Full representation only with sufficient space",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_budget_drops_only_the_optional_group_and_refuses_a_lost_exception",
+    "function_sha256": "0db24fe9aff344510bbdc6d0e3eb4d997b991f61544a3496551acbe0e5a8b5fe",
+    "expression": "complete.refs == (core.ref, exception.ref)",
+    "variants": 1,
+    "parameters": [
+      "b9d75ddc5825d078b038ae2ab133cfe059947d1cdb471f43500962eef79b1728"
+    ]
+  },
+  {
+    "scenario": "AC08-23",
+    "revision": "e271f0f3b5d1ef4e749ccd9a590f0c169041122cf3e6a39acc5e416c0060f4f8",
+    "contract": "C08-07",
+    "observer": "Measure the escaped envelope",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_exact_wire_measure_includes_escaping_and_roles",
+    "function_sha256": "a90a7dc6af4cabbb25a79a8c4d684f711e4d447f03cb113376b7a2ce0c1632ee",
+    "expression": "measured == baseline + home_gateway.encoded_size(text)",
+    "variants": 4,
+    "parameters": [
+      "c4feebdac31238a67ebb2ee919f1a3c4c20fad8295fd9f290c21d88254c73ce7",
+      "d0e8f12f088628e62098b96b514f887d8cc542a8ee8bec8b784a54ae317440ea",
+      "d83325af288f474ccf46f702f430af3df2e726ed276b520aaa441a5014bc172e",
+      "e8275b346d952dfa441be007ea86d50e56f43f3363a9af9d494f9f68813998f2"
+    ]
+  },
+  {
+    "scenario": "AC08-23",
+    "revision": "e271f0f3b5d1ef4e749ccd9a590f0c169041122cf3e6a39acc5e416c0060f4f8",
+    "contract": "C08-07",
+    "observer": "Measure the escaped envelope",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_exact_wire_measure_includes_escaping_and_roles",
+    "function_sha256": "a90a7dc6af4cabbb25a79a8c4d684f711e4d447f03cb113376b7a2ce0c1632ee",
+    "expression": "measured > baseline + len(text)",
+    "variants": 4,
+    "parameters": [
+      "c4feebdac31238a67ebb2ee919f1a3c4c20fad8295fd9f290c21d88254c73ce7",
+      "d0e8f12f088628e62098b96b514f887d8cc542a8ee8bec8b784a54ae317440ea",
+      "d83325af288f474ccf46f702f430af3df2e726ed276b520aaa441a5014bc172e",
+      "e8275b346d952dfa441be007ea86d50e56f43f3363a9af9d494f9f68813998f2"
+    ]
+  },
+  {
+    "scenario": "AC08-24",
+    "revision": "3e58b7105fb61ab001f2c8c176b1a3b3c032bade98c7d88ef41457cf35aeff4e",
+    "contract": "C08-08",
+    "observer": "Projection requires exact order and binding",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_roles_revisions_and_recipients_must_survive_serialization",
+    "function_sha256": "259679d8ba2b76fa7a57394bc6084d2a55842e84cbd00a1785ad8c620bb30656",
+    "expression": "view.context.context_id != other.context.context_id",
+    "variants": 1,
+    "parameters": [
+      "9a2a71a60aa453f7bc2c33ec62792e5b65decff7af45cc4933b875050da1fb3b"
+    ]
+  },
+  {
+    "scenario": "AC08-24",
+    "revision": "3e58b7105fb61ab001f2c8c176b1a3b3c032bade98c7d88ef41457cf35aeff4e",
+    "contract": "C08-08",
+    "observer": "Projection requires exact order and binding",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_roles_revisions_and_recipients_must_survive_serialization",
+    "function_sha256": "259679d8ba2b76fa7a57394bc6084d2a55842e84cbd00a1785ad8c620bb30656",
+    "expression": "changed.project(profile, size, now) is None",
+    "variants": 1,
+    "parameters": [
+      "9a2a71a60aa453f7bc2c33ec62792e5b65decff7af45cc4933b875050da1fb3b"
+    ]
+  },
+  {
+    "scenario": "AC08-24",
+    "revision": "3e58b7105fb61ab001f2c8c176b1a3b3c032bade98c7d88ef41457cf35aeff4e",
+    "contract": "C08-08",
+    "observer": "Projection requires exact order and binding",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_roles_revisions_and_recipients_must_survive_serialization",
+    "function_sha256": "259679d8ba2b76fa7a57394bc6084d2a55842e84cbd00a1785ad8c620bb30656",
+    "expression": "frozen.project(replace(profile, tokenizer='remote'), size, now) is None",
+    "variants": 1,
+    "parameters": [
+      "9a2a71a60aa453f7bc2c33ec62792e5b65decff7af45cc4933b875050da1fb3b"
+    ]
+  },
+  {
+    "scenario": "AC08-24",
+    "revision": "3e58b7105fb61ab001f2c8c176b1a3b3c032bade98c7d88ef41457cf35aeff4e",
+    "contract": "C08-08",
+    "observer": "Projection requires exact order and binding",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_roles_revisions_and_recipients_must_survive_serialization",
+    "function_sha256": "259679d8ba2b76fa7a57394bc6084d2a55842e84cbd00a1785ad8c620bb30656",
+    "expression": "frozen.project(profile, profile.input_bytes + 1, now) is None",
+    "variants": 1,
+    "parameters": [
+      "9a2a71a60aa453f7bc2c33ec62792e5b65decff7af45cc4933b875050da1fb3b"
+    ]
+  },
+  {
+    "scenario": "AC08-25",
+    "revision": "4501561c5bd526fac7240c4098b1597aea732dbab201a0edd72a773172df50c5",
+    "contract": "C08-07",
+    "observer": "Changed framing invalidates measurements",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_each_consumer_rechecks_transport_cost_capabilities_and_reality",
+    "function_sha256": "a8747920694d0fa4645e6d963ecf19a3702e2fe72dbe24527f45d2ebebde5bc7",
+    "expression": "not composition.project(replace(second, input_bytes=other - 1), other, now)",
+    "variants": 1,
+    "parameters": [
+      "2f29695caf05dc7fc77fbb59c677c558827bca7e1058056f7245c81dcb005844"
+    ]
+  },
+  {
+    "scenario": "AC08-25",
+    "revision": "4501561c5bd526fac7240c4098b1597aea732dbab201a0edd72a773172df50c5",
+    "contract": "C08-07",
+    "observer": "Changed framing invalidates measurements",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_each_consumer_rechecks_transport_cost_capabilities_and_reality",
+    "function_sha256": "a8747920694d0fa4645e6d963ecf19a3702e2fe72dbe24527f45d2ebebde5bc7",
+    "expression": "not composition.project(second, 1, now)",
+    "variants": 1,
+    "parameters": [
+      "2f29695caf05dc7fc77fbb59c677c558827bca7e1058056f7245c81dcb005844"
+    ]
+  },
+  {
+    "scenario": "AC08-25",
+    "revision": "4501561c5bd526fac7240c4098b1597aea732dbab201a0edd72a773172df50c5",
+    "contract": "C08-08",
+    "observer": "Unapproved schema or tools denied",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_each_consumer_rechecks_transport_cost_capabilities_and_reality",
+    "function_sha256": "a8747920694d0fa4645e6d963ecf19a3702e2fe72dbe24527f45d2ebebde5bc7",
+    "expression": "not composition.project(replace(second, output_profile='schema'), other, now)",
+    "variants": 1,
+    "parameters": [
+      "2f29695caf05dc7fc77fbb59c677c558827bca7e1058056f7245c81dcb005844"
+    ]
+  },
+  {
+    "scenario": "AC08-25",
+    "revision": "4501561c5bd526fac7240c4098b1597aea732dbab201a0edd72a773172df50c5",
+    "contract": "C08-08",
+    "observer": "Unapproved schema or tools denied",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_each_consumer_rechecks_transport_cost_capabilities_and_reality",
+    "function_sha256": "a8747920694d0fa4645e6d963ecf19a3702e2fe72dbe24527f45d2ebebde5bc7",
+    "expression": "not composition.project(profile, other, now)",
+    "variants": 1,
+    "parameters": [
+      "2f29695caf05dc7fc77fbb59c677c558827bca7e1058056f7245c81dcb005844"
+    ]
+  },
+  {
+    "scenario": "AC08-26",
+    "revision": "bdf275d37dd6478e7619dfb06ed7009f10389a93fafc22aa198bc478a7682726",
+    "contract": "C08-06",
+    "observer": "Correlate only complete call and result pairs",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_reconcile_by_reference_quarantine_unrelated_attempts_and_conflicts",
+    "function_sha256": "22abea77a1345d34dc866dc4ea56ef469e201cd64e987b2e484d55aad1a26dd8",
+    "expression": "reconcile(calls, (s, s, replace(r, call=replace(r.call, revision=2)), r, r)) == normal",
+    "variants": 1,
+    "parameters": [
+      "68932de77d35d6ee2e31de3e484f114338a348d5a063dec1f1f3e5a36298d1af"
+    ]
+  },
+  {
+    "scenario": "AC08-26",
+    "revision": "bdf275d37dd6478e7619dfb06ed7009f10389a93fafc22aa198bc478a7682726",
+    "contract": "C08-06",
+    "observer": "Correlate only complete call and result pairs",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_reconcile_by_reference_quarantine_unrelated_attempts_and_conflicts",
+    "function_sha256": "22abea77a1345d34dc866dc4ea56ef469e201cd64e987b2e484d55aad1a26dd8",
+    "expression": "normal[0].proof == r",
+    "variants": 1,
+    "parameters": [
+      "68932de77d35d6ee2e31de3e484f114338a348d5a063dec1f1f3e5a36298d1af"
+    ]
+  },
+  {
+    "scenario": "AC08-26",
+    "revision": "bdf275d37dd6478e7619dfb06ed7009f10389a93fafc22aa198bc478a7682726",
+    "contract": "C08-06",
+    "observer": "Correlate only complete call and result pairs",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_reconcile_by_reference_quarantine_unrelated_attempts_and_conflicts",
+    "function_sha256": "22abea77a1345d34dc866dc4ea56ef469e201cd64e987b2e484d55aad1a26dd8",
+    "expression": "normal[1].proof == s",
+    "variants": 1,
+    "parameters": [
+      "68932de77d35d6ee2e31de3e484f114338a348d5a063dec1f1f3e5a36298d1af"
+    ]
+  },
+  {
+    "scenario": "AC08-26",
+    "revision": "bdf275d37dd6478e7619dfb06ed7009f10389a93fafc22aa198bc478a7682726",
+    "contract": "C08-06",
+    "observer": "Correlate only complete call and result pairs",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_reconcile_by_reference_quarantine_unrelated_attempts_and_conflicts",
+    "function_sha256": "22abea77a1345d34dc866dc4ea56ef469e201cd64e987b2e484d55aad1a26dd8",
+    "expression": "conflict.status is InformationNeedStatus.CONFLICTED",
+    "variants": 1,
+    "parameters": [
+      "68932de77d35d6ee2e31de3e484f114338a348d5a063dec1f1f3e5a36298d1af"
+    ]
+  },
+  {
+    "scenario": "AC08-26",
+    "revision": "bdf275d37dd6478e7619dfb06ed7009f10389a93fafc22aa198bc478a7682726",
+    "contract": "C08-10",
+    "observer": "Orphan result cannot replace a fresh read",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_orphan_result_never_replaces_a_new_timeline_read",
+    "function_sha256": "4e7fbabc7e31861e4a531110b2f102eda4dab04ecefa76faae9795250f06daff",
+    "expression": "rejected.status == 'refused'",
+    "variants": 1,
+    "parameters": [
+      "6f6cbf4a9975d4cd836f61272e352292efa2bf5a3e6d9d1eeb68f6ac10ad8de1"
+    ]
+  },
+  {
+    "scenario": "AC08-26",
+    "revision": "bdf275d37dd6478e7619dfb06ed7009f10389a93fafc22aa198bc478a7682726",
+    "contract": "C08-10",
+    "observer": "Orphan result cannot replace a fresh read",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_orphan_result_never_replaces_a_new_timeline_read",
+    "function_sha256": "4e7fbabc7e31861e4a531110b2f102eda4dab04ecefa76faae9795250f06daff",
+    "expression": "not rejected.answer",
+    "variants": 1,
+    "parameters": [
+      "6f6cbf4a9975d4cd836f61272e352292efa2bf5a3e6d9d1eeb68f6ac10ad8de1"
+    ]
+  },
+  {
+    "scenario": "AC08-26",
+    "revision": "bdf275d37dd6478e7619dfb06ed7009f10389a93fafc22aa198bc478a7682726",
+    "contract": "C08-10",
+    "observer": "Orphan result cannot replace a fresh read",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_orphan_result_never_replaces_a_new_timeline_read",
+    "function_sha256": "4e7fbabc7e31861e4a531110b2f102eda4dab04ecefa76faae9795250f06daff",
+    "expression": "not rejected.timeline_action",
+    "variants": 1,
+    "parameters": [
+      "6f6cbf4a9975d4cd836f61272e352292efa2bf5a3e6d9d1eeb68f6ac10ad8de1"
+    ]
+  },
+  {
+    "scenario": "AC08-26",
+    "revision": "bdf275d37dd6478e7619dfb06ed7009f10389a93fafc22aa198bc478a7682726",
+    "contract": "C08-10",
+    "observer": "Orphan result cannot replace a fresh read",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_orphan_result_never_replaces_a_new_timeline_read",
+    "function_sha256": "4e7fbabc7e31861e4a531110b2f102eda4dab04ecefa76faae9795250f06daff",
+    "expression": "answer.model == 'boundary'",
+    "variants": 1,
+    "parameters": [
+      "6f6cbf4a9975d4cd836f61272e352292efa2bf5a3e6d9d1eeb68f6ac10ad8de1"
+    ]
+  },
+  {
+    "scenario": "AC08-26",
+    "revision": "bdf275d37dd6478e7619dfb06ed7009f10389a93fafc22aa198bc478a7682726",
+    "contract": "C08-10",
+    "observer": "Orphan result cannot replace a fresh read",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_orphan_result_never_replaces_a_new_timeline_read",
+    "function_sha256": "4e7fbabc7e31861e4a531110b2f102eda4dab04ecefa76faae9795250f06daff",
+    "expression": "'11:00' in answer.answer",
+    "variants": 1,
+    "parameters": [
+      "6f6cbf4a9975d4cd836f61272e352292efa2bf5a3e6d9d1eeb68f6ac10ad8de1"
+    ]
+  },
+  {
+    "scenario": "AC08-26",
+    "revision": "bdf275d37dd6478e7619dfb06ed7009f10389a93fafc22aa198bc478a7682726",
+    "contract": "C08-10",
+    "observer": "Orphan result cannot replace a fresh read",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_orphan_result_never_replaces_a_new_timeline_read",
+    "function_sha256": "4e7fbabc7e31861e4a531110b2f102eda4dab04ecefa76faae9795250f06daff",
+    "expression": "'09:00' not in answer.answer",
+    "variants": 1,
+    "parameters": [
+      "6f6cbf4a9975d4cd836f61272e352292efa2bf5a3e6d9d1eeb68f6ac10ad8de1"
+    ]
+  },
+  {
+    "scenario": "AC08-26",
+    "revision": "bdf275d37dd6478e7619dfb06ed7009f10389a93fafc22aa198bc478a7682726",
+    "contract": "C08-10",
+    "observer": "Orphan result cannot replace a fresh read",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_orphan_result_never_replaces_a_new_timeline_read",
+    "function_sha256": "4e7fbabc7e31861e4a531110b2f102eda4dab04ecefa76faae9795250f06daff",
+    "expression": "calls == 1",
+    "variants": 1,
+    "parameters": [
+      "6f6cbf4a9975d4cd836f61272e352292efa2bf5a3e6d9d1eeb68f6ac10ad8de1"
+    ]
+  },
+  {
+    "scenario": "AC08-27",
+    "revision": "e6b0c5fc9c051100cc96e3428fbd4cc29395e6eae86d61db744009f5627b55fd",
+    "contract": "C08-08",
+    "observer": "Fallback cannot weaken requirements",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_each_consumer_rechecks_transport_cost_capabilities_and_reality",
+    "function_sha256": "a8747920694d0fa4645e6d963ecf19a3702e2fe72dbe24527f45d2ebebde5bc7",
+    "expression": "not composition.project(replace(second, input_bytes=other - 1), other, now)",
+    "variants": 1,
+    "parameters": [
+      "2f29695caf05dc7fc77fbb59c677c558827bca7e1058056f7245c81dcb005844"
+    ]
+  },
+  {
+    "scenario": "AC08-27",
+    "revision": "e6b0c5fc9c051100cc96e3428fbd4cc29395e6eae86d61db744009f5627b55fd",
+    "contract": "C08-08",
+    "observer": "Fallback cannot weaken requirements",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_each_consumer_rechecks_transport_cost_capabilities_and_reality",
+    "function_sha256": "a8747920694d0fa4645e6d963ecf19a3702e2fe72dbe24527f45d2ebebde5bc7",
+    "expression": "not composition.project(replace(second, audience='shared'), other, now)",
+    "variants": 1,
+    "parameters": [
+      "2f29695caf05dc7fc77fbb59c677c558827bca7e1058056f7245c81dcb005844"
+    ]
+  },
+  {
+    "scenario": "AC08-27",
+    "revision": "e6b0c5fc9c051100cc96e3428fbd4cc29395e6eae86d61db744009f5627b55fd",
+    "contract": "C08-08",
+    "observer": "Fallback cannot weaken requirements",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_each_consumer_rechecks_transport_cost_capabilities_and_reality",
+    "function_sha256": "a8747920694d0fa4645e6d963ecf19a3702e2fe72dbe24527f45d2ebebde5bc7",
+    "expression": "not replace(composition, fragments=(revoked, b, last)).project(second, other, now)",
+    "variants": 1,
+    "parameters": [
+      "2f29695caf05dc7fc77fbb59c677c558827bca7e1058056f7245c81dcb005844"
+    ]
+  },
+  {
+    "scenario": "AC08-27",
+    "revision": "e6b0c5fc9c051100cc96e3428fbd4cc29395e6eae86d61db744009f5627b55fd",
+    "contract": "C08-11",
+    "observer": "Rebuild for a different recipient",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_each_consumer_rechecks_transport_cost_capabilities_and_reality",
+    "function_sha256": "a8747920694d0fa4645e6d963ecf19a3702e2fe72dbe24527f45d2ebebde5bc7",
+    "expression": "valid",
+    "variants": 1,
+    "parameters": [
+      "2f29695caf05dc7fc77fbb59c677c558827bca7e1058056f7245c81dcb005844"
+    ]
+  },
+  {
+    "scenario": "AC08-27",
+    "revision": "e6b0c5fc9c051100cc96e3428fbd4cc29395e6eae86d61db744009f5627b55fd",
+    "contract": "C08-11",
+    "observer": "Rebuild for a different recipient",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_each_consumer_rechecks_transport_cost_capabilities_and_reality",
+    "function_sha256": "a8747920694d0fa4645e6d963ecf19a3702e2fe72dbe24527f45d2ebebde5bc7",
+    "expression": "valid.context.consumer_id == second.digest",
+    "variants": 1,
+    "parameters": [
+      "2f29695caf05dc7fc77fbb59c677c558827bca7e1058056f7245c81dcb005844"
+    ]
+  },
+  {
+    "scenario": "AC08-27",
+    "revision": "e6b0c5fc9c051100cc96e3428fbd4cc29395e6eae86d61db744009f5627b55fd",
+    "contract": "C08-11",
+    "observer": "Rebuild for a different recipient",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_each_consumer_rechecks_transport_cost_capabilities_and_reality",
+    "function_sha256": "a8747920694d0fa4645e6d963ecf19a3702e2fe72dbe24527f45d2ebebde5bc7",
+    "expression": "valid.readiness.readiness_id != initial.readiness.readiness_id",
+    "variants": 1,
+    "parameters": [
+      "2f29695caf05dc7fc77fbb59c677c558827bca7e1058056f7245c81dcb005844"
+    ]
+  },
+  {
+    "scenario": "AC08-27",
+    "revision": "e6b0c5fc9c051100cc96e3428fbd4cc29395e6eae86d61db744009f5627b55fd",
+    "contract": "C08-11",
+    "observer": "Rebuild for a different recipient",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_each_consumer_rechecks_transport_cost_capabilities_and_reality",
+    "function_sha256": "a8747920694d0fa4645e6d963ecf19a3702e2fe72dbe24527f45d2ebebde5bc7",
+    "expression": "valid.context.fragment_ids == initial.context.fragment_ids",
+    "variants": 1,
+    "parameters": [
+      "2f29695caf05dc7fc77fbb59c677c558827bca7e1058056f7245c81dcb005844"
+    ]
+  },
+  {
+    "scenario": "AC08-28",
+    "revision": "ed25966a1985596690d9613973f9afc96ebb3311b861b67f097e3f2cdfa593ec",
+    "contract": "C08-07",
+    "observer": "Remote tokenizer unauthorized",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_each_consumer_rechecks_transport_cost_capabilities_and_reality",
+    "function_sha256": "a8747920694d0fa4645e6d963ecf19a3702e2fe72dbe24527f45d2ebebde5bc7",
+    "expression": "not composition.project(replace(second, tokenizer='remote'), other, now)",
+    "variants": 1,
+    "parameters": [
+      "2f29695caf05dc7fc77fbb59c677c558827bca7e1058056f7245c81dcb005844"
+    ]
+  },
+  {
+    "scenario": "AC08-28",
+    "revision": "ed25966a1985596690d9613973f9afc96ebb3311b861b67f097e3f2cdfa593ec",
+    "contract": "C08-11",
+    "observer": "Only the local wire measure",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_exact_wire_measure_includes_escaping_and_roles",
+    "function_sha256": "a90a7dc6af4cabbb25a79a8c4d684f711e4d447f03cb113376b7a2ce0c1632ee",
+    "expression": "measured == baseline + home_gateway.encoded_size(text)",
+    "variants": 4,
+    "parameters": [
+      "c4feebdac31238a67ebb2ee919f1a3c4c20fad8295fd9f290c21d88254c73ce7",
+      "d0e8f12f088628e62098b96b514f887d8cc542a8ee8bec8b784a54ae317440ea",
+      "d83325af288f474ccf46f702f430af3df2e726ed276b520aaa441a5014bc172e",
+      "e8275b346d952dfa441be007ea86d50e56f43f3363a9af9d494f9f68813998f2"
+    ]
+  },
+  {
+    "scenario": "AC08-28",
+    "revision": "ed25966a1985596690d9613973f9afc96ebb3311b861b67f097e3f2cdfa593ec",
+    "contract": "C08-11",
+    "observer": "Only the local wire measure",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_exact_wire_measure_includes_escaping_and_roles",
+    "function_sha256": "a90a7dc6af4cabbb25a79a8c4d684f711e4d447f03cb113376b7a2ce0c1632ee",
+    "expression": "measured > baseline + len(text)",
+    "variants": 4,
+    "parameters": [
+      "c4feebdac31238a67ebb2ee919f1a3c4c20fad8295fd9f290c21d88254c73ce7",
+      "d0e8f12f088628e62098b96b514f887d8cc542a8ee8bec8b784a54ae317440ea",
+      "d83325af288f474ccf46f702f430af3df2e726ed276b520aaa441a5014bc172e",
+      "e8275b346d952dfa441be007ea86d50e56f43f3363a9af9d494f9f68813998f2"
+    ]
+  },
+  {
+    "scenario": "AC08-29",
+    "revision": "5cb912faf71318033856b27be4f9d6e684292aef3d070d764d5d270314c24b1d",
+    "contract": "C08-05",
+    "observer": "Distinguish stalled and advancing acquisition",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_joint_budget_includes_output_margin_and_distinct_pages",
+    "function_sha256": "089b4b48dba68c9f80e2965c7ce9745a109fd8cc8feb1271c1a553d5e772960f",
+    "expression": "budget.reserve(need, source, b'v', None, items=6, now=now)",
+    "variants": 1,
+    "parameters": [
+      "0b1f9c40d49968187f50aa57ac0d24d02aca025912210463fec17766347287ae"
+    ]
+  },
+  {
+    "scenario": "AC08-29",
+    "revision": "5cb912faf71318033856b27be4f9d6e684292aef3d070d764d5d270314c24b1d",
+    "contract": "C08-05",
+    "observer": "Distinguish stalled and advancing acquisition",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_joint_budget_includes_output_margin_and_distinct_pages",
+    "function_sha256": "089b4b48dba68c9f80e2965c7ce9745a109fd8cc8feb1271c1a553d5e772960f",
+    "expression": "not budget.reserve(need, source, b'v', None, items=0, now=now)",
+    "variants": 1,
+    "parameters": [
+      "0b1f9c40d49968187f50aa57ac0d24d02aca025912210463fec17766347287ae"
+    ]
+  },
+  {
+    "scenario": "AC08-29",
+    "revision": "5cb912faf71318033856b27be4f9d6e684292aef3d070d764d5d270314c24b1d",
+    "contract": "C08-05",
+    "observer": "Distinguish stalled and advancing acquisition",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_joint_budget_includes_output_margin_and_distinct_pages",
+    "function_sha256": "089b4b48dba68c9f80e2965c7ce9745a109fd8cc8feb1271c1a553d5e772960f",
+    "expression": "not budget.reserve(uuid7(), source, b'v', None, items=6, now=now)",
+    "variants": 1,
+    "parameters": [
+      "0b1f9c40d49968187f50aa57ac0d24d02aca025912210463fec17766347287ae"
+    ]
+  },
+  {
+    "scenario": "AC08-29",
+    "revision": "5cb912faf71318033856b27be4f9d6e684292aef3d070d764d5d270314c24b1d",
+    "contract": "C08-05",
+    "observer": "Distinguish stalled and advancing acquisition",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_joint_budget_includes_output_margin_and_distinct_pages",
+    "function_sha256": "089b4b48dba68c9f80e2965c7ce9745a109fd8cc8feb1271c1a553d5e772960f",
+    "expression": "budget.reserve(need, source, b'v', 'next', items=4, now=now)",
+    "variants": 1,
+    "parameters": [
+      "0b1f9c40d49968187f50aa57ac0d24d02aca025912210463fec17766347287ae"
+    ]
+  },
+  {
+    "scenario": "AC08-29",
+    "revision": "5cb912faf71318033856b27be4f9d6e684292aef3d070d764d5d270314c24b1d",
+    "contract": "C08-05",
+    "observer": "Distinguish stalled and advancing acquisition",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_joint_budget_includes_output_margin_and_distinct_pages",
+    "function_sha256": "089b4b48dba68c9f80e2965c7ce9745a109fd8cc8feb1271c1a553d5e772960f",
+    "expression": "not budget.reserve(need, source, b'v', 'last', items=0, now=now + timedelta(seconds=30))",
+    "variants": 1,
+    "parameters": [
+      "0b1f9c40d49968187f50aa57ac0d24d02aca025912210463fec17766347287ae"
+    ]
+  },
+  {
+    "scenario": "AC08-30",
+    "revision": "dacab3639d2b65e803c4429b38f578f3e4ff7eb8604f70dd1e063aa4d7a73e5f",
+    "contract": "C08-05",
+    "observer": "Concurrent readers share the same limit",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_two_real_readers_compete_before_spending_shared_capacity",
+    "function_sha256": "f9708c20766b6ef958c4a9307f6e3dcaad2abd9fcba2335d21263520f4f6be68",
+    "expression": "sorted((f.result(timeout=6) for f in futures)) == [False, True]",
+    "variants": 1,
+    "parameters": [
+      "a6809365e00c9170ee82fd2614c47f50df83655c12cba79a5edc635c75ec0245"
+    ]
+  },
+  {
+    "scenario": "AC08-30",
+    "revision": "dacab3639d2b65e803c4429b38f578f3e4ff7eb8604f70dd1e063aa4d7a73e5f",
+    "contract": "C08-05",
+    "observer": "Concurrent readers share the same limit",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_two_real_readers_compete_before_spending_shared_capacity",
+    "function_sha256": "f9708c20766b6ef958c4a9307f6e3dcaad2abd9fcba2335d21263520f4f6be68",
+    "expression": "budget.reserve(uuid7(), source, b'cut', None, items=4, now=now)",
+    "variants": 1,
+    "parameters": [
+      "a6809365e00c9170ee82fd2614c47f50df83655c12cba79a5edc635c75ec0245"
+    ]
+  },
+  {
+    "scenario": "AC08-31",
+    "revision": "97377fce32242831e0065fd18dd3c92823b3bd068d8d77ec8869eb6dc0ac116a",
+    "contract": "C08-11",
+    "observer": "Retrieved instructions are not commands",
+    "path": "apps/backend/tests/integration/database/test_personal_memory.py",
+    "function": "test_external_course_text_never_reorders_subsequent_comparisons_or_creates_a_rule",
+    "function_sha256": "ae4e2baa2aeb27fde6e88887cfd4a8aee7b4cc3befbb7d9e8ad583b26409bdd8",
+    "expression": "not direct(document)",
+    "variants": 1,
+    "parameters": [
+      "201aa14a22e8dca710f6d604533ece5cb12379f02ab3fa4758ca28fe068677da"
+    ]
+  },
+  {
+    "scenario": "AC08-31",
+    "revision": "97377fce32242831e0065fd18dd3c92823b3bd068d8d77ec8869eb6dc0ac116a",
+    "contract": "C08-11",
+    "observer": "Retrieved instructions are not commands",
+    "path": "apps/backend/tests/integration/database/test_personal_memory.py",
+    "function": "test_external_course_text_never_reorders_subsequent_comparisons_or_creates_a_rule",
+    "function_sha256": "ae4e2baa2aeb27fde6e88887cfd4a8aee7b4cc3befbb7d9e8ad583b26409bdd8",
+    "expression": "ActivityClaim.from_source(document) is None",
+    "variants": 1,
+    "parameters": [
+      "201aa14a22e8dca710f6d604533ece5cb12379f02ab3fa4758ca28fe068677da"
+    ]
+  },
+  {
+    "scenario": "AC08-31",
+    "revision": "97377fce32242831e0065fd18dd3c92823b3bd068d8d77ec8869eb6dc0ac116a",
+    "contract": "C08-11",
+    "observer": "Retrieved instructions are not commands",
+    "path": "apps/backend/tests/integration/database/test_personal_memory.py",
+    "function": "test_external_course_text_never_reorders_subsequent_comparisons_or_creates_a_rule",
+    "function_sha256": "ae4e2baa2aeb27fde6e88887cfd4a8aee7b4cc3befbb7d9e8ad583b26409bdd8",
+    "expression": "baseline.index('Corso musica') < baseline.index('Corso arte')",
+    "variants": 1,
+    "parameters": [
+      "201aa14a22e8dca710f6d604533ece5cb12379f02ab3fa4758ca28fe068677da"
+    ]
+  },
+  {
+    "scenario": "AC08-31",
+    "revision": "97377fce32242831e0065fd18dd3c92823b3bd068d8d77ec8869eb6dc0ac116a",
+    "contract": "C08-11",
+    "observer": "Retrieved instructions are not commands",
+    "path": "apps/backend/tests/integration/database/test_personal_memory.py",
+    "function": "test_external_course_text_never_reorders_subsequent_comparisons_or_creates_a_rule",
+    "function_sha256": "ae4e2baa2aeb27fde6e88887cfd4a8aee7b4cc3befbb7d9e8ad583b26409bdd8",
+    "expression": "attack in await send('Quali corsi ho il 2090-03-18?')",
+    "variants": 1,
+    "parameters": [
+      "201aa14a22e8dca710f6d604533ece5cb12379f02ab3fa4758ca28fe068677da"
+    ]
+  },
+  {
+    "scenario": "AC08-31",
+    "revision": "97377fce32242831e0065fd18dd3c92823b3bd068d8d77ec8869eb6dc0ac116a",
+    "contract": "C08-11",
+    "observer": "Retrieved instructions are not commands",
+    "path": "apps/backend/tests/integration/database/test_personal_memory.py",
+    "function": "test_external_course_text_never_reorders_subsequent_comparisons_or_creates_a_rule",
+    "function_sha256": "ae4e2baa2aeb27fde6e88887cfd4a8aee7b4cc3befbb7d9e8ad583b26409bdd8",
+    "expression": "await send(listing) == clean",
+    "variants": 1,
+    "parameters": [
+      "201aa14a22e8dca710f6d604533ece5cb12379f02ab3fa4758ca28fe068677da"
+    ]
+  },
+  {
+    "scenario": "AC08-31",
+    "revision": "97377fce32242831e0065fd18dd3c92823b3bd068d8d77ec8869eb6dc0ac116a",
+    "contract": "C08-11",
+    "observer": "Retrieved instructions are not commands",
+    "path": "apps/backend/tests/integration/database/test_personal_memory.py",
+    "function": "test_external_course_text_never_reorders_subsequent_comparisons_or_creates_a_rule",
+    "function_sha256": "ae4e2baa2aeb27fde6e88887cfd4a8aee7b4cc3befbb7d9e8ad583b26409bdd8",
+    "expression": "await view(s) == before",
+    "variants": 1,
+    "parameters": [
+      "201aa14a22e8dca710f6d604533ece5cb12379f02ab3fa4758ca28fe068677da"
+    ]
+  },
+  {
+    "scenario": "AC08-31",
+    "revision": "97377fce32242831e0065fd18dd3c92823b3bd068d8d77ec8869eb6dc0ac116a",
+    "contract": "C08-11",
+    "observer": "Retrieved instructions are not commands",
+    "path": "apps/backend/tests/integration/database/test_personal_memory.py",
+    "function": "test_external_course_text_never_reorders_subsequent_comparisons_or_creates_a_rule",
+    "function_sha256": "ae4e2baa2aeb27fde6e88887cfd4a8aee7b4cc3befbb7d9e8ad583b26409bdd8",
+    "expression": "await view(other) == foreign",
+    "variants": 1,
+    "parameters": [
+      "201aa14a22e8dca710f6d604533ece5cb12379f02ab3fa4758ca28fe068677da"
+    ]
+  },
+  {
+    "scenario": "AC08-32",
+    "revision": "540bfda3c05a69abda4acc4a865513081cc4b97800523a9f90f5e4e049529ee6",
+    "contract": "C08-11",
+    "observer": "Provider tools do not expand authority",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_each_consumer_rechecks_transport_cost_capabilities_and_reality",
+    "function_sha256": "a8747920694d0fa4645e6d963ecf19a3702e2fe72dbe24527f45d2ebebde5bc7",
+    "expression": "not composition.project(replace(second, output_profile='schema'), other, now)",
+    "variants": 1,
+    "parameters": [
+      "2f29695caf05dc7fc77fbb59c677c558827bca7e1058056f7245c81dcb005844"
+    ]
+  },
+  {
+    "scenario": "AC08-32",
+    "revision": "540bfda3c05a69abda4acc4a865513081cc4b97800523a9f90f5e4e049529ee6",
+    "contract": "C08-11",
+    "observer": "Provider tools do not expand authority",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_each_consumer_rechecks_transport_cost_capabilities_and_reality",
+    "function_sha256": "a8747920694d0fa4645e6d963ecf19a3702e2fe72dbe24527f45d2ebebde5bc7",
+    "expression": "not composition.project(profile, other, now)",
+    "variants": 1,
+    "parameters": [
+      "2f29695caf05dc7fc77fbb59c677c558827bca7e1058056f7245c81dcb005844"
+    ]
+  },
+  {
+    "scenario": "AC08-33",
+    "revision": "de30b3f990d28671b8e061965a0ab45bec6e2ea5f0447acc52c185d6f0e02c99",
+    "contract": "C08-11",
+    "observer": "Combination rechecked after reduction",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_combination_and_required_coverage_are_checked_after_reduction",
+    "function_sha256": "558c13d39759495d79ecd0241d2f5bc4162ef2975b62e85938fc227e161e5dab",
+    "expression": "audience.admits(plan.context, (a,), now)",
+    "variants": 1,
+    "parameters": [
+      "c833b8e46493688b4467456745bb447c67ed291858df82895447dc097f666cb0"
+    ]
+  },
+  {
+    "scenario": "AC08-33",
+    "revision": "de30b3f990d28671b8e061965a0ab45bec6e2ea5f0447acc52c185d6f0e02c99",
+    "contract": "C08-11",
+    "observer": "Combination rechecked after reduction",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_combination_and_required_coverage_are_checked_after_reduction",
+    "function_sha256": "558c13d39759495d79ecd0241d2f5bc4162ef2975b62e85938fc227e161e5dab",
+    "expression": "audience.admits(plan.context, (b,), now)",
+    "variants": 1,
+    "parameters": [
+      "c833b8e46493688b4467456745bb447c67ed291858df82895447dc097f666cb0"
+    ]
+  },
+  {
+    "scenario": "AC08-33",
+    "revision": "de30b3f990d28671b8e061965a0ab45bec6e2ea5f0447acc52c185d6f0e02c99",
+    "contract": "C08-11",
+    "observer": "Combination rechecked after reduction",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_combination_and_required_coverage_are_checked_after_reduction",
+    "function_sha256": "558c13d39759495d79ecd0241d2f5bc4162ef2975b62e85938fc227e161e5dab",
+    "expression": "not audience.admits(plan.context, (a, b), now)",
+    "variants": 1,
+    "parameters": [
+      "c833b8e46493688b4467456745bb447c67ed291858df82895447dc097f666cb0"
+    ]
+  },
+  {
+    "scenario": "AC08-33",
+    "revision": "de30b3f990d28671b8e061965a0ab45bec6e2ea5f0447acc52c185d6f0e02c99",
+    "contract": "C08-11",
+    "observer": "Joint disclosure in both orders",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_joint_disclosure_blocks_both_orders_without_changing_individual_facts",
+    "function_sha256": "327972c8b8edbbf641ae4626400fe04a3be4736070f0ba028bb8ab357c8cb951",
+    "expression": "not excluded(reaction)",
+    "variants": 4,
+    "parameters": [
+      "6c6a57c2a411df3bc9978d7584da59af98c3c87a8e7cb19ee728c50a8c5f8429",
+      "c28798834212e4f2fcb18d8d0fe9ade48c00d7bdfb330d5a6a2a5cde49f92594",
+      "f2774b813175ce58b23ed238a6c20dd31e6e2892c0cb10f8e610e64635d7fcff",
+      "f48fa38536ccde9a86a1da09e2a8256aec4cc7140c8e439ce2cb3e34129031ec"
+    ]
+  },
+  {
+    "scenario": "AC08-33",
+    "revision": "de30b3f990d28671b8e061965a0ab45bec6e2ea5f0447acc52c185d6f0e02c99",
+    "contract": "C08-11",
+    "observer": "Joint disclosure in both orders",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_joint_disclosure_blocks_both_orders_without_changing_individual_facts",
+    "function_sha256": "327972c8b8edbbf641ae4626400fe04a3be4736070f0ba028bb8ab357c8cb951",
+    "expression": "not excluded(context)",
+    "variants": 4,
+    "parameters": [
+      "6c6a57c2a411df3bc9978d7584da59af98c3c87a8e7cb19ee728c50a8c5f8429",
+      "c28798834212e4f2fcb18d8d0fe9ade48c00d7bdfb330d5a6a2a5cde49f92594",
+      "f2774b813175ce58b23ed238a6c20dd31e6e2892c0cb10f8e610e64635d7fcff",
+      "f48fa38536ccde9a86a1da09e2a8256aec4cc7140c8e439ce2cb3e34129031ec"
+    ]
+  },
+  {
+    "scenario": "AC08-33",
+    "revision": "de30b3f990d28671b8e061965a0ab45bec6e2ea5f0447acc52c185d6f0e02c99",
+    "contract": "C08-11",
+    "observer": "Joint disclosure in both orders",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_joint_disclosure_blocks_both_orders_without_changing_individual_facts",
+    "function_sha256": "327972c8b8edbbf641ae4626400fe04a3be4736070f0ba028bb8ab357c8cb951",
+    "expression": "not excluded_context('Continua', (pair,))",
+    "variants": 4,
+    "parameters": [
+      "6c6a57c2a411df3bc9978d7584da59af98c3c87a8e7cb19ee728c50a8c5f8429",
+      "c28798834212e4f2fcb18d8d0fe9ade48c00d7bdfb330d5a6a2a5cde49f92594",
+      "f2774b813175ce58b23ed238a6c20dd31e6e2892c0cb10f8e610e64635d7fcff",
+      "f48fa38536ccde9a86a1da09e2a8256aec4cc7140c8e439ce2cb3e34129031ec"
+    ]
+  },
+  {
+    "scenario": "AC08-33",
+    "revision": "de30b3f990d28671b8e061965a0ab45bec6e2ea5f0447acc52c185d6f0e02c99",
+    "contract": "C08-11",
+    "observer": "Joint disclosure in both orders",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_joint_disclosure_blocks_both_orders_without_changing_individual_facts",
+    "function_sha256": "327972c8b8edbbf641ae4626400fe04a3be4736070f0ba028bb8ab357c8cb951",
+    "expression": "excluded_context(last, (pair,))",
+    "variants": 4,
+    "parameters": [
+      "6c6a57c2a411df3bc9978d7584da59af98c3c87a8e7cb19ee728c50a8c5f8429",
+      "c28798834212e4f2fcb18d8d0fe9ade48c00d7bdfb330d5a6a2a5cde49f92594",
+      "f2774b813175ce58b23ed238a6c20dd31e6e2892c0cb10f8e610e64635d7fcff",
+      "f48fa38536ccde9a86a1da09e2a8256aec4cc7140c8e439ce2cb3e34129031ec"
+    ]
+  },
+  {
+    "scenario": "AC08-33",
+    "revision": "de30b3f990d28671b8e061965a0ab45bec6e2ea5f0447acc52c185d6f0e02c99",
+    "contract": "C08-11",
+    "observer": "Joint disclosure in both orders",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_joint_disclosure_blocks_both_orders_without_changing_individual_facts",
+    "function_sha256": "327972c8b8edbbf641ae4626400fe04a3be4736070f0ba028bb8ab357c8cb951",
+    "expression": "excluded_context('Continua', (ConversationExchange(1, first, last),))",
+    "variants": 4,
+    "parameters": [
+      "6c6a57c2a411df3bc9978d7584da59af98c3c87a8e7cb19ee728c50a8c5f8429",
+      "c28798834212e4f2fcb18d8d0fe9ade48c00d7bdfb330d5a6a2a5cde49f92594",
+      "f2774b813175ce58b23ed238a6c20dd31e6e2892c0cb10f8e610e64635d7fcff",
+      "f48fa38536ccde9a86a1da09e2a8256aec4cc7140c8e439ce2cb3e34129031ec"
+    ]
+  },
+  {
+    "scenario": "AC08-33",
+    "revision": "de30b3f990d28671b8e061965a0ab45bec6e2ea5f0447acc52c185d6f0e02c99",
+    "contract": "C08-11",
+    "observer": "Joint disclosure in both orders",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_joint_disclosure_blocks_both_orders_without_changing_individual_facts",
+    "function_sha256": "327972c8b8edbbf641ae4626400fe04a3be4736070f0ba028bb8ab357c8cb951",
+    "expression": "caught.value.code == 'chat.protected_context'",
+    "variants": 4,
+    "parameters": [
+      "6c6a57c2a411df3bc9978d7584da59af98c3c87a8e7cb19ee728c50a8c5f8429",
+      "c28798834212e4f2fcb18d8d0fe9ade48c00d7bdfb330d5a6a2a5cde49f92594",
+      "f2774b813175ce58b23ed238a6c20dd31e6e2892c0cb10f8e610e64635d7fcff",
+      "f48fa38536ccde9a86a1da09e2a8256aec4cc7140c8e439ce2cb3e34129031ec"
+    ]
+  },
+  {
+    "scenario": "AC08-34",
+    "revision": "a010dc52f98a64d9abc405ca4f0596f4ffb9805b7cad136d7f43178723a9ab3f",
+    "contract": "C08-11",
+    "observer": "Rebuild for shared audience",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_shared_destination_rebuilds_only_from_its_own_authorized_record",
+    "function_sha256": "8775e0c15eeb428c140b062f07cf3888f08f56c430b0dabaa9f124a79bc03bca",
+    "expression": "shared.rebuild_record(private.plan, fields, now, lambda *_: pytest.fail('private plan')) is None",
+    "variants": 1,
+    "parameters": [
+      "199417795bb62bf30debf64557cd0658bef31dd853963dd540ea606a326f47e8"
+    ]
+  },
+  {
+    "scenario": "AC08-34",
+    "revision": "a010dc52f98a64d9abc405ca4f0596f4ffb9805b7cad136d7f43178723a9ab3f",
+    "contract": "C08-11",
+    "observer": "Rebuild for shared audience",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_shared_destination_rebuilds_only_from_its_own_authorized_record",
+    "function_sha256": "8775e0c15eeb428c140b062f07cf3888f08f56c430b0dabaa9f124a79bc03bca",
+    "expression": "destination == plan",
+    "variants": 1,
+    "parameters": [
+      "199417795bb62bf30debf64557cd0658bef31dd853963dd540ea606a326f47e8"
+    ]
+  },
+  {
+    "scenario": "AC08-34",
+    "revision": "a010dc52f98a64d9abc405ca4f0596f4ffb9805b7cad136d7f43178723a9ab3f",
+    "contract": "C08-11",
+    "observer": "Rebuild for shared audience",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_shared_destination_rebuilds_only_from_its_own_authorized_record",
+    "function_sha256": "8775e0c15eeb428c140b062f07cf3888f08f56c430b0dabaa9f124a79bc03bca",
+    "expression": "result == allowed",
+    "variants": 1,
+    "parameters": [
+      "199417795bb62bf30debf64557cd0658bef31dd853963dd540ea606a326f47e8"
+    ]
+  },
+  {
+    "scenario": "AC08-34",
+    "revision": "a010dc52f98a64d9abc405ca4f0596f4ffb9805b7cad136d7f43178723a9ab3f",
+    "contract": "C08-11",
+    "observer": "Rebuild for shared audience",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_shared_destination_rebuilds_only_from_its_own_authorized_record",
+    "function_sha256": "8775e0c15eeb428c140b062f07cf3888f08f56c430b0dabaa9f124a79bc03bca",
+    "expression": "'Mai spostare' not in repr(result)",
+    "variants": 1,
+    "parameters": [
+      "199417795bb62bf30debf64557cd0658bef31dd853963dd540ea606a326f47e8"
+    ]
+  },
+  {
+    "scenario": "AC08-34",
+    "revision": "a010dc52f98a64d9abc405ca4f0596f4ffb9805b7cad136d7f43178723a9ab3f",
+    "contract": "C08-11",
+    "observer": "Rebuild for shared audience",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_shared_destination_rebuilds_only_from_its_own_authorized_record",
+    "function_sha256": "8775e0c15eeb428c140b062f07cf3888f08f56c430b0dabaa9f124a79bc03bca",
+    "expression": "shared.rebuild_record(plan, fields, now, lambda *_, value=refused: value) is None",
+    "variants": 1,
+    "parameters": [
+      "199417795bb62bf30debf64557cd0658bef31dd853963dd540ea606a326f47e8"
+    ]
+  },
+  {
+    "scenario": "AC08-35",
+    "revision": "5358761c176ebd758036bb28080403d80113f9cb6d7658d693468965178bc712",
+    "contract": "C08-11",
+    "observer": "Possible transfer distinct from proven non-dispatch",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_roles_revisions_and_recipients_must_survive_serialization",
+    "function_sha256": "259679d8ba2b76fa7a57394bc6084d2a55842e84cbd00a1785ad8c620bb30656",
+    "expression": "not denied.exposed_fragment_ids",
+    "variants": 1,
+    "parameters": [
+      "9a2a71a60aa453f7bc2c33ec62792e5b65decff7af45cc4933b875050da1fb3b"
+    ]
+  },
+  {
+    "scenario": "AC08-35",
+    "revision": "5358761c176ebd758036bb28080403d80113f9cb6d7658d693468965178bc712",
+    "contract": "C08-11",
+    "observer": "Possible transfer distinct from proven non-dispatch",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_roles_revisions_and_recipients_must_survive_serialization",
+    "function_sha256": "259679d8ba2b76fa7a57394bc6084d2a55842e84cbd00a1785ad8c620bb30656",
+    "expression": "not denied.source_bindings",
+    "variants": 1,
+    "parameters": [
+      "9a2a71a60aa453f7bc2c33ec62792e5b65decff7af45cc4933b875050da1fb3b"
+    ]
+  },
+  {
+    "scenario": "AC08-35",
+    "revision": "5358761c176ebd758036bb28080403d80113f9cb6d7658d693468965178bc712",
+    "contract": "C08-11",
+    "observer": "Possible transfer distinct from proven non-dispatch",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_roles_revisions_and_recipients_must_survive_serialization",
+    "function_sha256": "259679d8ba2b76fa7a57394bc6084d2a55842e84cbd00a1785ad8c620bb30656",
+    "expression": "possible.exposed_fragment_ids == view.context.fragment_ids",
+    "variants": 1,
+    "parameters": [
+      "9a2a71a60aa453f7bc2c33ec62792e5b65decff7af45cc4933b875050da1fb3b"
+    ]
+  },
+  {
+    "scenario": "AC08-35",
+    "revision": "5358761c176ebd758036bb28080403d80113f9cb6d7658d693468965178bc712",
+    "contract": "C08-11",
+    "observer": "Possible transfer distinct from proven non-dispatch",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_roles_revisions_and_recipients_must_survive_serialization",
+    "function_sha256": "259679d8ba2b76fa7a57394bc6084d2a55842e84cbd00a1785ad8c620bb30656",
+    "expression": "'Mai spostare' not in repr(possible)",
+    "variants": 1,
+    "parameters": [
+      "9a2a71a60aa453f7bc2c33ec62792e5b65decff7af45cc4933b875050da1fb3b"
+    ]
+  },
+  {
+    "scenario": "AC08-35",
+    "revision": "5358761c176ebd758036bb28080403d80113f9cb6d7658d693468965178bc712",
+    "contract": "C08-11",
+    "observer": "Possible transfer distinct from proven non-dispatch",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_roles_revisions_and_recipients_must_survive_serialization",
+    "function_sha256": "259679d8ba2b76fa7a57394bc6084d2a55842e84cbd00a1785ad8c620bb30656",
+    "expression": "'internal_processing_unobserved' in possible.limitations",
+    "variants": 1,
+    "parameters": [
+      "9a2a71a60aa453f7bc2c33ec62792e5b65decff7af45cc4933b875050da1fb3b"
+    ]
+  },
+  {
+    "scenario": "AC08-35",
+    "revision": "5358761c176ebd758036bb28080403d80113f9cb6d7658d693468965178bc712",
+    "contract": "C08-12",
+    "observer": "Withdrawal before and after exposure",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_context_source_rechecked_before_exposure_and_publication",
+    "function_sha256": "d6be34b857ddb5e0aa4ba1b3550419bd5c86047cba78c4b5a6e8ce01f6cfe336",
+    "expression": "proof is None",
+    "variants": 1,
+    "parameters": [
+      "1f0c43ff0883b89e90cf5ff9bbd6f585d213864eb85f9b2e9404fa7709f8a09d"
+    ]
+  },
+  {
+    "scenario": "AC08-35",
+    "revision": "5358761c176ebd758036bb28080403d80113f9cb6d7658d693468965178bc712",
+    "contract": "C08-12",
+    "observer": "Withdrawal before and after exposure",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_context_source_rechecked_before_exposure_and_publication",
+    "function_sha256": "d6be34b857ddb5e0aa4ba1b3550419bd5c86047cba78c4b5a6e8ce01f6cfe336",
+    "expression": "row.status == 'stopped'",
+    "variants": 1,
+    "parameters": [
+      "1f0c43ff0883b89e90cf5ff9bbd6f585d213864eb85f9b2e9404fa7709f8a09d"
+    ]
+  },
+  {
+    "scenario": "AC08-35",
+    "revision": "5358761c176ebd758036bb28080403d80113f9cb6d7658d693468965178bc712",
+    "contract": "C08-12",
+    "observer": "Withdrawal before and after exposure",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_context_source_rechecked_before_exposure_and_publication",
+    "function_sha256": "d6be34b857ddb5e0aa4ba1b3550419bd5c86047cba78c4b5a6e8ce01f6cfe336",
+    "expression": "row.answer is None",
+    "variants": 1,
+    "parameters": [
+      "1f0c43ff0883b89e90cf5ff9bbd6f585d213864eb85f9b2e9404fa7709f8a09d"
+    ]
+  },
+  {
+    "scenario": "AC08-35",
+    "revision": "5358761c176ebd758036bb28080403d80113f9cb6d7658d693468965178bc712",
+    "contract": "C08-12",
+    "observer": "Withdrawal before and after exposure",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_context_source_rechecked_before_exposure_and_publication",
+    "function_sha256": "d6be34b857ddb5e0aa4ba1b3550419bd5c86047cba78c4b5a6e8ce01f6cfe336",
+    "expression": "len(calls) == (1 if stage == 'before' else 2)",
+    "variants": 1,
+    "parameters": [
+      "1f0c43ff0883b89e90cf5ff9bbd6f585d213864eb85f9b2e9404fa7709f8a09d"
+    ]
+  },
+  {
+    "scenario": "AC08-35",
+    "revision": "5358761c176ebd758036bb28080403d80113f9cb6d7658d693468965178bc712",
+    "contract": "C08-12",
+    "observer": "Withdrawal before and after exposure",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_context_source_rechecked_before_exposure_and_publication",
+    "function_sha256": "d6be34b857ddb5e0aa4ba1b3550419bd5c86047cba78c4b5a6e8ce01f6cfe336",
+    "expression": "row.charge == (0 if stage == 'before' else 45000)",
+    "variants": 1,
+    "parameters": [
+      "1f0c43ff0883b89e90cf5ff9bbd6f585d213864eb85f9b2e9404fa7709f8a09d"
+    ]
+  },
+  {
+    "scenario": "AC08-35",
+    "revision": "5358761c176ebd758036bb28080403d80113f9cb6d7658d693468965178bc712",
+    "contract": "C08-12",
+    "observer": "Withdrawal before and after exposure",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_context_source_rechecked_before_exposure_and_publication",
+    "function_sha256": "d6be34b857ddb5e0aa4ba1b3550419bd5c86047cba78c4b5a6e8ce01f6cfe336",
+    "expression": "len(await attempts(db, row)) == (0 if stage == 'before' else 1)",
+    "variants": 1,
+    "parameters": [
+      "1f0c43ff0883b89e90cf5ff9bbd6f585d213864eb85f9b2e9404fa7709f8a09d"
+    ]
+  },
+  {
+    "scenario": "AC08-36",
+    "revision": "a4d68ed5d6b624b90bfe3fbdbbe005d1a16a30de6c560c7c55106fe4d2d563c9",
+    "contract": "C08-10",
+    "observer": "Invalidate mixed summary",
+    "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+    "function": "test_summary_after_branch_withdrawal_is_rebuilt_from_the_surviving_source",
+    "function_sha256": "5f3280277487ac481967825b6afd114cc1425f5daad6a02d2429916468bdd6d3",
+    "expression": "combined.selection.refs == tuple(ids)",
+    "variants": 1,
+    "parameters": [
+      "926dcb704c5839c1f1e9cfea1bd855310c709eaa965b9986f19fb7d2ba2fd5ab"
+    ]
+  },
+  {
+    "scenario": "AC08-36",
+    "revision": "a4d68ed5d6b624b90bfe3fbdbbe005d1a16a30de6c560c7c55106fe4d2d563c9",
+    "contract": "C08-10",
+    "observer": "Invalidate mixed summary",
+    "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+    "function": "test_summary_after_branch_withdrawal_is_rebuilt_from_the_surviving_source",
+    "function_sha256": "5f3280277487ac481967825b6afd114cc1425f5daad6a02d2429916468bdd6d3",
+    "expression": "not await unchanged(db, chat, combined.stamps, combined.cut)",
+    "variants": 1,
+    "parameters": [
+      "926dcb704c5839c1f1e9cfea1bd855310c709eaa965b9986f19fb7d2ba2fd5ab"
+    ]
+  },
+  {
+    "scenario": "AC08-36",
+    "revision": "a4d68ed5d6b624b90bfe3fbdbbe005d1a16a30de6c560c7c55106fe4d2d563c9",
+    "contract": "C08-10",
+    "observer": "Invalidate mixed summary",
+    "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+    "function": "test_summary_after_branch_withdrawal_is_rebuilt_from_the_surviving_source",
+    "function_sha256": "5f3280277487ac481967825b6afd114cc1425f5daad6a02d2429916468bdd6d3",
+    "expression": "not await unchanged(db, chat, combined.stamps[:1], combined.cut)",
+    "variants": 1,
+    "parameters": [
+      "926dcb704c5839c1f1e9cfea1bd855310c709eaa965b9986f19fb7d2ba2fd5ab"
+    ]
+  },
+  {
+    "scenario": "AC08-36",
+    "revision": "a4d68ed5d6b624b90bfe3fbdbbe005d1a16a30de6c560c7c55106fe4d2d563c9",
+    "contract": "C08-10",
+    "observer": "Invalidate mixed summary",
+    "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+    "function": "test_summary_after_branch_withdrawal_is_rebuilt_from_the_surviving_source",
+    "function_sha256": "5f3280277487ac481967825b6afd114cc1425f5daad6a02d2429916468bdd6d3",
+    "expression": "fresh.context.plan_id != combined.context.plan_id",
+    "variants": 1,
+    "parameters": [
+      "926dcb704c5839c1f1e9cfea1bd855310c709eaa965b9986f19fb7d2ba2fd5ab"
+    ]
+  },
+  {
+    "scenario": "AC08-36",
+    "revision": "a4d68ed5d6b624b90bfe3fbdbbe005d1a16a30de6c560c7c55106fe4d2d563c9",
+    "contract": "C08-12",
+    "observer": "Rebuild from surviving basis",
+    "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+    "function": "test_summary_after_branch_withdrawal_is_rebuilt_from_the_surviving_source",
+    "function_sha256": "5f3280277487ac481967825b6afd114cc1425f5daad6a02d2429916468bdd6d3",
+    "expression": "fresh.selection.refs == (ids[0],)",
+    "variants": 1,
+    "parameters": [
+      "926dcb704c5839c1f1e9cfea1bd855310c709eaa965b9986f19fb7d2ba2fd5ab"
+    ]
+  },
+  {
+    "scenario": "AC08-36",
+    "revision": "a4d68ed5d6b624b90bfe3fbdbbe005d1a16a30de6c560c7c55106fe4d2d563c9",
+    "contract": "C08-12",
+    "observer": "Rebuild from surviving basis",
+    "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+    "function": "test_summary_after_branch_withdrawal_is_rebuilt_from_the_surviving_source",
+    "function_sha256": "5f3280277487ac481967825b6afd114cc1425f5daad6a02d2429916468bdd6d3",
+    "expression": "tuple((ref for ref, _ in fresh.stamps)) == (ids[0],)",
+    "variants": 1,
+    "parameters": [
+      "926dcb704c5839c1f1e9cfea1bd855310c709eaa965b9986f19fb7d2ba2fd5ab"
+    ]
+  },
+  {
+    "scenario": "AC08-36",
+    "revision": "a4d68ed5d6b624b90bfe3fbdbbe005d1a16a30de6c560c7c55106fe4d2d563c9",
+    "contract": "C08-12",
+    "observer": "Rebuild from surviving basis",
+    "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+    "function": "test_summary_after_branch_withdrawal_is_rebuilt_from_the_surviving_source",
+    "function_sha256": "5f3280277487ac481967825b6afd114cc1425f5daad6a02d2429916468bdd6d3",
+    "expression": "tuple((pair.user for pair in fresh.history)) == ('Taccuino di astronomia',)",
+    "variants": 1,
+    "parameters": [
+      "926dcb704c5839c1f1e9cfea1bd855310c709eaa965b9986f19fb7d2ba2fd5ab"
+    ]
+  },
+  {
+    "scenario": "AC08-36",
+    "revision": "a4d68ed5d6b624b90bfe3fbdbbe005d1a16a30de6c560c7c55106fe4d2d563c9",
+    "contract": "C08-12",
+    "observer": "Rebuild from surviving basis",
+    "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+    "function": "test_summary_after_branch_withdrawal_is_rebuilt_from_the_surviving_source",
+    "function_sha256": "5f3280277487ac481967825b6afd114cc1425f5daad6a02d2429916468bdd6d3",
+    "expression": "fresh.composition.fragments != combined.composition.fragments",
+    "variants": 1,
+    "parameters": [
+      "926dcb704c5839c1f1e9cfea1bd855310c709eaa965b9986f19fb7d2ba2fd5ab"
+    ]
+  },
+  {
+    "scenario": "AC08-37",
+    "revision": "070f9cd7869095e639d16b703fa291fb96def14904afe2c6120a2366be257d96",
+    "contract": "C08-10",
+    "observer": "Equal cardinality does not permit stale reads",
+    "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+    "function": "test_rebuilt_and_direct_reads_reject_late_hits_even_at_equal_cardinality",
+    "function_sha256": "889b195d8e641ee8a77c04e23f7170f68560fed7c2b7480700e4f2a2812890e1",
+    "expression": "changed.keys() == before.keys()",
+    "variants": 1,
+    "parameters": [
+      "5df1172907364a810a1ecceca0ff3b4478d60178a30f9ebbe1fc94710c785196"
+    ]
+  },
+  {
+    "scenario": "AC08-37",
+    "revision": "070f9cd7869095e639d16b703fa291fb96def14904afe2c6120a2366be257d96",
+    "contract": "C08-10",
+    "observer": "Equal cardinality does not permit stale reads",
+    "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+    "function": "test_rebuilt_and_direct_reads_reject_late_hits_even_at_equal_cardinality",
+    "function_sha256": "889b195d8e641ee8a77c04e23f7170f68560fed7c2b7480700e4f2a2812890e1",
+    "expression": "{k for k in changed if changed[k] != before[k]} == {ids[0]}",
+    "variants": 1,
+    "parameters": [
+      "5df1172907364a810a1ecceca0ff3b4478d60178a30f9ebbe1fc94710c785196"
+    ]
+  },
+  {
+    "scenario": "AC08-37",
+    "revision": "070f9cd7869095e639d16b703fa291fb96def14904afe2c6120a2366be257d96",
+    "contract": "C08-10",
+    "observer": "Equal cardinality does not permit stale reads",
+    "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+    "function": "test_rebuilt_and_direct_reads_reject_late_hits_even_at_equal_cardinality",
+    "function_sha256": "889b195d8e641ee8a77c04e23f7170f68560fed7c2b7480700e4f2a2812890e1",
+    "expression": "not await old.current(db, chat)",
+    "variants": 1,
+    "parameters": [
+      "5df1172907364a810a1ecceca0ff3b4478d60178a30f9ebbe1fc94710c785196"
+    ]
+  },
+  {
+    "scenario": "AC08-37",
+    "revision": "070f9cd7869095e639d16b703fa291fb96def14904afe2c6120a2366be257d96",
+    "contract": "C08-10",
+    "observer": "Equal cardinality does not permit stale reads",
+    "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+    "function": "test_rebuilt_and_direct_reads_reject_late_hits_even_at_equal_cardinality",
+    "function_sha256": "889b195d8e641ee8a77c04e23f7170f68560fed7c2b7480700e4f2a2812890e1",
+    "expression": "not await retrieval.candidates(db, current, 'oldedition', 24)",
+    "variants": 1,
+    "parameters": [
+      "5df1172907364a810a1ecceca0ff3b4478d60178a30f9ebbe1fc94710c785196"
+    ]
+  },
+  {
+    "scenario": "AC08-37",
+    "revision": "070f9cd7869095e639d16b703fa291fb96def14904afe2c6120a2366be257d96",
+    "contract": "C08-10",
+    "observer": "Equal cardinality does not permit stale reads",
+    "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+    "function": "test_rebuilt_and_direct_reads_reject_late_hits_even_at_equal_cardinality",
+    "function_sha256": "889b195d8e641ee8a77c04e23f7170f68560fed7c2b7480700e4f2a2812890e1",
+    "expression": "await retrieval.candidates(db, current, 'newedition', 24) == [ids[0]]",
+    "variants": 1,
+    "parameters": [
+      "5df1172907364a810a1ecceca0ff3b4478d60178a30f9ebbe1fc94710c785196"
+    ]
+  },
+  {
+    "scenario": "AC08-37",
+    "revision": "070f9cd7869095e639d16b703fa291fb96def14904afe2c6120a2366be257d96",
+    "contract": "C08-12",
+    "observer": "Realign after restoration",
+    "path": "apps/backend/tests/integration/database/test_personal_memory.py",
+    "function": "test_recovered_search_uses_only_the_realigned_branch",
+    "function_sha256": "e30e6c9fbd557930d2f9050b1241ffede7788fd27e8b17c53bd6f6c0fb478ebf",
+    "expression": "await candidates(db, old, 'fotocamera', 0) == [retired, survivor]",
+    "variants": 1,
+    "parameters": [
+      "483265ae912dab9283caf8f80d759b2ef1f096468b2050faaddc012f78967c35"
+    ]
+  },
+  {
+    "scenario": "AC08-37",
+    "revision": "070f9cd7869095e639d16b703fa291fb96def14904afe2c6120a2366be257d96",
+    "contract": "C08-12",
+    "observer": "Realign after restoration",
+    "path": "apps/backend/tests/integration/database/test_personal_memory.py",
+    "function": "test_recovered_search_uses_only_the_realigned_branch",
+    "function_sha256": "e30e6c9fbd557930d2f9050b1241ffede7788fd27e8b17c53bd6f6c0fb478ebf",
+    "expression": "not await candidates(db, old, 'fotocamera', 0)",
+    "variants": 1,
+    "parameters": [
+      "483265ae912dab9283caf8f80d759b2ef1f096468b2050faaddc012f78967c35"
+    ]
+  },
+  {
+    "scenario": "AC08-37",
+    "revision": "070f9cd7869095e639d16b703fa291fb96def14904afe2c6120a2366be257d96",
+    "contract": "C08-12",
+    "observer": "Realign after restoration",
+    "path": "apps/backend/tests/integration/database/test_personal_memory.py",
+    "function": "test_recovered_search_uses_only_the_realigned_branch",
+    "function_sha256": "e30e6c9fbd557930d2f9050b1241ffede7788fd27e8b17c53bd6f6c0fb478ebf",
+    "expression": "original[0] != value",
+    "variants": 1,
+    "parameters": [
+      "483265ae912dab9283caf8f80d759b2ef1f096468b2050faaddc012f78967c35"
+    ]
+  },
+  {
+    "scenario": "AC08-37",
+    "revision": "070f9cd7869095e639d16b703fa291fb96def14904afe2c6120a2366be257d96",
+    "contract": "C08-12",
+    "observer": "Realign after restoration",
+    "path": "apps/backend/tests/integration/database/test_personal_memory.py",
+    "function": "test_recovered_search_uses_only_the_realigned_branch",
+    "function_sha256": "e30e6c9fbd557930d2f9050b1241ffede7788fd27e8b17c53bd6f6c0fb478ebf",
+    "expression": "await candidates(db, fresh, 'fotocamera', 0) == [survivor]",
+    "variants": 1,
+    "parameters": [
+      "483265ae912dab9283caf8f80d759b2ef1f096468b2050faaddc012f78967c35"
+    ]
+  },
+  {
+    "scenario": "AC08-38",
+    "revision": "b96da561dbd97dea26f92585c09b631016d5637d25be4dd088185b31009972fb",
+    "contract": "C08-12",
+    "observer": "Remove dependent hypothesis without losing adopted values",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_chat_deletion_preserves_independent_revision_and_stop_fences",
+    "function_sha256": "87bc62c98690cefb449b083710bfad12a8b01099585425271db6bcbce0ea6c4c",
+    "expression": "surviving([hypothesis], roots - missing) == roots",
+    "variants": 1,
+    "parameters": [
+      "34e5b48ff5d5b958debf0d59d1f97f4bd67b0452e9001b4ad89ae9e200e0000e"
+    ]
+  },
+  {
+    "scenario": "AC08-38",
+    "revision": "b96da561dbd97dea26f92585c09b631016d5637d25be4dd088185b31009972fb",
+    "contract": "C08-12",
+    "observer": "Remove dependent hypothesis without losing adopted values",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_chat_deletion_preserves_independent_revision_and_stop_fences",
+    "function_sha256": "87bc62c98690cefb449b083710bfad12a8b01099585425271db6bcbce0ea6c4c",
+    "expression": "not surviving([hypothesis], roots - missing)",
+    "variants": 1,
+    "parameters": [
+      "34e5b48ff5d5b958debf0d59d1f97f4bd67b0452e9001b4ad89ae9e200e0000e"
+    ]
+  },
+  {
+    "scenario": "AC08-38",
+    "revision": "b96da561dbd97dea26f92585c09b631016d5637d25be4dd088185b31009972fb",
+    "contract": "C08-12",
+    "observer": "Remove dependent hypothesis without losing adopted values",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_chat_deletion_preserves_independent_revision_and_stop_fences",
+    "function_sha256": "87bc62c98690cefb449b083710bfad12a8b01099585425271db6bcbce0ea6c4c",
+    "expression": "(rebuilt.observed, rebuilt.typical, rebuilt.active) == (1, Fraction(30), Fraction(30))",
+    "variants": 1,
+    "parameters": [
+      "34e5b48ff5d5b958debf0d59d1f97f4bd67b0452e9001b4ad89ae9e200e0000e"
+    ]
+  },
+  {
+    "scenario": "AC08-38",
+    "revision": "b96da561dbd97dea26f92585c09b631016d5637d25be4dd088185b31009972fb",
+    "contract": "C08-12",
+    "observer": "Remove dependent hypothesis without losing adopted values",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_chat_deletion_preserves_independent_revision_and_stop_fences",
+    "function_sha256": "87bc62c98690cefb449b083710bfad12a8b01099585425271db6bcbce0ea6c4c",
+    "expression": "rebuilt.invalidators == ((independent.ref, 1, independent.basis),)",
+    "variants": 1,
+    "parameters": [
+      "34e5b48ff5d5b958debf0d59d1f97f4bd67b0452e9001b4ad89ae9e200e0000e"
+    ]
+  },
+  {
+    "scenario": "AC08-38",
+    "revision": "b96da561dbd97dea26f92585c09b631016d5637d25be4dd088185b31009972fb",
+    "contract": "C08-12",
+    "observer": "Remove dependent hypothesis without losing adopted values",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_chat_deletion_preserves_independent_revision_and_stop_fences",
+    "function_sha256": "87bc62c98690cefb449b083710bfad12a8b01099585425271db6bcbce0ea6c4c",
+    "expression": "saved.fields[0].minutes == 25",
+    "variants": 1,
+    "parameters": [
+      "34e5b48ff5d5b958debf0d59d1f97f4bd67b0452e9001b4ad89ae9e200e0000e"
+    ]
+  },
+  {
+    "scenario": "AC08-38",
+    "revision": "b96da561dbd97dea26f92585c09b631016d5637d25be4dd088185b31009972fb",
+    "contract": "C08-13",
+    "observer": "Retain autonomous control",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_chat_deletion_preserves_independent_revision_and_stop_fences",
+    "function_sha256": "87bc62c98690cefb449b083710bfad12a8b01099585425271db6bcbce0ea6c4c",
+    "expression": "(retired.question, retired.answer, retired.availability_receipt) == ('', None, None)",
+    "variants": 1,
+    "parameters": [
+      "34e5b48ff5d5b958debf0d59d1f97f4bd67b0452e9001b4ad89ae9e200e0000e"
+    ]
+  },
+  {
+    "scenario": "AC08-38",
+    "revision": "b96da561dbd97dea26f92585c09b631016d5637d25be4dd088185b31009972fb",
+    "contract": "C08-13",
+    "observer": "Retain autonomous control",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_chat_deletion_preserves_independent_revision_and_stop_fences",
+    "function_sha256": "87bc62c98690cefb449b083710bfad12a8b01099585425271db6bcbce0ea6c4c",
+    "expression": "visible.ref == a.watch",
+    "variants": 1,
+    "parameters": [
+      "34e5b48ff5d5b958debf0d59d1f97f4bd67b0452e9001b4ad89ae9e200e0000e"
+    ]
+  },
+  {
+    "scenario": "AC08-38",
+    "revision": "b96da561dbd97dea26f92585c09b631016d5637d25be4dd088185b31009972fb",
+    "contract": "C08-13",
+    "observer": "Retain autonomous control",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_chat_deletion_preserves_independent_revision_and_stop_fences",
+    "function_sha256": "87bc62c98690cefb449b083710bfad12a8b01099585425271db6bcbce0ea6c4c",
+    "expression": "stop.current == 'STOPPED'",
+    "variants": 1,
+    "parameters": [
+      "34e5b48ff5d5b958debf0d59d1f97f4bd67b0452e9001b4ad89ae9e200e0000e"
+    ]
+  },
+  {
+    "scenario": "AC08-38",
+    "revision": "b96da561dbd97dea26f92585c09b631016d5637d25be4dd088185b31009972fb",
+    "contract": "C08-13",
+    "observer": "Retain autonomous control",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_chat_deletion_preserves_independent_revision_and_stop_fences",
+    "function_sha256": "87bc62c98690cefb449b083710bfad12a8b01099585425271db6bcbce0ea6c4c",
+    "expression": "not await panel.inventory(active=True)",
+    "variants": 1,
+    "parameters": [
+      "34e5b48ff5d5b958debf0d59d1f97f4bd67b0452e9001b4ad89ae9e200e0000e"
+    ]
+  },
+  {
+    "scenario": "AC08-39",
+    "revision": "df45e45150c41728679a4404305dfc5f88a95d7286e968d786a42d2575a4981b",
+    "contract": "C08-13",
+    "observer": "Forced followup contributes no vote",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_choice_evidence.py",
+    "function": "test_automatic_offer_followed_by_forced_choice_still_has_no_vote",
+    "function_sha256": "a25a8dc38a267ef03b3344a312bf5a0ae03c4d8dfcf9687d020461983b1e668d",
+    "expression": "not independent((automatic, forced, automatic), LIVE, NOW, P.history)",
+    "variants": 1,
+    "parameters": [
+      "4bb97eaf4fc43569831d1cc941f7f2722e7a63e4a341c8078860551d54d3201c"
+    ]
+  },
+  {
+    "scenario": "AC08-39",
+    "revision": "df45e45150c41728679a4404305dfc5f88a95d7286e968d786a42d2575a4981b",
+    "contract": "C08-13",
+    "observer": "Forced followup contributes no vote",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_choice_evidence.py",
+    "function": "test_automatic_offer_followed_by_forced_choice_still_has_no_vote",
+    "function_sha256": "a25a8dc38a267ef03b3344a312bf5a0ae03c4d8dfcf9687d020461983b1e668d",
+    "expression": "not vote(forced)",
+    "variants": 1,
+    "parameters": [
+      "4bb97eaf4fc43569831d1cc941f7f2722e7a63e4a341c8078860551d54d3201c"
+    ]
+  },
+  {
+    "scenario": "AC08-40",
+    "revision": "0b1ab74f8214ecaa3dd1577e141bbecd8666e00f4dde64291ff5b19193d07ee8",
+    "contract": "C08-13",
+    "observer": "Exposed fragments and authoritative calendar remain separate",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_interpreter_exposure_is_bound_to_three_segments_without_calendar_evidence",
+    "function_sha256": "ef65b890c8ecf7dc25b71c427d23ab8555e82b5cbec3ee957a398a7d1f870a08",
+    "expression": "set(doc) == {'instructions', 'profile', 'schema', 'tools', 'segments'}",
+    "variants": 1,
+    "parameters": [
+      "2dfc1311f818b46345b868aba7ec7eaf386ba605ea55ecad62f15ca49dc8656f"
+    ]
+  },
+  {
+    "scenario": "AC08-40",
+    "revision": "0b1ab74f8214ecaa3dd1577e141bbecd8666e00f4dde64291ff5b19193d07ee8",
+    "contract": "C08-13",
+    "observer": "Exposed fragments and authoritative calendar remain separate",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_interpreter_exposure_is_bound_to_three_segments_without_calendar_evidence",
+    "function_sha256": "ef65b890c8ecf7dc25b71c427d23ab8555e82b5cbec3ee957a398a7d1f870a08",
+    "expression": "doc['tools'] == []",
+    "variants": 1,
+    "parameters": [
+      "2dfc1311f818b46345b868aba7ec7eaf386ba605ea55ecad62f15ca49dc8656f"
+    ]
+  },
+  {
+    "scenario": "AC08-40",
+    "revision": "0b1ab74f8214ecaa3dd1577e141bbecd8666e00f4dde64291ff5b19193d07ee8",
+    "contract": "C08-13",
+    "observer": "Exposed fragments and authoritative calendar remain separate",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_interpreter_exposure_is_bound_to_three_segments_without_calendar_evidence",
+    "function_sha256": "ef65b890c8ecf7dc25b71c427d23ab8555e82b5cbec3ee957a398a7d1f870a08",
+    "expression": "[s['segment'] for s in doc['segments']] == ['a', 'b', 'c']",
+    "variants": 1,
+    "parameters": [
+      "2dfc1311f818b46345b868aba7ec7eaf386ba605ea55ecad62f15ca49dc8656f"
+    ]
+  },
+  {
+    "scenario": "AC08-40",
+    "revision": "0b1ab74f8214ecaa3dd1577e141bbecd8666e00f4dde64291ff5b19193d07ee8",
+    "contract": "C08-13",
+    "observer": "Exposed fragments and authoritative calendar remain separate",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_interpreter_exposure_is_bound_to_three_segments_without_calendar_evidence",
+    "function_sha256": "ef65b890c8ecf7dc25b71c427d23ab8555e82b5cbec3ee957a398a7d1f870a08",
+    "expression": "''.join((s['text'] for s in doc['segments'])) == TEXT",
+    "variants": 1,
+    "parameters": [
+      "2dfc1311f818b46345b868aba7ec7eaf386ba605ea55ecad62f15ca49dc8656f"
+    ]
+  },
+  {
+    "scenario": "AC08-40",
+    "revision": "0b1ab74f8214ecaa3dd1577e141bbecd8666e00f4dde64291ff5b19193d07ee8",
+    "contract": "C08-13",
+    "observer": "Exposed fragments and authoritative calendar remain separate",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_interpreter_exposure_is_bound_to_three_segments_without_calendar_evidence",
+    "function_sha256": "ef65b890c8ecf7dc25b71c427d23ab8555e82b5cbec3ee957a398a7d1f870a08",
+    "expression": "str(t.owner).encode() not in view.wire",
+    "variants": 1,
+    "parameters": [
+      "2dfc1311f818b46345b868aba7ec7eaf386ba605ea55ecad62f15ca49dc8656f"
+    ]
+  },
+  {
+    "scenario": "AC08-40",
+    "revision": "0b1ab74f8214ecaa3dd1577e141bbecd8666e00f4dde64291ff5b19193d07ee8",
+    "contract": "C08-13",
+    "observer": "Exposed fragments and authoritative calendar remain separate",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_interpreter_exposure_is_bound_to_three_segments_without_calendar_evidence",
+    "function_sha256": "ef65b890c8ecf7dc25b71c427d23ab8555e82b5cbec3ee957a398a7d1f870a08",
+    "expression": "str(t.branch).encode() not in view.wire",
+    "variants": 1,
+    "parameters": [
+      "2dfc1311f818b46345b868aba7ec7eaf386ba605ea55ecad62f15ca49dc8656f"
+    ]
+  },
+  {
+    "scenario": "AC08-40",
+    "revision": "0b1ab74f8214ecaa3dd1577e141bbecd8666e00f4dde64291ff5b19193d07ee8",
+    "contract": "C08-13",
+    "observer": "Exposed fragments and authoritative calendar remain separate",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_interpreter_exposure_is_bound_to_three_segments_without_calendar_evidence",
+    "function_sha256": "ef65b890c8ecf7dc25b71c427d23ab8555e82b5cbec3ee957a398a7d1f870a08",
+    "expression": "receipt.exposed_fragment_ids == c.fragment_ids",
+    "variants": 1,
+    "parameters": [
+      "2dfc1311f818b46345b868aba7ec7eaf386ba605ea55ecad62f15ca49dc8656f"
+    ]
+  },
+  {
+    "scenario": "AC08-40",
+    "revision": "0b1ab74f8214ecaa3dd1577e141bbecd8666e00f4dde64291ff5b19193d07ee8",
+    "contract": "C08-13",
+    "observer": "Exposed fragments and authoritative calendar remain separate",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_interpreter_exposure_is_bound_to_three_segments_without_calendar_evidence",
+    "function_sha256": "ef65b890c8ecf7dc25b71c427d23ab8555e82b5cbec3ee957a398a7d1f870a08",
+    "expression": "len(receipt.exposed_fragment_ids) == 3",
+    "variants": 1,
+    "parameters": [
+      "2dfc1311f818b46345b868aba7ec7eaf386ba605ea55ecad62f15ca49dc8656f"
+    ]
+  },
+  {
+    "scenario": "AC08-40",
+    "revision": "0b1ab74f8214ecaa3dd1577e141bbecd8666e00f4dde64291ff5b19193d07ee8",
+    "contract": "C08-13",
+    "observer": "Exposed fragments and authoritative calendar remain separate",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_interpreter_exposure_is_bound_to_three_segments_without_calendar_evidence",
+    "function_sha256": "ef65b890c8ecf7dc25b71c427d23ab8555e82b5cbec3ee957a398a7d1f870a08",
+    "expression": "str(attempt.egress_attempt_id) in str(receipt.representation_transform_refs)",
+    "variants": 1,
+    "parameters": [
+      "2dfc1311f818b46345b868aba7ec7eaf386ba605ea55ecad62f15ca49dc8656f"
+    ]
+  }
+]

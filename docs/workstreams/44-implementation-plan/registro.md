@@ -6134,6 +6134,10 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 
 **Piano su `aa5d0e44b` pulito.** C25-01 e C25-02, G30. Per [AC06–07](../../architecture/ai/43-low-level-design/06-07-accettazione.md) verificare separatamente tutte le coppie del 44 su backend. Il permesso dipende dall’origine e dalla clausola corrente. Citare, negare o rettificare una richiesta non abilita altri effetti. L’ordine delle parti non può cambiare durata, termine o divieti. Un errore nel documento, nella provenienza o nell’esito terminale deve essere distinguibile da un rifiuto generico. Legare i casi negativi al codice osservato nella [prova del contratto](../../../apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py). Controllare anche effetti intermedi, persistenza, ripetizioni, autorità e scadenza con PostgreSQL temporaneo. Per le varianti sintetiche del dialogo verificare solo lo smistamento e gli effetti locali. Restano separati il giudizio sulle risposte libere, il browser e B14.
 
+**AC06–07.** Sul candidato modificato `aa5d0e44b`, 24 PASS sui rifiuti dell’interprete (`temp/regia-rejections.log`) e 81 PASS sul laboratorio (`temp/regia-index.log`). Distinti i motivi di rigetto anche per chiavi duplicate in ordine inverso e con codifica equivalente. Su `577135381` pulito, 70 varianti PASS, riesame separato di 139 e 98 collegamenti accettato (`temp/batch-06-577135381.log`).
+
+**Prima di AC08 su `577135381`.** Per i 40 casi di [continuità](../../architecture/ai/43-low-level-design/08-accettazione.md) verificare identità, ordine esposto, restrizioni per ramo, scelta non ricostruibile, disponibilità aggiornata, riduzione con vincoli obbligatori, ritiro e ripristino delle fonti. Controllare separatamente tutte le coppie scenario e contratto. Usare le prove dei proprietari, inclusa la persistenza reale isolata. La prova della ricevuta di visualizzazione è lato servizio, non una nuova misura del browser.
+
 <a id="riscontri-decisioni"></a>
 
 ### Tappa 5 · Asserzioni sulle decisioni e sui loro effetti

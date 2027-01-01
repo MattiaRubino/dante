@@ -1028,10 +1028,10 @@ def test_turn_catalogs_trace_each_decision_without_borrowing_another_variant() -
 
     cases = analyse(*load_sources())
     selectors: dict[str, tuple[str, ...]] = {}
-    groups = ix.inventories(("AC06", "AC07"), selectors=selectors)
+    groups = ix.inventories(("AC06", "AC07", "AC08"), selectors=selectors)
     for prefix, witnesses in groups.items():
         required = {c.identity for c in cases.values() if c.identity.startswith(prefix + "-")}
-        assert len(required) == 16
+        assert len(required) == (40 if prefix == "AC08" else 16)
         assert {(w.link.scenario, w.link.contract) for w in witnesses} == {
             (case, contract) for case in required for contract in cases[case].contracts
         }
