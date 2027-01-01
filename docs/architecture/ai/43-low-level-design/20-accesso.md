@@ -69,6 +69,8 @@ Un diniego su e2 già necessario al momento dell’ammissione impedisce e1 se e2
 
 **Operazioni sulla stessa risposta.** Nella [lettura privata](../../../../apps/backend/src/dante/modules/chat/access.py) acquisire una volta per fase lo stato della stessa sessione, persona e richiesta. Ogni operazione mantiene una decisione distinta e richiede il proprio permesso sia all’ingresso sia alla pubblicazione. Rifiutare l’intera restituzione se manca un solo permesso o se l’istante di consegna precede l’ammissione. Per il piano verificare cronologia, dettaglio del giorno, disponibilità e sessioni. Nessun riuso fra richieste o destinatari.
 
+**Avvisi privati e proposte.** Se la concessione dipende dagli orologi del servizio e della base, [verificarli insieme](../../../../apps/backend/src/dante/modules/watches/authority.py) anche dopo le attese. Per elenco e contatore ripetere una verifica comune per epoca, poi verificare la visibilità di ogni scheda con il permesso specifico. Per le [ricevute degli spostamenti](../../../../apps/backend/src/dante/modules/chat/move_receipt.py) controllare la sessione dopo il conteggio e le scritture di consegna e apertura. Una sessione scaduta non autorizza quel passaggio e non annulla lo spostamento già confermato.
+
 <a id="c20-03"></a>
 
 ## C20-03 · Classificazione e propagazione ai derivati
@@ -119,6 +121,8 @@ Nel [ciclo di lettura](18-gateway.md#c18-06) rivalidare il profilo risolto a ogn
 **Fonti congiunte in Home.** Nel [servizio](../../../../apps/backend/src/dante/modules/chat/service.py) il confronto delle alternative di calendario mantiene le due decisioni su giornata e cronologia. Per un totale indicato direttamente verificare giornata e obiettivi. Quando si deve risalire al turno precedente, aggiungere la cronologia. Ripetere tutti e tre i controlli quando si proietta il risultato. Non delegare al gruppo il controllo della singola osservazione.
 
 Per proporre una sessione aggiuntiva di una serie servono insieme dettaglio e disponibilità. [Applicare la stessa regola](../../../../apps/backend/src/dante/modules/chat/access.py) al motivo della proposta, anche se la domanda riguarda la sola durata adottata. Prima autorizzare la lettura del turno di origine, poi richiedere entrambi i permessi se il motivo dipende da quella proposta. La spiegazione di un’abitudine o di una preferenza consultata direttamente rimane indipendente dalla disponibilità. [Evidenza](../../../workstreams/44-implementation-plan/registro.md#acquisizione-congiunta).
+
+**Catalogo delle proposte.** La [decisione temporale](../../../../apps/backend/src/dante/modules/watches/suggestions.py) riguarda una transazione e un titolare. Ripeterla prima di leggere le fonti ammesse, dopo il controllo delle cause prima dell’ordinamento e dopo la lettura delle soppressioni prima del calcolo. Verificare anche la revisione del catalogo, il termine e le origini. Un motivo non più verificabile rimane indisponibile. Anche in una visita senza schede, le versioni delle impostazioni e le origini abilitate sono dati privati. Se la prova temporale cade durante la lettura o la pubblicazione, escludere anche questi campi. Controllare nuovamente dopo la registrazione di una preparazione personale, la riattivazione di una fonte, la pubblicazione, il rinvio, la prenotazione e l’avanzamento della posizione del produttore. L’arresto volontario e lo scarto restano indipendenti dall’abilitazione a proporre. [Prove con perdita del permesso](../../../workstreams/44-implementation-plan/registro.md#tempo-superfici-private).
 
 <a id="c20-05"></a>
 

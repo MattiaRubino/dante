@@ -110,6 +110,8 @@ Nel [pannello locale](../../../../apps/backend/src/dante/modules/watches/suggest
 
 Confrontare per istante anche il rinvio della persona, il termine della proposta e la fine della concentrazione nelle autorizzazioni rilette. Durante l’ora ripetuta due indicazioni di orologio identiche possono limitare due permessi diversi. Su un orario civile inesistente sospendere il passaggio.
 
+**Tempo di consegna.** Per le [offerte del pannello](../../../../apps/backend/src/dante/modules/watches/panel.py) calcolare la prima verifica utile dopo l’attesa per le teste di conversazione. Se la prima verifica cade sul termine escluso, omettere l’offerta. La conferma richiede comunque la propria verifica. L’apertura di una notifica riguarda solo la scheda visibile indicata. Dopo la scrittura verificare di nuovo autorizzazione temporale, sessione e visibilità. Se la transazione fallisce la scheda resta da leggere. La lettura di un fatto storico può sopravvivere al termine dei controlli, nei limiti del permesso corrente.
+
 <a id="c14-05"></a>
 
 ## C14-05 · Arbitraggio e budget

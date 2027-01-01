@@ -41,6 +41,8 @@
 
 Il responsabile serializza il passaggio, vincola l’istanza fisica e mantiene le interdizioni. `Cutover.promote` non invoca la promozione senza la catena corrente. Un esito assente, estraneo o incerto richiede un riscontro indipendente prima di decidere il seguito. Dopo il ritorno ricontrollare tutte le barriere. Perdita della prova o arretramento del tempo impongono contenimento. L’esito positivo riguarda soltanto la copia isolata. La [prova tecnica](../../../workstreams/44-implementation-plan/registro.md#interdizione-primario) non abilita lavoratori applicativi o ingressi pubblici.
 
+**Pannello dopo la ripresa.** Trasmettere il campione PostgreSQL corrente al [lettore ripristinato](../../../../apps/backend/src/dante/modules/watches/resumption.py) anche prima di restituire un conteggio o confermare una prima apertura. Se il campione del responsabile è fermo e lo scostamento supera il margine, ritirare la concessione del lettore, annullare la scrittura e richiedere una nuova valutazione. Una nuova valutazione riuscita non riabilita il lettore ritirato. [Prova ai due lati del margine](../../../workstreams/44-implementation-plan/registro.md#tempo-superfici-private).
+
 <a id="c24-03"></a>
 
 ## C24-03 · Ricostruzione verificabile

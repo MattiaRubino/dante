@@ -408,6 +408,22 @@ Per le [prove di consegna e di misura](registro.md#ritiro-finestre) distinguere 
 
 Per [PK127–133](registro.md#serie-ricostruzione) separare recupero della ricevuta, ricalcolo richiesto e salvataggio personale. Ripetere la lettura dopo salto, spostamento, sostituzione del segmento e perdita dell’ultima fonte. Verificare anche la disponibilità condivisa di eventi e routine prima dello spostamento. Il caso di derivazione persistente di PK123 rimane separato.
 
+<a id="prove-congiunte-tappa-4"></a>
+
+### Come riunire le prove della Tappa 4
+
+Usare le [righe correnti](registro.md#profili) e i [contratti personali](registro.md#contratti-k) per lo stato. La stessa prova può servire più righe se conserva un esito distinto per ogni asserzione. Prima di ripetere una prova locale individuare quale condizione ancora scoperta può cambiare l’esito.
+
+| Gruppo | Righe da leggere insieme | Evidenza da raccogliere sullo stesso candidato |
+| --- | --- | --- |
+| [Ritiri e accessi](../../architecture/ai/43-low-level-design/20-accesso.md#c20-08) | C19-08, C20-03, C20-08, C24-04, K12 | Per ogni famiglia seguire origine, copie e derivati. Confrontare due account e due dispositivi, revoca durante il lavoro e copia anteriore. Separare blocco dell’uso, pulizia fisica e prova indipendente della sequenza dei ritiri. |
+| [Destinatari e versioni](../../architecture/ai/43-low-level-design/18-gateway.md#c18-09) | C18-09, C20-02, C20-04, C20-05, C24-06 | Verificare insieme profilo effettivo, destinazione, materiale ammesso, rinnovo, disconnessione e versione ripristinata. Su ciascun percorso attivo confrontare accesso, trasferimento, prova del trattamento e riuso dopo riconnessione. Tenere separati i collegamenti rinviati. |
+| [Costo e continuità](../../architecture/ai/43-low-level-design/24-recupero.md#c24-05) | C22-03, C22-06, C22-08, C24-05, AC24-11 | Collegare versione tariffaria e inventario indipendente fin da prima dell’invio. Ripristinare un punto anteriore al tentativo. Misurare l’esposizione mancante e il blocco se la copertura è parziale. Confrontare poi movimenti tardivi, saldo finale e riscontro del fornitore senza ripetere la chiamata. |
+| [Cambio di autorità](../../architecture/ai/43-low-level-design/riapertura.md#registro) | C19-09, C24-02, C24-03, C24-09 | Su macchine distinte dimostrare l’esclusione del primario precedente e dei produttori esterni, la continuità della copia e delle code e il passaggio tra versioni. Conservare tempi, assegnazioni, concessioni del responsabile e limiti della ripresa. |
+| [Carico del servizio](../../architecture/ai/43-low-level-design/21-capacita.md#c21-08) | C19-06, C21-08 | Confrontare sul server destinatario lo stesso carico nativo da solo e insieme alle richieste AI. Registrare piani di lettura, utilizzo del pool, attese, distribuzione dei tempi e scarti. Mantenere separati i conteggi SQL locali e le misure del solo modello. |
+
+Per le [superfici private](registro.md#tempo-superfici-private) tenere valido il permesso locale e far scadere la prova temporale dopo una singola operazione SQL. Controllare anche l’assenza di consultazioni, calcoli e scritture residui. In ripresa ripetere con il lettore reale del candidato, al limite incluso e subito oltre. Separare la sorgente di prova locale dalla custodia su un’altra macchina.
+
 ### Controllo puntuale degli scoperti
 
 - **H09.** AC09-09/29/43/44 includono dipendenze da importazioni documentali rinviate. Dimostrare le parti locali con fonti reali disponibili e mantenere aperto il resto. AC09-12 riguarda la modalità temporanea rinviata. AC09-50 richiede custodia indipendente e ripristino operativo con H19/H20/H24. La simulazione locale non ha quel valore probatorio.

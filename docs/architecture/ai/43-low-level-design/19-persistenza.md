@@ -149,6 +149,8 @@ Chiave minima di una cache privata composta da ambito autorizzativo, soggetto, c
 
 **Sessione e totale.** La [rilettura del totale](../../../../apps/backend/src/dante/modules/chat/history.py) su una singola osservazione usa un’acquisizione dello stato applicativo per fase, anche con tre permessi distinti. Restano autonomi i due controlli del [proprietario dell’osservazione](../../../../apps/backend/src/dante/modules/memory/contributions.py). Nella [prova PostgreSQL](../../../workstreams/44-implementation-plan/registro.md#acquisizione-congiunta) contare le acquisizioni con sessione ed entrambe le revisioni, distinguendo quelle con blocco da quelle senza blocco.
 
+**Impostazioni dei suggerimenti.** Sul [cambio del tema](../../../../apps/backend/src/dante/modules/watches/suggestions.py) acquisire sotto il blocco del titolare la riga del tema e quelle di tutte le origini con una sola lettura per account, persona, tipo e insieme di chiavi. Includere anche le origini da disattivare. Controllare ancora la versione richiesta prima di preparare le modifiche, poi completare la scrittura di tutte le righe prima di convalidare l’abilitazione. [Confronto delle letture](../../../workstreams/44-implementation-plan/registro.md#tempo-superfici-private).
+
 <a id="c19-07"></a>
 
 ## C19-07 · Proiezioni e ricostruzione verificabile
