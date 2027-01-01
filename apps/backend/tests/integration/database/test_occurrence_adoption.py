@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from alembic import command
 from alembic.config import Config
+from pydantic import ValidationError
 from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -894,7 +895,9 @@ async def test_partial_day_and_live_session_cannot_reuse_apparently_free_slot(
     assert await current_series() == original
 
 
-@pytest.mark.parametrize("case", ["commit", "alternative", "during", "session", "rollback"])
+@pytest.mark.parametrize(
+    "case", ["commit", "explicit", "alternative", "during", "session", "rollback"]
+)
 async def test_conditional_week_protects_the_whole_occurrence_and_other_days(
     scene: Scenario, case: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -935,7 +938,15 @@ async def test_conditional_week_protects_the_whole_occurrence_and_other_days(
     proposal = ChatSend(
         id=s.chat, request=uuid4(), head=s.origin.turn, parent=s.origin.turn, question=text
     )
-    offered = await send(proposal)
+    with monkeypatch.context() as producer:
+        if case == "explicit":
+            original_preview = move.preview
+
+            async def explicit_preview(*args: Any, **kwargs: Any) -> move.Offer:
+                return (await original_preview(*args, **kwargs)).for_reader(2)
+
+            producer.setattr(move, "preview", explicit_preview)
+        offered = await send(proposal)
     display = await display_plan(s.factory, s.ctx, s.chat, surface)
     assert offered.timeline_action
     assert offered.answer
@@ -943,6 +954,7 @@ async def test_conditional_week_protects_the_whole_occurrence_and_other_days(
     ticket = week.Proposal.model_validate_json(offered.timeline_action)
     plan = ticket.choices[0].instance
     assert plan
+    assert (plan.scope == "single") == (case == "explicit")
     assert plan.start == TARGET
     assert plan.end - plan.start == timedelta(minutes=70)
     account = s.ctx.principal.account_ref
@@ -1024,7 +1036,8 @@ async def test_conditional_week_protects_the_whole_occurrence_and_other_days(
             return status
 
         monkeypatch.setattr(week_solver, "necessity", during)
-    result = await send(choice, changed=case == "commit")
+    committed = case in {"commit", "explicit"}
+    result = await send(choice, changed=committed)
     if case == "during":
         assert proved == ["necessary"]
     async with s.factory.begin() as db:
@@ -1034,7 +1047,7 @@ async def test_conditional_week_protects_the_whole_occurrence_and_other_days(
         assert other_day
         assert other_day.occupied == following.occupied
         row = await db.scalar(select(PlanMoveReceiptRow))
-        if case == "commit":
+        if committed:
             assert row
             assert row.notice_state == "NONE"
             assert row.proposal_ref == offered.turn_ref
@@ -2650,3 +2663,88 @@ async def test_history_gap_preserves_only_the_attested_move(
         assert row.card_ref == card
         assert row.opened_at is None
         assert row.notice_state == ("PUBLISHED" if published else "PENDING")
+
+
+async def test_historical_move_never_infers_missing_identity_or_coerces_authority(
+    scene: Scenario,
+) -> None:
+    from dante.modules.chat.actions import instance_button, saved_action
+
+    await seed(scene)
+    plan, basis = await offer(scene)
+    async with scene.factory.begin() as db:
+        parent = await db.get(ChatTurnRow, scene.origin.turn)
+        assert parent
+        assert instance_button(parent, plan.session, basis.revision)
+        for invalid in (
+            plan.model_copy(update={"notify": 1}),
+            plan.model_copy(update={"revision": str(plan.revision)}),
+            plan.model_copy(update={"source": plan.source.model_copy(update={"occurrence": None})}),
+        ):
+            parent.timeline_action = invalid.model_dump_json(warnings=False)
+            assert not instance_button(parent, plan.session, basis.revision)
+            with pytest.raises(ValidationError):
+                saved_action(parent.timeline_action)
+        parent.timeline_action = plan.model_dump_json()
+        assert saved_action(parent.timeline_action) == plan
+        assert not await db.scalar(select(PlanMoveReceiptRow))
+
+
+@pytest.mark.parametrize("historical", [True, False])
+async def test_move_contract_preserves_the_reviewed_bytes_and_one_effect(
+    scene: Scenario, historical: bool
+) -> None:
+    from dante.modules.chat.actions import instance_button, saved_action
+
+    s = scene
+    await seed(s)
+    plan, basis = await offer(s)
+    assert plan.for_reader(1) is plan
+    assert "scope" not in plan.model_dump()
+    assert "require_free" not in plan.model_dump()
+    upgraded = plan.for_reader(2)
+    assert upgraded.for_reader(2) is upgraded
+    assert upgraded.scope == "single"
+    assert upgraded.require_free is True
+    with pytest.raises(ValueError, match="lossy_move_downgrade"):
+        upgraded.for_reader(1)
+    for invalid in (
+        dict(plan.model_dump(), scope=None),
+        dict(upgraded.model_dump(), method=plan.method),
+        dict(upgraded.model_dump(), scope="following"),
+        dict(upgraded.model_dump(), require_free=False),
+        dict(upgraded.model_dump(), require_free=1),
+        *(
+            {k: v for k, v in upgraded.model_dump().items() if k != missing}
+            for missing in ("scope", "require_free")
+        ),
+    ):
+        with pytest.raises(ValidationError):
+            move.Offer.model_validate(invalid)
+    accepted, other = (plan, upgraded) if historical else (upgraded, plan)
+    async with s.factory.begin() as db:
+        parent = await db.get(ChatTurnRow, s.origin.turn)
+        assert parent
+        parent.timeline_action = accepted.model_dump_json()
+        assert instance_button(parent, plan.session, basis.revision)
+        assert saved_action(parent.timeline_action) == accepted
+        following = await personal_day(db, s.ctx, NEXT)
+    result = await accept(s, basis)
+    assert result == await accept(s, basis)
+    async with s.factory.begin() as db:
+        other_day = await personal_day(db, s.ctx, NEXT)
+        changed = await personal_day(db, s.ctx, DAY)
+        assert following
+        assert other_day
+        assert other_day.occupied == following.occupied
+        assert changed
+        (placed,) = changed.occupied
+        assert (placed.occurrence, placed.schedule, placed.state) == (
+            plan.source.occurrence,
+            plan.source.schedule,
+            result.result,
+        )
+        assert await receipt.lookup(db, s.ctx, basis.turn, accepted.model_dump_json()) == result
+        with pytest.raises(ProtectedPlanError):
+            await receipt.lookup(db, s.ctx, basis.turn, other.model_dump_json())
+        assert len((await db.scalars(select(PlanMoveReceiptRow))).all()) == 1

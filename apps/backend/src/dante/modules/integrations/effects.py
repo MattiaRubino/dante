@@ -8,7 +8,14 @@ from datetime import datetime, timedelta
 from typing import Literal, Protocol, Self, runtime_checkable
 from uuid import UUID, uuid5, uuid7
 
-from pydantic import AwareDatetime, Field, PositiveInt, ValidationError, model_validator
+from pydantic import (
+    AwareDatetime,
+    Field,
+    PositiveInt,
+    TypeAdapter,
+    ValidationError,
+    model_validator,
+)
 
 from dante.modules.intelligence.application.connector_boundary import (
     MissingCapabilityError,
@@ -29,6 +36,7 @@ from dante.modules.intelligence.contracts.connector import (
     Profile,
     Proof,
     Record,
+    UnknownStatus,
     Window,
 )
 from dante.modules.intelligence.ports.connector import (
@@ -190,7 +198,7 @@ class Effect(Record):
             and (self.retry_at >= self.window.deadline or self.checks >= self.window.maximum)
         )
 
-    def merge(self, proof: Proof) -> Effect:
+    def require_exposure(self, proof: Proof | UnknownStatus) -> None:
         a = self.attempt
         if (proof.target, proof.command, proof.correlation) != (
             a.command.target,
@@ -200,6 +208,9 @@ class Effect(Record):
             raise WorkError("uncorrelated")
         if self.not_sent:
             raise WorkError("no_exposure")
+
+    def merge(self, proof: Proof) -> Effect:
+        self.require_exposure(proof)
         if self.quarantined:
             # Only a malformed response can be superseded by a terminal
             # callback. Contradictory terminal proofs stay quarantined.
@@ -446,12 +457,19 @@ async def stop(hub: Hub, key: UUID) -> None:
             )
 
 
-async def receive(hub: Hub, proof: Proof, *, expected: UUID | None = None) -> Effect:
-    return await _receive(hub, Proof.model_validate(proof), expected)
+_callback: TypeAdapter[Proof | UnknownStatus] = TypeAdapter(Proof | UnknownStatus)
+
+
+async def receive(
+    hub: Hub, proof: Proof | UnknownStatus | dict[str, object], *, expected: UUID | None = None
+) -> Effect:
+    """Accept normalized callbacks only. Authenticate before touching the attempt."""
+    callback = _callback.validate_python(proof, strict=True)
+    return await _receive(hub, callback, expected)
 
 
 async def _receive(
-    hub: Hub, proof: Proof, expected: UUID | None, *, check: int | None = None
+    hub: Hub, proof: Proof | UnknownStatus, expected: UUID | None, *, check: int | None = None
 ) -> Effect:
     try:
         return await _record_proof(hub, proof, expected, check=check)
@@ -475,7 +493,12 @@ async def _receive(
 
 
 async def _record_proof(
-    hub: Hub, proof: Proof, expected: UUID | None, *, late: bool = False, check: int | None = None
+    hub: Hub,
+    proof: Proof | UnknownStatus,
+    expected: UUID | None,
+    *,
+    late: bool = False,
+    check: int | None = None,
 ) -> Effect:
     if hub.adapter.authentic(proof) is not True or (
         expected is not None and expected != proof.command
@@ -490,6 +513,11 @@ async def _record_proof(
                 raise WorkError("invalid_proof")
 
         tx.protect(require_producer)
+        if isinstance(proof, UnknownStatus):
+            prior.require_exposure(proof)
+            if prior.operation is not None and prior.operation != proof.operation:
+                raise WorkError("uncorrelated")
+            return await _isolate(tx, prior, "status")
         result = prior.merge(proof)
         if result.resolved or result.quarantined or (check is not None and prior.checks == check):
             result = result.model_copy(update={"checking": False, "retry_at": None})
@@ -531,19 +559,26 @@ async def _format_failure(
         prior = await _load(tx, hub, key)
         if prior.attempt != attempt:
             raise WorkError("stale_attempt")
-        if prior.resolved or prior.quarantined:
-            return prior
-        result = prior.model_copy(
-            update={
-                "quarantined": True,
-                "format_failure": phase,
-                "verification": None,
-                "checking": False,
-                "retry_at": None,
-            }
-        )
-        tx.save(await tx.get("EFFECT", key), "EFFECT", key, result)
-        return result
+        return await _isolate(tx, prior, phase)
+
+
+async def _isolate(
+    tx: Transaction, prior: Effect, phase: Literal["patch", "status", "create"]
+) -> Effect:
+    key = prior.attempt.command.ref
+    if prior.resolved or prior.quarantined:
+        return prior
+    result = prior.model_copy(
+        update={
+            "quarantined": True,
+            "format_failure": phase,
+            "verification": None,
+            "checking": False,
+            "retry_at": None,
+        }
+    )
+    tx.save(await tx.get("EFFECT", key), "EFFECT", key, result)
+    return result
 
 
 def _window(hub: Hub, effect: Effect, profile: Profile) -> CheckWindow:

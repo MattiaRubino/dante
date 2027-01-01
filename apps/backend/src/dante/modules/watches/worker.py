@@ -695,6 +695,26 @@ class Worker:
             raise WorkError("unknown_capacity_policy")
         return cls(factory, authority, f, uuid7(), boundary)
 
+    @classmethod
+    async def resume_assignment(
+        cls,
+        factory: async_sessionmaker[AsyncSession],
+        authority: Authority,
+        previous: Fence,
+    ) -> Worker:
+        """Recover a lost handoff response without allocating a generation or a claim."""
+        current = authority.current(previous.owner, previous.epoch)
+        if (
+            current is None
+            or current.generation <= previous.generation
+            or (current.owner, current.epoch, current.history, current.version)
+            != (previous.owner, previous.epoch, previous.history, previous.version)
+        ):
+            raise WorkError("unproven_history")
+        # start independently checks the primary, live grant and outstanding debt,
+        # then rechecks the grant after commit. Never infer authority from a row.
+        return await cls.start(factory, authority, current)
+
     async def run_once(
         self,
         lease: timedelta,

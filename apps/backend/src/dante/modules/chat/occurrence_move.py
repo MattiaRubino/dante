@@ -2,10 +2,10 @@
 
 from datetime import datetime
 from hashlib import sha256
-from typing import Literal
+from typing import Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -54,13 +54,13 @@ class Applied(TurnAction):
 class Offer(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
     state: Literal["pending"] = "pending"
-    method: Literal["materialized-envelope/v1"]
+    method: Literal["materialized-envelope/v1", "materialized-envelope/v2"]
     owner: UUID
     actor: UUID
     session: UUID
     conversation: UUID
     proposal: UUID
-    revision: int
+    revision: int = Field(strict=True, ge=1)
     zone: str
     title: str
     source: personal_plan.Source
@@ -68,8 +68,37 @@ class Offer(BaseModel):
     rule: UUID
     start: datetime
     end: datetime
-    proof: str
-    notify: bool
+    proof: str = Field(pattern=r"^[a-f0-9]{64}$")
+    notify: StrictBool
+    # Leave historical bytes untouched. Receipts bind the reviewed representation.
+    scope: Literal["single"] | None = Field(default=None, exclude_if=lambda value: value is None)
+    require_free: StrictBool | None = Field(default=None, exclude_if=lambda value: value is None)
+
+    @model_validator(mode="after")
+    def check_envelope(self) -> Self:
+        if not self.source.occurrence or not self.source.occurrence.int:
+            raise ValueError("unresolved_occurrence")
+        if self.method == "materialized-envelope/v1":
+            if {"scope", "require_free"} & self.model_fields_set:
+                raise ValueError("unexpected_move_conditions")
+        elif self.scope != "single" or self.require_free is not True:
+            raise ValueError("unsupported_move_conditions")
+        return self
+
+    def for_reader(self, version: int) -> Self:
+        """Compare meaning only. Never replace the accepted wire form in storage."""
+        if type(version) is not int or version not in (1, 2):
+            raise ValueError("unknown_move_reader")
+        if version == 1:
+            if self.method != "materialized-envelope/v1":
+                raise ValueError("lossy_move_downgrade")
+            return self
+        if self.method == "materialized-envelope/v2":
+            return self
+        # The v1 producer checks one materialized instance and a free interval.
+        return self.model_copy(
+            update={"method": "materialized-envelope/v2", "scope": "single", "require_free": True}
+        )
 
     def consequences(self) -> auth.ChangeSet:
         recipient = self.owner, self.actor
@@ -430,7 +459,7 @@ async def apply_reviewed(
                 approved=plan.consequences(),
                 current=fresh.consequences(),
                 rights=frozenset(rights),
-                protected=fresh == plan,
+                protected=fresh.for_reader(2) == plan.for_reader(2),
                 at=before,
                 deadlines=limits,
             )

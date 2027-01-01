@@ -151,7 +151,9 @@ def encoded_size(value: str) -> int:
 def projection_ceiling() -> int:
     # Each subsequent role pair occupies <=64 framing bytes in the compact
     # protocol. Reserve the actual fixed fields for the longest model ID.
-    prefix = max(route_size(p.model, "x", ()) for p in catalogue()) - 1 - encoded_size(INSTRUCTIONS)
+    # Size the approved envelope even when the live catalogue has been withdrawn.
+    # An empty live set is an availability decision, never a user length error.
+    prefix = max(route_size(p.model, "x", ()) for p in _QUALIFIED) - 1 - encoded_size(INSTRUCTIONS)
     return LIMITS.input_bytes - max(0, prefix - 64)
 
 
@@ -339,7 +341,9 @@ def policy_for(
     def disposition() -> Coverage | Resolution:
         return coverage(question, language, quoted=quoted)
 
-    standard, analysis, constraints = map(option, catalogue())
+    # Keep role positions stable. select() and Admission.resolve() must still
+    # match the live catalogue before admission and again before dispatch.
+    standard, analysis, constraints = map(option, _QUALIFIED)
     return dialogue_policy(
         revision=REVISION,
         instruction=question,

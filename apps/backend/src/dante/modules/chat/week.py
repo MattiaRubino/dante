@@ -1417,8 +1417,10 @@ async def confirm(
         plan, expected = await instance_step(
             run, snap, selected[0], parent.chat_ref, parent.turn_ref, bundle.revision
         )
+        if choice.instance is None:
+            raise personal_plan.ProtectedPlanError
         require(
-            plan == choice.instance
+            plan.for_reader(2) == choice.instance.for_reader(2)
             and expected == bundle.steps[0]
             and len(selected) > 1
             and all(c.kind == "create" for c in selected[1:])
@@ -1428,7 +1430,7 @@ async def confirm(
         accepted = await occurrence_move.apply_reviewed(
             run.db,
             run.ctx,
-            plan,
+            choice.instance,
             basis=basis,
             parent=parent,
             idle=idle,

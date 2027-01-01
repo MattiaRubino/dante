@@ -621,9 +621,11 @@ def test_only_typed_manual_choices_count_as_independent_evidence() -> None:
     row = episode(uuid7(), False)
     flag: Any = 1
     raw: Any = Cause.MANUAL.value
+    missing_policy: Any = None
     mutable: Any = set(row.feasible)
     for malformed in (
         replace(row, independent=flag),
+        replace(row, exposure_policy=missing_policy),
         replace(row, cause=raw),
         replace(row, revision=True),
         replace(row, feasible=mutable),
@@ -680,3 +682,37 @@ def test_exclusions_are_counted_once_without_relabeling_silence_as_choice() -> N
     denied = compare(rows, cases, NOW, P, replace(LIVE, permitted=False))
     assert denied.exclusions == ((Exclusion.UNAVAILABLE, len(cases)),)
     assert not denied.strata
+
+
+@pytest.mark.parametrize("cause", [Cause.FORCED, Cause.AUTOMATIC, Cause.SERVICE])
+def test_new_estimator_cannot_relabel_an_old_constrained_population(cause: Cause) -> None:
+    old_policy = uuid7()
+    original = tuple(
+        replace(r, cause=cause, exposure_policy=old_policy, feasible=frozenset({B.ref}))
+        for r in history()
+    )
+    rewritten = tuple(
+        replace(
+            r, revision=2, cause=Cause.MANUAL, exposure_policy=uuid7(), feasible=frozenset(NEUTRAL)
+        )
+        for r in original
+    )
+    copies = tuple(
+        replace(row, root=old.root) for row, old in zip(history(), original, strict=True)
+    )
+    new = replace(P, revision=uuid7())
+    live = replace(LIVE, policy=new.revision)
+    independent_rows = history()
+
+    def estimate_order(population: tuple[Episode, ...]) -> Ranking:
+        return rank_tie((A, B), Q, NOW, new, live, lambda: population)
+
+    for changed in (rewritten, copies):
+        for rows in (original + changed, changed + original):
+            result = estimate_order(rows)
+            assert result.ordered == NEUTRAL
+            assert not result.support
+            mixed = rows + independent_rows
+            trusted = estimate_order(mixed)
+            assert trusted.ordered == NEUTRAL[::-1]
+            assert set(trusted.support) == {r.decision for r in independent_rows}

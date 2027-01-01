@@ -1,7 +1,7 @@
 """Normalized references for the offline connector profile. Never wire tokens or credentials."""
 
 from datetime import UTC, datetime
-from typing import Literal, Self
+from typing import Literal, Self, get_args
 from uuid import UUID
 
 from pydantic import (
@@ -247,11 +247,31 @@ class CancelReceipt(Record):
     correlation: UUID
 
 
-class Proof(Record):
+type ProofResult = Literal["accepted", "applied", "conflict", "rejected", "observed"]
+
+
+class Callback(Record):
     target: External
     correlation: UUID
     command: UUID
-    result: Literal["accepted", "applied", "conflict", "rejected", "observed"]
+
+
+class UnknownStatus(Callback):
+    """Adapter-normalized identity only. Never copy a vendor payload into the journal."""
+
+    result: str = Field(min_length=1, max_length=128, repr=False)
+    operation: UUID
+
+    @field_validator("result")
+    @classmethod
+    def unknown(cls, value: str) -> str:
+        if not value.strip() or value in get_args(ProofResult.__value__):
+            raise ValueError("not_an_unknown_status")
+        return value
+
+
+class Proof(Callback):
+    result: ProofResult
     operation: UUID
     revision: UUID | None = None
     observed: Window | None = None

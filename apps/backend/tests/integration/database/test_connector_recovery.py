@@ -10,6 +10,7 @@ from typing import Any
 from uuid import UUID, uuid7
 
 import pytest
+from pydantic import ValidationError
 from tests.integration.database.delegation_support import Issuance
 from tests.integration.database.watch_support import BASE, MIN, Scenario
 from tests.integration.database.watch_support import scene as scene
@@ -80,6 +81,7 @@ from dante.modules.intelligence.contracts.connector import (
     Scope,
     SegmentedBusy,
     Signal,
+    UnknownStatus,
     Verb,
     Window,
 )
@@ -185,7 +187,10 @@ class Offline:
     def approved(self, fence: Fence, grant: Grant, command: Command) -> UUID | None:
         return self.admission if command == self.command else None
 
-    def authentic(self, message: Signal | Proof) -> bool:
+    def sources(self, scope: Scope) -> frozenset[UUID]:
+        return frozenset({self.grant.scope.collection})
+
+    def authentic(self, message: Signal | Proof | UnknownStatus) -> bool:
         return self.valid
 
     async def busy(self, scope: Scope) -> Busy:
@@ -4642,3 +4647,109 @@ async def test_connector_rejects_clock_regression_within_the_same_authority_wind
         await synchronize(p.hub)
         assert len(p.requests) == 1
         assert await current(p.hub)
+
+
+async def test_unknown_callback_requires_live_identity_and_only_blocks_its_attempt(
+    provider: Offline,
+) -> None:
+    p = provider
+    await synchronize(p.hub)
+    key = p.command.ref
+    initial = await submit(p.hub, p.command)
+    envelope = p.proof().model_dump(include={"command", "target", "operation", "correlation"})
+    with pytest.raises(ValidationError):
+        UnknownStatus(**envelope, result="applied")
+    unknown = UnknownStatus(**envelope, result="future-terminal-state")
+    p.valid = False
+    with pytest.raises(WorkError, match="invalid_proof"):
+        await receive(p.hub, unknown)
+    p.valid = True
+    for change in ({"correlation": uuid7()}, {"target": p.creation.target}, {"operation": uuid7()}):
+        with pytest.raises(WorkError, match="uncorrelated"):
+            await receive(p.hub, unknown.model_copy(update=change))
+    assert await inspect_effect(p.hub, key) == initial
+    with pytest.raises(ValidationError):
+        await receive(p.hub, dict(envelope, result="applied"))
+    blocked = await receive(p.hub, dict(envelope, result="future-terminal-state"))
+    assert blocked.quarantined
+    assert not blocked.resolved
+    assert blocked.attempt == initial.attempt
+    assert blocked.format_failure == "status"
+    assert "future-terminal-state" not in blocked.model_dump_json()
+    assert await poll(replace(p.hub), key) == blocked
+    assert await submit(p.hub, p.command) == blocked
+    assert p.polls == 0
+    assert len(p.sent) == 1
+    settled = await receive(p.hub, p.proof())
+    assert settled.resolved
+    assert settled.state == "applied"
+    assert await receive(p.hub, unknown) == settled
+
+
+async def test_replacement_provider_cannot_reissue_an_uncertain_command(provider: Offline) -> None:
+    p = provider
+    await synchronize(p.hub)
+    p.timeout = True
+    original = await submit(p.hub, p.command)
+    assert original.state == "possible"
+    fresh = Offline(p.s)
+    fresh.command = fresh.command.model_copy(update={"ref": p.command.ref})
+    await synchronize(fresh.hub)
+    for _ in range(2):
+        with pytest.raises(WorkError, match="foreign_record"):
+            await submit(fresh.hub, fresh.command)
+    assert await submit(p.hub, p.command) == original
+    settled = await receive(p.hub, p.proof())
+    assert settled.resolved
+    assert settled.attempt == original.attempt
+    assert await submit(p.hub, p.command) == settled
+    with pytest.raises(WorkError, match="foreign_record"):
+        await submit(fresh.hub, fresh.command)
+    assert not fresh.sent
+    assert len(p.sent) == 1
+
+
+async def test_collection_remapping_never_expands_a_grant(
+    provider: Offline, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    p = provider
+    original = p.hub.scope.collection
+    other = uuid7()
+    candidates = frozenset({original})
+    monkeypatch.setattr(p, "sources", lambda scope: candidates)
+    await synchronize(p.hub)
+    prior = await current(p.hub)
+    assert prior
+    pending = await submit(p.hub, p.command)
+    count = len(p.requests)
+    for mapping in (frozenset(), frozenset({other}), frozenset({original, other})):
+        candidates = mapping
+        with pytest.raises(NotPermittedError, match="unresolved_collection"):
+            await synchronize(p.hub)
+    assert len(p.requests) == count
+
+    def split() -> None:
+        nonlocal candidates
+        candidates = frozenset({original, other})
+
+    candidates = frozenset({original})
+    p.before_return = split
+    with pytest.raises(NotPermittedError, match="unresolved_collection"):
+        await synchronize(p.hub)
+    assert len(p.requests) == count + 1
+    assert await submit(p.hub, p.command) == pending
+    candidates = frozenset({original})
+    # The uncommitted page leaves a lease, never a readable partial snapshot.
+    assert await current(p.hub) is None
+    with pytest.raises(WorkError, match="in_flight"):
+        await synchronize(p.hub)
+    p.before_return = lambda: None
+    p.s.at += MIN
+    await synchronize(p.hub)
+    assert p.requests[-1].base == prior.checkpoint
+    restored = await current(p.hub)
+    assert restored
+    assert restored.items == prior.items
+    split()
+    assert (await receive(p.hub, p.proof())).resolved
+    assert len(p.sent) == 1

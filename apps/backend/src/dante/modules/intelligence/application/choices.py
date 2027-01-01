@@ -134,6 +134,7 @@ class Episode:
         return (
             type(self.revision) is int
             and isinstance(self.cause, Cause)
+            and isinstance(self.exposure_policy, UUID)
             and type(self.changed) is bool
             and type(self.independent) is bool
             and isinstance(self.feasible, frozenset)
@@ -220,15 +221,18 @@ def independent(
     latest: dict[UUID, Episode] = {}
     ambiguous: set[UUID] = set()
     retired = set(frontier.removed)
-    withdrawn_roots: set[UUID] = set()
+    excluded_roots: set[UUID] = set()
     for row in rows:
         if utc(row.received) > now:
             continue
         key = row.decision
-        if row.root in frontier.removed or row.cause == Cause.WITHDRAWN:
+        # A new estimator or a replay with a different decision ID cannot
+        # turn a historical constraint into a voluntary exposure.
+        if row.cause in (Cause.WITHDRAWN, Cause.FORCED, Cause.AUTOMATIC, Cause.SERVICE):
+            excluded_roots.add(row.root)
             retired.add(key)
-            if row.cause == Cause.WITHDRAWN:
-                withdrawn_roots.add(row.root)
+        elif row.root in frontier.removed:
+            retired.add(key)
         old = latest.get(key)
         if old is None or old.revision < row.revision:
             latest[key] = row
@@ -256,7 +260,7 @@ def independent(
         for k, r in latest.items()
         if k not in retired
         and k not in ambiguous
-        and r.root not in withdrawn_roots
+        and r.root not in excluded_roots
         and r.comparison == frontier.comparison
         and expired < utc(r.selected_at) <= now
         and utc(r.selected_at) >= since

@@ -163,9 +163,15 @@ class Hub:
             or self.policy.current_grant(self.fence, self.scope.link.connection) != g
         ):
             raise NotPermittedError("withdrawn")
-        return self.inventory.resolve(
+        profile = self.inventory.resolve(
             g, self.scope, verb, g.recipient, g.purpose, at, frozenset(claims)
         )
+        # Status/cancellation reconcile an existing operation, not a new source.
+        if verb in {"sync", "busy", "patch", "create"}:
+            sources = self.adapter.sources(self.scope)
+            if type(sources) is not frozenset or sources != {self.scope.collection}:
+                raise NotPermittedError("unresolved_collection")
+        return profile
 
     def dispatch_guard(self, tx: Transaction, profile: Profile) -> Callable[[], None]:
         """Capture the local checks before the transaction releases its locks.

@@ -445,10 +445,21 @@ async def test_generation_handoff_blocks_stale_completion_and_reuses_the_same_de
         conn.execute("UPDATE dante.watch_epoch SET generation=2 WHERE generation=1")
     with pytest.raises(WorkError, match="stale_generation"):
         await finish(s.factory, PublicationAccess(s, old.watch), old, s.window(), s)
-    s.fence = replace(s.fence, generation=2)
-    assert await s.acquire() is None
+    previous = s.fence
+    with pytest.raises(WorkError, match="unproven_history"):
+        await Worker.resume_assignment(s.factory, s, previous)
+    s.fence = replace(previous, generation=2, history=uuid7())
+    with pytest.raises(WorkError, match="unproven_history"):
+        await Worker.resume_assignment(s.factory, s, previous)
+    s.fence = replace(previous, generation=3)
+    with pytest.raises(WorkError, match="stale_generation"):
+        await Worker.resume_assignment(s.factory, s, previous)
+    s.fence = replace(previous, generation=2)
+    recovered = await Worker.resume_assignment(s.factory, s, previous)
+    assert recovered.fence == s.fence
+    assert await claim(s.factory, s, recovered.fence, recovered.identity, MIN) is None
     s.at += MIN
-    fresh = await s.acquire()
+    fresh = await claim(s.factory, s, recovered.fence, recovered.identity, MIN)
     assert fresh
     assert fresh.check == old.check
     assert (
@@ -1638,3 +1649,28 @@ async def test_reversed_competing_slots_commit_only_the_winning_reservation(
         assert root.nodes == len(checks) == 2
         assert root.units == sum(c.units for c in checks) == 3
         assert root.exams == await db.scalar(select(func.count()).select_from(Consumption)) == 3
+
+
+@pytest.mark.asyncio
+async def test_normalization_change_suspends_both_admission_and_replay(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dante.modules.watches import commands
+
+    s = scene
+    key = await s.envelope()
+    receipt = await s.submit(key)
+    previous = commands.intent(SPEC)
+    with monkeypatch.context() as patch:
+        patch.setattr(commands, "intent", lambda _: "0" * len(previous))
+        assert commands.intent(SPEC) != previous
+        with pytest.raises(WorkError, match="intent_conflict"):
+            await s.envelope()
+        with pytest.raises(WorkError, match="intent_conflict"):
+            await s.submit(key)
+    assert await s.envelope() == key
+    assert await s.submit(key) == receipt
+    async with s.factory.begin() as db:
+        assert await preflight(db, s, s.fence) == 1
+        assert await db.scalar(select(func.count()).select_from(Revision)) == 1
+        assert await db.scalar(select(func.count()).select_from(Check)) == 1

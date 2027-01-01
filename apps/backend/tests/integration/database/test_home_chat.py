@@ -7256,3 +7256,60 @@ async def test_review_withdrawn_after_claim_cannot_consume_a_second_call(
             ) == quota.Usage(1, 1, 25, 25)
     finally:
         await runtime.dispose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("remaining", [0, 1])
+async def test_retired_composition_before_dispatch_preserves_native_access(
+    migrated_database: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    remaining: int,
+) -> None:
+    from tests.integration.database.chat_delivery_support import clients
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.modules.chat.ledger import Ledger
+    from dante.modules.intelligence import home_gateway as gateway
+
+    original = Ledger._claim
+    catalogue = gateway.catalogue()
+    retired = catalogue[-remaining:] if remaining else ()
+    claims = []
+
+    async def retire(worker: Ledger, request: Any) -> bool:
+        assert await original(worker, request)
+        claims.append(request)
+        monkeypatch.setattr(gateway, "catalogue", lambda: retired)
+        return True
+
+    async def forbidden(_: ChatRequest) -> ChatResponse:
+        pytest.fail("retired composition reached transport")
+
+    monkeypatch.setattr(home, "exchange", forbidden)
+    monkeypatch.setattr(home, "credential", lambda: "local-only")
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    monkeypatch.setattr(Ledger, "_claim", retire)
+    async with owner_scene(migrated_database, monkeypatch) as s, clients(s) as (client, _):
+        first = ChatSend(id=uuid7(), request=uuid7(), question="Spiegami la fotosintesi")
+        response = await client.post("chat/send", json=first.model_dump(mode="json"))
+        assert response.status_code == 200
+        async with s.factory.begin() as db:
+            row = await db.get(Turn, UUID(response.json()["turn"]))
+            assert row
+            (entry,) = await attempts(db, row)
+            assert (row.status, entry.outcome) == ("stopped", "not_sent")
+            assert entry.charge == row.charge == 0
+            assert row.answer is None
+        next_turn = ChatSend(
+            id=uuid7(), request=uuid7(), question="Why does ice float?", language="en"
+        )
+        unavailable = await client.post("chat/send", json=next_turn.model_dump(mode="json"))
+        assert unavailable.status_code == 503
+        agenda = ChatSend(id=uuid7(), request=uuid7(), question="Quando sono libero 2090-03-07?")
+        native = await client.post("chat/send", json=agenda.model_dump(mode="json"))
+        assert native.status_code == 200
+        assert not native.json()["timeline_changed"]
+        view = await client.post("chat/window", json={"id": str(agenda.id)})
+        assert view.status_code == 200
+        assert "00:00-24:00" in view.json()["turns"][-1]["answer"]
+        assert len(claims) == 1

@@ -17,6 +17,7 @@ from dante.modules.intelligence.contracts.connector import (
     Scope,
     SegmentedBusy,
     Signal,
+    UnknownStatus,
 )
 
 
@@ -58,7 +59,11 @@ class CalendarAdapter(Protocol):
     async def page(self, position: Position) -> Page: ...
     async def patch(self, attempt: Attempt) -> Proof: ...
     async def status(self, correlation: UUID, operation: UUID | None) -> Proof: ...
-    def authentic(self, message: Signal | Proof) -> bool:
+    def sources(self, scope: Scope) -> frozenset[UUID]:
+        """Resolve the current stable source IDs locally, without transport I/O."""
+        ...
+
+    def authentic(self, message: Signal | Proof | UnknownStatus) -> bool:
         """Local verification including producer, channel or operation binding."""
         ...
 
