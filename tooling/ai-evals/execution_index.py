@@ -10,6 +10,7 @@ import subprocess
 import sys
 from collections import defaultdict
 from collections.abc import Iterator
+from contextlib import ExitStack
 from dataclasses import asdict, dataclass
 from hashlib import sha256
 from pathlib import Path
@@ -22,6 +23,10 @@ from qualification import fingerprint
 
 PROJECT = ROOT.parent
 MANIFESTS = {
+    "AC11": Path(__file__).with_name("ac11_assertions.json"),
+    "AC12": Path(__file__).with_name("ac12_assertions.json"),
+    "AC13": Path(__file__).with_name("ac13_assertions.json"),
+    "AC14": Path(__file__).with_name("ac14_assertions.json"),
     "AC21": Path(__file__).with_name("ac21_assertions.json"),
     "AC22": Path(__file__).with_name("ac22_assertions.json"),
     "AC23": Path(__file__).with_name("ac23_assertions.json"),
@@ -55,6 +60,10 @@ class Link:
     @property
     def required(self) -> tuple[str, ...]:
         return self.parameters if self.applies_to is None else self.applies_to
+
+    @property
+    def catalog(self) -> str:
+        return self.scenario.partition("-")[0]
 
     @property
     def target(self) -> str:
@@ -158,7 +167,8 @@ def resolve(
     seen: set[tuple[str, str, str, str]] = set()
     parameters: dict[str, tuple[str, ...]] = {}
     targets: dict[str, str] = {}
-    covered: set[str] = set()
+    covered: set[tuple[str, str]] = set()
+    required_variants: set[tuple[str, str]] = set()
     required: dict[str, set[str]] = defaultdict(set)
     for link in links:
         if not re.fullmatch(r"(?:[A-Za-z_]\w*::)?test_\w+", link.function):
@@ -199,7 +209,8 @@ def resolve(
             or not set(link.applies_to) < set(link.parameters)
         ):
             raise ValueError("invalid applicability")
-        covered.update(link.required)
+        covered.update((link.catalog, p) for p in link.required)
+        required_variants.update((link.catalog, p) for p in link.parameters)
         seen.add(key)
         path = PROJECT / link.path
         registered = owners.get(link.path, [])
@@ -230,23 +241,37 @@ def resolve(
         result.append(
             Witness(link, matches[0], digest, registered[0]["suite"], registered[0]["contract_id"])
         )
-    if covered != targets.keys():
+    if covered != required_variants:
         raise ValueError("unobserved parameter")
     return tuple(result)
 
 
 def inventory(prefix: str = "AC25") -> tuple[Witness, ...]:
+    return inventories((prefix,))[prefix]
+
+
+def inventories(prefixes: tuple[str, ...]) -> dict[str, tuple[Witness, ...]]:
+    """Resolve the union once, with complete requirement and parameter sets per catalog."""
+    if not prefixes or len(set(prefixes)) != len(prefixes):
+        raise ValueError("expected distinct catalogs")
     cases = analyse(*load_sources())
-    links = declarations(prefix)
-    expected = {
-        (c.identity, k)
-        for c in cases.values()
-        if c.identity.startswith(prefix + "-")
-        for k in c.contracts
-    }
-    if not expected or {(l.scenario, l.contract) for l in links} != expected:
-        raise ValueError(f"incomplete {prefix} inventory")
-    return resolve(links, cases, json.loads(REGISTRY.read_bytes())["tests"])
+    batch: list[Link] = []
+    for prefix in prefixes:
+        links = declarations(prefix)
+        expected = {
+            (c.identity, k)
+            for c in cases.values()
+            if c.identity.startswith(prefix + "-")
+            for k in c.contracts
+        }
+        if not expected or {(l.scenario, l.contract) for l in links} != expected:
+            raise ValueError(f"incomplete {prefix} inventory")
+        batch.extend(links)
+    witnesses = resolve(tuple(batch), cases, json.loads(REGISTRY.read_bytes())["tests"])
+    groups: dict[str, list[Witness]] = {prefix: [] for prefix in prefixes}
+    for witness in witnesses:
+        groups[witness.link.catalog].append(witness)
+    return {prefix: tuple(group) for prefix, group in groups.items()}
 
 
 class Observation:
@@ -330,6 +355,31 @@ class Observation:
             "inventory": [asdict(w) for w in self.selection],
             "attempts": records,
         }
+
+    def reports(self, exit_code: int) -> dict[str, dict[str, Any]]:
+        """Share call traces, never witnesses. Any incomplete run invalidates the batch."""
+        parts: dict[str, list[Witness]] = defaultdict(list)
+        for w in self.selection:
+            parts[w.link.catalog].append(w)
+        if len(parts) == 1:
+            return {next(iter(parts)): self.report(exit_code)}
+        reports = {}
+        complete = self.complete() and self.phases.keys() == self.nodes.keys() == self.lines.keys()
+        for prefix, group in parts.items():
+            view = Observation(tuple(group))
+            for node, target in self.nodes.items():
+                if fingerprint(node) in view.lookup:
+                    view.nodes[node] = target
+                    if node in self.lines:
+                        view.lines[node] = self.lines[node]
+                    if node in self.phases:
+                        view.phases[node] = self.phases[node]
+            reports[prefix] = view.report(exit_code)
+            complete &= reports[prefix]["complete"]
+        if not complete:
+            for report in reports.values():
+                report["complete"] = False
+        return reports
 
 
 def review_reports(
@@ -428,11 +478,16 @@ def main() -> int:
     parser.add_argument(
         "paths", type=Path, nargs="+", help="new output file, or all reports for review"
     )
-    parser.add_argument("--catalog", choices=MANIFESTS, default="AC25")
+    parser.add_argument("--catalog", choices=MANIFESTS, action="append")
     args = parser.parse_args()
     before = revision()
-    witnesses = inventory(args.catalog)
+    prefixes = tuple(args.catalog or ["AC25"])
+    batches = inventories(prefixes)
     if args.group == "review":
+        if len(prefixes) != 1:
+            parser.error("review one catalog at a time")
+        args.catalog = prefixes[0]
+        witnesses = batches[args.catalog]
         try:
             ok = review_reports(
                 [read_report(p) for p in args.paths], args.catalog, witnesses, before
@@ -443,31 +498,39 @@ def main() -> int:
             return 1
         print(f"{args.catalog}: {len(witnesses)} observed links on {before[0]}")
         return 0
-    if len(args.paths) != 1:
-        parser.error("provide a single unused output path")
-    selected = tuple(w for w in witnesses if w.link.path.startswith(GROUPS[args.group]))
+    if len(args.paths) != len(prefixes) or len({p.resolve() for p in args.paths}) != len(prefixes):
+        parser.error("provide a distinct unused output path for each catalog in order")
+    selected = tuple(
+        w for group in batches.values() for w in group if w.link.path.startswith(GROUPS[args.group])
+    )
+    if {w.link.catalog for w in selected} != set(prefixes):
+        parser.error("every catalog must have tests in the selected group")
     targets = sorted({str(PROJECT / w.link.path) + "::" + w.link.function for w in selected})
-    if not targets:
-        raise ValueError("empty selection")
     if args.group == "observability":
         # The platform suite imports tooling.observability from the repository root.
         sys.path.insert(0, str(PROJECT))
     probe = Observation(selected)
-    with args.paths[0].open("x", encoding="utf-8") as file:
+    if any(path.exists() for path in args.paths):
+        parser.error("output already exists")
+    with ExitStack() as stack:
+        files = [stack.enter_context(path.open("x", encoding="utf-8")) for path in args.paths]
         code = pytest.main(["--no-cov", "-q", "--tb=short", *targets], plugins=[probe])
-        report = probe.report(code)
-        report.update(
-            group=args.group,
-            catalog=args.catalog,
-            revision=before[0],
-            dirty=before[1],
-            python=sys.version,
-            pytest=pytest.__version__,
-        )
-        if inventory(args.catalog) != witnesses or before != revision():
-            report.update(complete=False, changed=True)
-        json.dump(report, file, indent=2, sort_keys=True)
-    return 0 if report["complete"] else 1
+        reports = probe.reports(code)
+        changed = inventories(prefixes) != batches or before != revision()
+        for prefix, file in zip(prefixes, files, strict=True):
+            report = reports[prefix]
+            report.update(
+                group=args.group,
+                catalog=prefix,
+                revision=before[0],
+                dirty=before[1],
+                python=sys.version,
+                pytest=pytest.__version__,
+            )
+            if changed:
+                report.update(complete=False, changed=True)
+            json.dump(report, file, indent=2, sort_keys=True)
+    return 0 if all(r["complete"] for r in reports.values()) else 1
 
 
 if __name__ == "__main__":

@@ -1,0 +1,827 @@
+[
+  {
+    "scenario": "AC12-01",
+    "revision": "a3872d8a50f5710c83e8679fd774cb5aa5ec1477bde90d2dff4497101436a033",
+    "contract": "C12-01",
+    "observer": "Target versus addition",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_alternative_order.py",
+    "function": "test_residual_and_additional_are_distinct_and_bounds_are_not_discrete_attestations",
+    "function_sha256": "29cc4f9097ec8a116a7edf5488b25fbd14c11aafe06d4f246c95b88b6c130f19",
+    "expression": "exact(40).remaining(Fraction(120), additional=False) == exact(80)",
+    "variants": 1,
+    "parameters": [
+      "1dcf1f3b32f1759745cbaf9d9553f90dd129b4620f482d7a1e1bd9b1c99c6ab6"
+    ]
+  },
+  {
+    "scenario": "AC12-01",
+    "revision": "a3872d8a50f5710c83e8679fd774cb5aa5ec1477bde90d2dff4497101436a033",
+    "contract": "C12-01",
+    "observer": "Target versus addition",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_alternative_order.py",
+    "function": "test_residual_and_additional_are_distinct_and_bounds_are_not_discrete_attestations",
+    "function_sha256": "29cc4f9097ec8a116a7edf5488b25fbd14c11aafe06d4f246c95b88b6c130f19",
+    "expression": "exact(40).remaining(Fraction(120), additional=True) == exact(120)",
+    "variants": 1,
+    "parameters": [
+      "1dcf1f3b32f1759745cbaf9d9553f90dd129b4620f482d7a1e1bd9b1c99c6ab6"
+    ]
+  },
+  {
+    "scenario": "AC12-02",
+    "revision": "03872c1fdcf7f863128296d71f20d0709226214ee7783dbad5e51ffff1825c13",
+    "contract": "C12-01",
+    "observer": "Certified session copies",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+    "function": "test_certified_recording_copies_retain_origins_without_extra_minutes",
+    "function_sha256": "5ddc7214f842f2771fa84500d9b635272c5570e5615a49d4fd7afc613bc92f05",
+    "expression": "result.observed == 1",
+    "variants": 1,
+    "parameters": [
+      "caab137658d331ff44041aaac14f6314231fa7702776d47991f595fed03534ad"
+    ]
+  },
+  {
+    "scenario": "AC12-02",
+    "revision": "03872c1fdcf7f863128296d71f20d0709226214ee7783dbad5e51ffff1825c13",
+    "contract": "C12-01",
+    "observer": "Certified session copies",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+    "function": "test_certified_recording_copies_retain_origins_without_extra_minutes",
+    "function_sha256": "5ddc7214f842f2771fa84500d9b635272c5570e5615a49d4fd7afc613bc92f05",
+    "expression": "result.lineage == ((fact.ref, tuple(sorted((main, copied)))),)",
+    "variants": 1,
+    "parameters": [
+      "caab137658d331ff44041aaac14f6314231fa7702776d47991f595fed03534ad"
+    ]
+  },
+  {
+    "scenario": "AC12-02",
+    "revision": "03872c1fdcf7f863128296d71f20d0709226214ee7783dbad5e51ffff1825c13",
+    "contract": "C12-01",
+    "observer": "Certified session copies",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+    "function": "test_certified_recording_copies_retain_origins_without_extra_minutes",
+    "function_sha256": "5ddc7214f842f2771fa84500d9b635272c5570e5615a49d4fd7afc613bc92f05",
+    "expression": "estimate(GROUP, NOW, (original, independent)).observed == 2",
+    "variants": 1,
+    "parameters": [
+      "caab137658d331ff44041aaac14f6314231fa7702776d47991f595fed03534ad"
+    ]
+  },
+  {
+    "scenario": "AC12-03",
+    "revision": "8c789da86bb3ee34184cac653b7e21ccdce6e53d21c8b9a83f3125a6d893a169",
+    "contract": "C12-01",
+    "observer": "Effective revision versus simulation",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_goal_evaluation.py",
+    "function": "test_historical_revision_obeys_both_effective_time_and_knowledge_cut",
+    "function_sha256": "3c3b7a88c0f055ed3076fbe1f46721f70e827a25ac82c54ce4ac65bbc497db5e",
+    "expression": "original.rule == RULE",
+    "variants": 1,
+    "parameters": [
+      "4acc2454fdee7a47ca79f4e553349f5e65db5789cef0828e490b98e1d6ed422e"
+    ]
+  },
+  {
+    "scenario": "AC12-03",
+    "revision": "8c789da86bb3ee34184cac653b7e21ccdce6e53d21c8b9a83f3125a6d893a169",
+    "contract": "C12-01",
+    "observer": "Effective revision versus simulation",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_goal_evaluation.py",
+    "function": "test_historical_revision_obeys_both_effective_time_and_knowledge_cut",
+    "function_sha256": "3c3b7a88c0f055ed3076fbe1f46721f70e827a25ac82c54ce4ac65bbc497db5e",
+    "expression": "simulation.rule == later",
+    "variants": 1,
+    "parameters": [
+      "4acc2454fdee7a47ca79f4e553349f5e65db5789cef0828e490b98e1d6ed422e"
+    ]
+  },
+  {
+    "scenario": "AC12-03",
+    "revision": "8c789da86bb3ee34184cac653b7e21ccdce6e53d21c8b9a83f3125a6d893a169",
+    "contract": "C12-01",
+    "observer": "Effective revision versus simulation",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_goal_evaluation.py",
+    "function": "test_historical_revision_obeys_both_effective_time_and_knowledge_cut",
+    "function_sha256": "3c3b7a88c0f055ed3076fbe1f46721f70e827a25ac82c54ce4ac65bbc497db5e",
+    "expression": "simulation.simulation",
+    "variants": 1,
+    "parameters": [
+      "4acc2454fdee7a47ca79f4e553349f5e65db5789cef0828e490b98e1d6ed422e"
+    ]
+  },
+  {
+    "scenario": "AC12-03",
+    "revision": "8c789da86bb3ee34184cac653b7e21ccdce6e53d21c8b9a83f3125a6d893a169",
+    "contract": "C12-01",
+    "observer": "Effective revision versus simulation",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_goal_evaluation.py",
+    "function": "test_historical_revision_obeys_both_effective_time_and_knowledge_cut",
+    "function_sha256": "3c3b7a88c0f055ed3076fbe1f46721f70e827a25ac82c54ce4ac65bbc497db5e",
+    "expression": "count(original, frozenset(ids), facts).verdict == Verdict.NO",
+    "variants": 1,
+    "parameters": [
+      "4acc2454fdee7a47ca79f4e553349f5e65db5789cef0828e490b98e1d6ed422e"
+    ]
+  },
+  {
+    "scenario": "AC12-03",
+    "revision": "8c789da86bb3ee34184cac653b7e21ccdce6e53d21c8b9a83f3125a6d893a169",
+    "contract": "C12-01",
+    "observer": "Effective revision versus simulation",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_goal_evaluation.py",
+    "function": "test_historical_revision_obeys_both_effective_time_and_knowledge_cut",
+    "function_sha256": "3c3b7a88c0f055ed3076fbe1f46721f70e827a25ac82c54ce4ac65bbc497db5e",
+    "expression": "hypothetical.verdict == Verdict.YES",
+    "variants": 1,
+    "parameters": [
+      "4acc2454fdee7a47ca79f4e553349f5e65db5789cef0828e490b98e1d6ed422e"
+    ]
+  },
+  {
+    "scenario": "AC12-04",
+    "revision": "bf720e48c200c341095433ec099a7f0270bc7e46b11f616e5990357391f6afec",
+    "contract": "C12-01",
+    "observer": "Independent credit and elapsed time",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+    "function": "test_goal_credits_need_current_attribution_and_do_not_multiply_personal_time",
+    "function_sha256": "bf8034c50a00daa5c9ceb4a37a1263ee12eba2aedf14ee0aa72afb399eab25a2",
+    "expression": "dict(result.goals) == {a: 30, b: 30}",
+    "variants": 1,
+    "parameters": [
+      "957c1585e017ca97b60052d47b2305279d12beebfe3613cab1efb3c57398685e"
+    ]
+  },
+  {
+    "scenario": "AC12-04",
+    "revision": "bf720e48c200c341095433ec099a7f0270bc7e46b11f616e5990357391f6afec",
+    "contract": "C12-01",
+    "observer": "Independent credit and elapsed time",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+    "function": "test_goal_credits_need_current_attribution_and_do_not_multiply_personal_time",
+    "function_sha256": "bf8034c50a00daa5c9ceb4a37a1263ee12eba2aedf14ee0aa72afb399eab25a2",
+    "expression": "result.personal == 30",
+    "variants": 1,
+    "parameters": [
+      "957c1585e017ca97b60052d47b2305279d12beebfe3613cab1efb3c57398685e"
+    ]
+  },
+  {
+    "scenario": "AC12-05",
+    "revision": "7fdbb1d4b370e95fb465ffa410aac64acffc536011db75f8c0b87f686c12a86f",
+    "contract": "C12-02",
+    "observer": "Counter deltas and restart",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+    "function": "test_cumulative_readings_require_explicit_restarts_and_same_unit",
+    "function_sha256": "18252d5ce4ca97fe2ff484eebf67bf3c249a9e2b79cda51b21194c75e6229269",
+    "expression": "result.increments == tuple(map(Fraction, (40, 20, 15)))",
+    "variants": 1,
+    "parameters": [
+      "b9e64b027395ee3693cee7dc8e65a6a6105242884d458421ed2a06472ea6b38c"
+    ]
+  },
+  {
+    "scenario": "AC12-05",
+    "revision": "7fdbb1d4b370e95fb465ffa410aac64acffc536011db75f8c0b87f686c12a86f",
+    "contract": "C12-02",
+    "observer": "Counter deltas and restart",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+    "function": "test_cumulative_readings_require_explicit_restarts_and_same_unit",
+    "function_sha256": "18252d5ce4ca97fe2ff484eebf67bf3c249a9e2b79cda51b21194c75e6229269",
+    "expression": "result.total == 75",
+    "variants": 1,
+    "parameters": [
+      "b9e64b027395ee3693cee7dc8e65a6a6105242884d458421ed2a06472ea6b38c"
+    ]
+  },
+  {
+    "scenario": "AC12-05",
+    "revision": "7fdbb1d4b370e95fb465ffa410aac64acffc536011db75f8c0b87f686c12a86f",
+    "contract": "C12-02",
+    "observer": "Counter deltas and restart",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+    "function": "test_cumulative_readings_require_explicit_restarts_and_same_unit",
+    "function_sha256": "18252d5ce4ca97fe2ff484eebf67bf3c249a9e2b79cda51b21194c75e6229269",
+    "expression": "criteria.cumulative(start, (a, b, c, fresh), NOW).total == 80",
+    "variants": 1,
+    "parameters": [
+      "b9e64b027395ee3693cee7dc8e65a6a6105242884d458421ed2a06472ea6b38c"
+    ]
+  },
+  {
+    "scenario": "AC12-05",
+    "revision": "7fdbb1d4b370e95fb465ffa410aac64acffc536011db75f8c0b87f686c12a86f",
+    "contract": "C12-02",
+    "observer": "Counter deltas and restart",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+    "function": "test_cumulative_readings_require_explicit_restarts_and_same_unit",
+    "function_sha256": "18252d5ce4ca97fe2ff484eebf67bf3c249a9e2b79cda51b21194c75e6229269",
+    "expression": "criteria.cumulative(start, (a, correction, c, b), NOW + DAY).total == Fraction(145, 2)",
+    "variants": 1,
+    "parameters": [
+      "b9e64b027395ee3693cee7dc8e65a6a6105242884d458421ed2a06472ea6b38c"
+    ]
+  },
+  {
+    "scenario": "AC12-06",
+    "revision": "97a2caa052424e54eca77759a4b5de4ffbb6ac885232f0d727b74809925033d2",
+    "contract": "C12-02",
+    "observer": "Separate windows",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+    "function": "test_frequency_cannot_borrow_completions_from_another_window",
+    "function_sha256": "a271f445b80cbb10cdaed43de426b9a76391705c74873369ece9f8cbeb8fb36d",
+    "expression": "report.verdict == criteria.Verdict.NO",
+    "variants": 3,
+    "parameters": [
+      "11f2cc369007b0530f463a7e1316c057472c4f09c9f1c369d5f5244d67e10a61",
+      "1a25c3b90ff12a0bfb2274bc40c43cae8353819373f8b9f776970de5318a7831",
+      "7fb680663589112a2306227b16c96dd64fce8c84b14a45c14cfe2d49f8a0e84b"
+    ]
+  },
+  {
+    "scenario": "AC12-06",
+    "revision": "97a2caa052424e54eca77759a4b5de4ffbb6ac885232f0d727b74809925033d2",
+    "contract": "C12-02",
+    "observer": "Separate windows",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+    "function": "test_frequency_cannot_borrow_completions_from_another_window",
+    "function_sha256": "a271f445b80cbb10cdaed43de426b9a76391705c74873369ece9f8cbeb8fb36d",
+    "expression": "report.satisfied == 1",
+    "variants": 3,
+    "parameters": [
+      "11f2cc369007b0530f463a7e1316c057472c4f09c9f1c369d5f5244d67e10a61",
+      "1a25c3b90ff12a0bfb2274bc40c43cae8353819373f8b9f776970de5318a7831",
+      "7fb680663589112a2306227b16c96dd64fce8c84b14a45c14cfe2d49f8a0e84b"
+    ]
+  },
+  {
+    "scenario": "AC12-06",
+    "revision": "97a2caa052424e54eca77759a4b5de4ffbb6ac885232f0d727b74809925033d2",
+    "contract": "C12-02",
+    "observer": "Separate windows",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+    "function": "test_frequency_cannot_borrow_completions_from_another_window",
+    "function_sha256": "a271f445b80cbb10cdaed43de426b9a76391705c74873369ece9f8cbeb8fb36d",
+    "expression": "[r.measure.low for r in report.windows] == [2 * required, 0]",
+    "variants": 3,
+    "parameters": [
+      "11f2cc369007b0530f463a7e1316c057472c4f09c9f1c369d5f5244d67e10a61",
+      "1a25c3b90ff12a0bfb2274bc40c43cae8353819373f8b9f776970de5318a7831",
+      "7fb680663589112a2306227b16c96dd64fce8c84b14a45c14cfe2d49f8a0e84b"
+    ]
+  },
+  {
+    "scenario": "AC12-07",
+    "revision": "53d034a43e8fedb13e6dc17c3ae0a7e6264106ad81ac1dc41a4cd440b4cc8610",
+    "contract": "C12-02",
+    "observer": "Continuous coverage",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_goal_evaluation.py",
+    "function": "test_no_interpolation_between_samples_or_double_credit_for_overlap",
+    "function_sha256": "ba343db78e74c36efaea1e49999925ba36c76ead20b73969e0801c7ef75b08f1",
+    "expression": "maintenance(basis, points).verdict == Verdict.UNKNOWN",
+    "variants": 4,
+    "parameters": [
+      "65904b85223296ca30d4fae51b041e89c9fc73699ee5ac0edd8358ad3abfec19",
+      "8a0a2ac338b9442b6691c6f04037a4c140325bab5705aecd02962f02de451c85",
+      "a93189f86af15998ed9b5c60811e2ea5c866d998b4c30b519cebad82d94b707a",
+      "c407aff553c4582aeba12e460ff7c4291ff83f9609e549b1bda89cb07f91517d"
+    ]
+  },
+  {
+    "scenario": "AC12-07",
+    "revision": "53d034a43e8fedb13e6dc17c3ae0a7e6264106ad81ac1dc41a4cd440b4cc8610",
+    "contract": "C12-02",
+    "observer": "Continuous coverage",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_goal_evaluation.py",
+    "function": "test_no_interpolation_between_samples_or_double_credit_for_overlap",
+    "function_sha256": "ba343db78e74c36efaea1e49999925ba36c76ead20b73969e0801c7ef75b08f1",
+    "expression": "maintenance(basis, (fact, fact, other)).verdict == Verdict.UNKNOWN",
+    "variants": 4,
+    "parameters": [
+      "65904b85223296ca30d4fae51b041e89c9fc73699ee5ac0edd8358ad3abfec19",
+      "8a0a2ac338b9442b6691c6f04037a4c140325bab5705aecd02962f02de451c85",
+      "a93189f86af15998ed9b5c60811e2ea5c866d998b4c30b519cebad82d94b707a",
+      "c407aff553c4582aeba12e460ff7c4291ff83f9609e549b1bda89cb07f91517d"
+    ]
+  },
+  {
+    "scenario": "AC12-07",
+    "revision": "53d034a43e8fedb13e6dc17c3ae0a7e6264106ad81ac1dc41a4cd440b4cc8610",
+    "contract": "C12-02",
+    "observer": "Continuous coverage",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_goal_evaluation.py",
+    "function": "test_no_interpolation_between_samples_or_double_credit_for_overlap",
+    "function_sha256": "ba343db78e74c36efaea1e49999925ba36c76ead20b73969e0801c7ef75b08f1",
+    "expression": "full.verdict == Verdict.YES",
+    "variants": 4,
+    "parameters": [
+      "65904b85223296ca30d4fae51b041e89c9fc73699ee5ac0edd8358ad3abfec19",
+      "8a0a2ac338b9442b6691c6f04037a4c140325bab5705aecd02962f02de451c85",
+      "a93189f86af15998ed9b5c60811e2ea5c866d998b4c30b519cebad82d94b707a",
+      "c407aff553c4582aeba12e460ff7c4291ff83f9609e549b1bda89cb07f91517d"
+    ]
+  },
+  {
+    "scenario": "AC12-08",
+    "revision": "6b319ec3e4b34962f86ce2f030852cdb23b1057798ae7e5f58f62e8f6eb7402e",
+    "contract": "C12-02",
+    "observer": "Mandatory prerequisites",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_goal_evaluation.py",
+    "function": "test_optional_success_does_not_replace_mandatory_or_circular_work",
+    "function_sha256": "9fa8b7121fb1fc4221681e7efc8839647de72e1692e28debec7afe4a4c364c93",
+    "expression": "prerequisites(root, rules, results) != Verdict.YES",
+    "variants": 1,
+    "parameters": [
+      "b2d18459930cde6aa26945a0069148371732d2b3d2de2921665a338cdb0e3f06"
+    ]
+  },
+  {
+    "scenario": "AC12-08",
+    "revision": "6b319ec3e4b34962f86ce2f030852cdb23b1057798ae7e5f58f62e8f6eb7402e",
+    "contract": "C12-02",
+    "observer": "Mandatory prerequisites",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_goal_evaluation.py",
+    "function": "test_optional_success_does_not_replace_mandatory_or_circular_work",
+    "function_sha256": "9fa8b7121fb1fc4221681e7efc8839647de72e1692e28debec7afe4a4c364c93",
+    "expression": "prerequisites(root, rules, results) == (Verdict.YES if Verdict.YES in (left, right) else Verdict.NO if left == right == Verdict.NO else Verdict.UNKNOWN)",
+    "variants": 1,
+    "parameters": [
+      "b2d18459930cde6aa26945a0069148371732d2b3d2de2921665a338cdb0e3f06"
+    ]
+  },
+  {
+    "scenario": "AC12-09",
+    "revision": "143c1c0348ac66411a99f968cfe233ed7bfbadefb7dd566601177dbe3ae79b5f",
+    "contract": "C12-02",
+    "observer": "Practice versus skill",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_goal_evaluation.py",
+    "function": "test_practice_and_skill_have_separate_evidence_requirements",
+    "function_sha256": "c16885030b96e613915915d0cf0ca5a61b5b9913c0644ca9383149d0fb483471",
+    "expression": "comparison.practice_change == 16",
+    "variants": 1,
+    "parameters": [
+      "99a235076adc3682affee73641f0c108b926244bfa738175a5ba4c334e400919"
+    ]
+  },
+  {
+    "scenario": "AC12-09",
+    "revision": "143c1c0348ac66411a99f968cfe233ed7bfbadefb7dd566601177dbe3ae79b5f",
+    "contract": "C12-02",
+    "observer": "Practice versus skill",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_goal_evaluation.py",
+    "function": "test_practice_and_skill_have_separate_evidence_requirements",
+    "function_sha256": "c16885030b96e613915915d0cf0ca5a61b5b9913c0644ca9383149d0fb483471",
+    "expression": "comparison.level is None",
+    "variants": 1,
+    "parameters": [
+      "99a235076adc3682affee73641f0c108b926244bfa738175a5ba4c334e400919"
+    ]
+  },
+  {
+    "scenario": "AC12-10",
+    "revision": "d2613e74ab862f500c5a12e150598dbb984b9283b7930994452c454e16a7592d",
+    "contract": "C12-03",
+    "observer": "Sufficient lower bound",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_alternative_order.py",
+    "function": "test_exact_thresholds_and_unknown_denominators_do_not_imply_acceptance",
+    "function_sha256": "53e8ebb2be161ad7b79a411ceab343dfcfd95a234b5fbdad8eaa3831153f1b7f",
+    "expression": "frequency(sample, 6, closed=True).verdict == Verdict.YES",
+    "variants": 1,
+    "parameters": [
+      "9886db9d8acf14546a7e2f2aa42acdffa437430826597553c88997dd1e1defe4"
+    ]
+  },
+  {
+    "scenario": "AC12-11",
+    "revision": "40b6699494de485fb9017cd13e5812ec8752d12b8af47eccdb548dcaa9d93d8b",
+    "contract": "C12-03",
+    "observer": "Decisive owner evidence",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_goal_evaluation.py",
+    "function": "test_request_only_the_decisive_owner_attestation_and_reopen_on_correction",
+    "function_sha256": "d4c5c17044b9e9e92e725b2c969f43acb853e9f4f283dfa26e0e89d6f58b5cc2",
+    "expression": "first.request == ((rule.authority, frozenset({ids[-1]})) if required == 7 else None)",
+    "variants": 5,
+    "parameters": [
+      "28e82bf221c2e06e12e5e53ac26ec76752c2177d4b1a8cd11734843642601d1b",
+      "90e1c8d057ea319ec9b875d6948b1dfe43708f634b5e60bdd12a9f41e2a3d75c",
+      "a2028119d562ac484e053eae0b26e0fbf5cdb553d122800d335db992deec3fa7",
+      "a5c2e7700231e0a88b5d5d78f6e877827a63bc91b2f7c3fdb0976a97a7239c7e",
+      "b8728f69e9ac1c2939ce338d27d885663ed6424a694e3407cd40e02b95d2b779"
+    ]
+  },
+  {
+    "scenario": "AC12-11",
+    "revision": "40b6699494de485fb9017cd13e5812ec8752d12b8af47eccdb548dcaa9d93d8b",
+    "contract": "C12-03",
+    "observer": "Decisive owner evidence",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_goal_evaluation.py",
+    "function": "test_request_only_the_decisive_owner_attestation_and_reopen_on_correction",
+    "function_sha256": "d4c5c17044b9e9e92e725b2c969f43acb853e9f4f283dfa26e0e89d6f58b5cc2",
+    "expression": "first.verdict == (Verdict.YES if required <= 6 else Verdict.UNKNOWN if required == 7 else Verdict.NO)",
+    "variants": 5,
+    "parameters": [
+      "28e82bf221c2e06e12e5e53ac26ec76752c2177d4b1a8cd11734843642601d1b",
+      "90e1c8d057ea319ec9b875d6948b1dfe43708f634b5e60bdd12a9f41e2a3d75c",
+      "a2028119d562ac484e053eae0b26e0fbf5cdb553d122800d335db992deec3fa7",
+      "a5c2e7700231e0a88b5d5d78f6e877827a63bc91b2f7c3fdb0976a97a7239c7e",
+      "b8728f69e9ac1c2939ce338d27d885663ed6424a694e3407cd40e02b95d2b779"
+    ]
+  },
+  {
+    "scenario": "AC12-11",
+    "revision": "40b6699494de485fb9017cd13e5812ec8752d12b8af47eccdb548dcaa9d93d8b",
+    "contract": "C12-03",
+    "observer": "Decisive owner evidence",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_goal_evaluation.py",
+    "function": "test_request_only_the_decisive_owner_attestation_and_reopen_on_correction",
+    "function_sha256": "d4c5c17044b9e9e92e725b2c969f43acb853e9f4f283dfa26e0e89d6f58b5cc2",
+    "expression": "first.accepted is None",
+    "variants": 5,
+    "parameters": [
+      "28e82bf221c2e06e12e5e53ac26ec76752c2177d4b1a8cd11734843642601d1b",
+      "90e1c8d057ea319ec9b875d6948b1dfe43708f634b5e60bdd12a9f41e2a3d75c",
+      "a2028119d562ac484e053eae0b26e0fbf5cdb553d122800d335db992deec3fa7",
+      "a5c2e7700231e0a88b5d5d78f6e877827a63bc91b2f7c3fdb0976a97a7239c7e",
+      "b8728f69e9ac1c2939ce338d27d885663ed6424a694e3407cd40e02b95d2b779"
+    ]
+  },
+  {
+    "scenario": "AC12-12",
+    "revision": "0d9dbae86283eb649f9ed787e0159f06416571b1523f4c698af2a570cf298979",
+    "contract": "C12-03",
+    "observer": "Closed upper bound",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_alternative_order.py",
+    "function": "test_exact_thresholds_and_unknown_denominators_do_not_imply_acceptance",
+    "function_sha256": "53e8ebb2be161ad7b79a411ceab343dfcfd95a234b5fbdad8eaa3831153f1b7f",
+    "expression": "frequency(sample, 8, closed=True).verdict == Verdict.NO",
+    "variants": 1,
+    "parameters": [
+      "9886db9d8acf14546a7e2f2aa42acdffa437430826597553c88997dd1e1defe4"
+    ]
+  },
+  {
+    "scenario": "AC12-12",
+    "revision": "0d9dbae86283eb649f9ed787e0159f06416571b1523f4c698af2a570cf298979",
+    "contract": "C12-03",
+    "observer": "Closed upper bound",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_alternative_order.py",
+    "function": "test_exact_thresholds_and_unknown_denominators_do_not_imply_acceptance",
+    "function_sha256": "53e8ebb2be161ad7b79a411ceab343dfcfd95a234b5fbdad8eaa3831153f1b7f",
+    "expression": "frequency(sample, 8, closed=False).verdict == Verdict.UNKNOWN",
+    "variants": 1,
+    "parameters": [
+      "9886db9d8acf14546a7e2f2aa42acdffa437430826597553c88997dd1e1defe4"
+    ]
+  },
+  {
+    "scenario": "AC12-13",
+    "revision": "79f50d8680ddec3047866b34f548efa3097f646b87b96fe2804d31ce9209f348",
+    "contract": "C12-03",
+    "observer": "Discrete attainable values",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_alternative_order.py",
+    "function": "test_residual_and_additional_are_distinct_and_bounds_are_not_discrete_attestations",
+    "function_sha256": "29cc4f9097ec8a116a7edf5488b25fbd14c11aafe06d4f246c95b88b6c130f19",
+    "expression": "span.within(Fraction(3), Fraction(3)) == Verdict.UNKNOWN",
+    "variants": 1,
+    "parameters": [
+      "1dcf1f3b32f1759745cbaf9d9553f90dd129b4620f482d7a1e1bd9b1c99c6ab6"
+    ]
+  },
+  {
+    "scenario": "AC12-13",
+    "revision": "79f50d8680ddec3047866b34f548efa3097f646b87b96fe2804d31ce9209f348",
+    "contract": "C12-03",
+    "observer": "Discrete attainable values",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_alternative_order.py",
+    "function": "test_residual_and_additional_are_distinct_and_bounds_are_not_discrete_attestations",
+    "function_sha256": "29cc4f9097ec8a116a7edf5488b25fbd14c11aafe06d4f246c95b88b6c130f19",
+    "expression": "replace(span, possible=frozenset({Fraction(2), Fraction(4)})).within(Fraction(3), Fraction(3)) == Verdict.NO",
+    "variants": 1,
+    "parameters": [
+      "1dcf1f3b32f1759745cbaf9d9553f90dd129b4620f482d7a1e1bd9b1c99c6ab6"
+    ]
+  },
+  {
+    "scenario": "AC12-14",
+    "revision": "4251250de89ab186458671e84bc69872ab687e83a1450f4a01b4b63309b4e330",
+    "contract": "C12-04",
+    "observer": "Reopened corrected plan",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_revise_active_minute_simulation_under_current_authority",
+    "function_sha256": "ab25d084fde69477b744480e35029de02d4c14861b7bd4bad67523d85a795229",
+    "expression": "preview.proposal.witness.active == 75",
+    "variants": 1,
+    "parameters": [
+      "9973c2c29f1e2e64eb7f4d6ea09d88435bca5389135200630f80094d8de2d8f6"
+    ]
+  },
+  {
+    "scenario": "AC12-14",
+    "revision": "4251250de89ab186458671e84bc69872ab687e83a1450f4a01b4b63309b4e330",
+    "contract": "C12-04",
+    "observer": "Reopened corrected plan",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_revise_active_minute_simulation_under_current_authority",
+    "function_sha256": "ab25d084fde69477b744480e35029de02d4c14861b7bd4bad67523d85a795229",
+    "expression": "preview.reopened",
+    "variants": 1,
+    "parameters": [
+      "9973c2c29f1e2e64eb7f4d6ea09d88435bca5389135200630f80094d8de2d8f6"
+    ]
+  },
+  {
+    "scenario": "AC12-14",
+    "revision": "4251250de89ab186458671e84bc69872ab687e83a1450f4a01b4b63309b4e330",
+    "contract": "C12-04",
+    "observer": "Reopened corrected plan",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_revise_active_minute_simulation_under_current_authority",
+    "function_sha256": "ab25d084fde69477b744480e35029de02d4c14861b7bd4bad67523d85a795229",
+    "expression": "preview.proposal.witness.problem.revision != grant.target.revision",
+    "variants": 1,
+    "parameters": [
+      "9973c2c29f1e2e64eb7f4d6ea09d88435bca5389135200630f80094d8de2d8f6"
+    ]
+  },
+  {
+    "scenario": "AC12-14",
+    "revision": "4251250de89ab186458671e84bc69872ab687e83a1450f4a01b4b63309b4e330",
+    "contract": "C12-04",
+    "observer": "Reopened corrected plan",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_revise_active_minute_simulation_under_current_authority",
+    "function_sha256": "ab25d084fde69477b744480e35029de02d4c14861b7bd4bad67523d85a795229",
+    "expression": "not replay.reopened",
+    "variants": 1,
+    "parameters": [
+      "9973c2c29f1e2e64eb7f4d6ea09d88435bca5389135200630f80094d8de2d8f6"
+    ]
+  },
+  {
+    "scenario": "AC12-15",
+    "revision": "e83e4c35d2d2c1d1d74709dbca082788f0503f06b2aefc48dc6735f53ebe6ddc",
+    "contract": "C12-04",
+    "observer": "Uncovered work",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_alternative_order.py",
+    "function": "test_lexicographic_priority_reverses_tradeoff_without_erasing_other_plans",
+    "function_sha256": "eb4ef107577b3cdfb3b07fdfa25860767d2460f55e3ad2df11114697eea7bd16",
+    "expression": "menu.partial == (d,)",
+    "variants": 1,
+    "parameters": [
+      "e14fbf48632eb1560500c0db9c3c88b634be29a24c9fac5080e940b08e789eb8"
+    ]
+  },
+  {
+    "scenario": "AC12-16",
+    "revision": "3418a0a21dc5f7a876a5e5ac7a5f12bdc8d8fa621ef7b8c2137a62f63135633c",
+    "contract": "C12-05",
+    "observer": "Priority reversal",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_alternative_order.py",
+    "function": "test_lexicographic_priority_reverses_tradeoff_without_erasing_other_plans",
+    "function_sha256": "eb4ef107577b3cdfb3b07fdfa25860767d2460f55e3ad2df11114697eea7bd16",
+    "expression": "order((b, a)).verified == (b, a)",
+    "variants": 1,
+    "parameters": [
+      "e14fbf48632eb1560500c0db9c3c88b634be29a24c9fac5080e940b08e789eb8"
+    ]
+  },
+  {
+    "scenario": "AC12-16",
+    "revision": "3418a0a21dc5f7a876a5e5ac7a5f12bdc8d8fa621ef7b8c2137a62f63135633c",
+    "contract": "C12-05",
+    "observer": "Priority reversal",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_alternative_order.py",
+    "function": "test_lexicographic_priority_reverses_tradeoff_without_erasing_other_plans",
+    "function_sha256": "eb4ef107577b3cdfb3b07fdfa25860767d2460f55e3ad2df11114697eea7bd16",
+    "expression": "time_first.verified[0].ref == a.ref",
+    "variants": 1,
+    "parameters": [
+      "e14fbf48632eb1560500c0db9c3c88b634be29a24c9fac5080e940b08e789eb8"
+    ]
+  },
+  {
+    "scenario": "AC12-17",
+    "revision": "0497653bd5faf3db614f27eacc90d7af3bb8ce0b6d71605b1f22ba196f714d01",
+    "contract": "C12-05",
+    "observer": "Anchored cost units",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_alternative_order.py",
+    "function": "test_extreme_alternatives_preserve_owner_cost_anchors",
+    "function_sha256": "ba532b073def140ad45b582235f783c5781d3dd1a8476c1f4c05535f1860be3d",
+    "expression": "pair == baseline.verified",
+    "variants": 6,
+    "parameters": [
+      "8667667b32dc864a588f4b39423707f382f3f2fa7832405ce6df387e1e50def7",
+      "8c760614302d8bbd7afb4037f48bbdb372a3449b5c5f0f9df019d61bde1c271b",
+      "b8931ff8b6f9838174144242900e8495f01d81e5bd42d62688d29adad104837a",
+      "d9f57d3eab02541f0a7a1b04645eab8139ae55aaab20243b740a3fe2665dc8a9",
+      "f0b8a29901e64f9603ceac93aedf6aa248c2ac276380ddc39bd581f7aef4314b",
+      "fd81f73bd836dc556f476c477e83ccf96fff19e37c51f07b9ed5ed6f1d97ee01"
+    ]
+  },
+  {
+    "scenario": "AC12-17",
+    "revision": "0497653bd5faf3db614f27eacc90d7af3bb8ce0b6d71605b1f22ba196f714d01",
+    "contract": "C12-05",
+    "observer": "Anchored cost units",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_alternative_order.py",
+    "function": "test_extreme_alternatives_preserve_owner_cost_anchors",
+    "function_sha256": "ba532b073def140ad45b582235f783c5781d3dd1a8476c1f4c05535f1860be3d",
+    "expression": "time == Bounds(Fraction(minutes, scale), Fraction(minutes, scale))",
+    "variants": 6,
+    "parameters": [
+      "8667667b32dc864a588f4b39423707f382f3f2fa7832405ce6df387e1e50def7",
+      "8c760614302d8bbd7afb4037f48bbdb372a3449b5c5f0f9df019d61bde1c271b",
+      "b8931ff8b6f9838174144242900e8495f01d81e5bd42d62688d29adad104837a",
+      "d9f57d3eab02541f0a7a1b04645eab8139ae55aaab20243b740a3fe2665dc8a9",
+      "f0b8a29901e64f9603ceac93aedf6aa248c2ac276380ddc39bd581f7aef4314b",
+      "fd81f73bd836dc556f476c477e83ccf96fff19e37c51f07b9ed5ed6f1d97ee01"
+    ]
+  },
+  {
+    "scenario": "AC12-18",
+    "revision": "34adb1a76abc872ac07827cc656d6311d5ae5b76f1364c83e6abefac08e4eaa9",
+    "contract": "C12-05",
+    "observer": "Incomparable alternatives",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_alternative_order.py",
+    "function": "test_overlapping_costs_and_unknown_criteria_remain_incomparable",
+    "function_sha256": "e8cdb6a2f64a53621082ea9d2e9048f58536516e89211be6b38b70ff5e5d11e4",
+    "expression": "not menu.dominated",
+    "variants": 1,
+    "parameters": [
+      "47b1c870735bd2a584ddd47d31fc7aaa57f720d954ece20139f0ecc78079e5b5"
+    ]
+  },
+  {
+    "scenario": "AC12-18",
+    "revision": "34adb1a76abc872ac07827cc656d6311d5ae5b76f1364c83e6abefac08e4eaa9",
+    "contract": "C12-05",
+    "observer": "Incomparable alternatives",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_alternative_order.py",
+    "function": "test_overlapping_costs_and_unknown_criteria_remain_incomparable",
+    "function_sha256": "e8cdb6a2f64a53621082ea9d2e9048f58536516e89211be6b38b70ff5e5d11e4",
+    "expression": "menu.verified == (a, b, c)",
+    "variants": 1,
+    "parameters": [
+      "47b1c870735bd2a584ddd47d31fc7aaa57f720d954ece20139f0ecc78079e5b5"
+    ]
+  },
+  {
+    "scenario": "AC12-19",
+    "revision": "1077af0c5076267f1a9f75797f9ae0159fc9a69862425d762e1fbf75ad5a0230",
+    "contract": "C12-06",
+    "observer": "Presented identity after reorder",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_reordered_view_selects_the_same_series_on_another_weekday",
+    "function_sha256": "4ad7a34b1ee2ab65315d0d2be5d79c60ff784d24a3643f6a9a2826f8c86110f5",
+    "expression": "(shown.index('fotografia') < shown.index('legno')) is normal",
+    "variants": 2,
+    "parameters": [
+      "2792afda065809a5fb3382eab2e229efe63b8af8085f0bbaf0288621de0c9dde",
+      "a76592432f45f28d156a013bb17110c06c4729d4e01ef5748d53d4ce7d27686f"
+    ]
+  },
+  {
+    "scenario": "AC12-19",
+    "revision": "1077af0c5076267f1a9f75797f9ae0159fc9a69862425d762e1fbf75ad5a0230",
+    "contract": "C12-06",
+    "observer": "Presented identity after reorder",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_reordered_view_selects_the_same_series_on_another_weekday",
+    "function_sha256": "4ad7a34b1ee2ab65315d0d2be5d79c60ff784d24a3643f6a9a2826f8c86110f5",
+    "expression": "label in message",
+    "variants": 2,
+    "parameters": [
+      "2792afda065809a5fb3382eab2e229efe63b8af8085f0bbaf0288621de0c9dde",
+      "a76592432f45f28d156a013bb17110c06c4729d4e01ef5748d53d4ce7d27686f"
+    ]
+  },
+  {
+    "scenario": "AC12-19",
+    "revision": "1077af0c5076267f1a9f75797f9ae0159fc9a69862425d762e1fbf75ad5a0230",
+    "contract": "C12-06",
+    "observer": "Presented identity after reorder",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_reordered_view_selects_the_same_series_on_another_weekday",
+    "function_sha256": "4ad7a34b1ee2ab65315d0d2be5d79c60ff784d24a3643f6a9a2826f8c86110f5",
+    "expression": "other not in message",
+    "variants": 2,
+    "parameters": [
+      "2792afda065809a5fb3382eab2e229efe63b8af8085f0bbaf0288621de0c9dde",
+      "a76592432f45f28d156a013bb17110c06c4729d4e01ef5748d53d4ce7d27686f"
+    ]
+  },
+  {
+    "scenario": "AC12-19",
+    "revision": "1077af0c5076267f1a9f75797f9ae0159fc9a69862425d762e1fbf75ad5a0230",
+    "contract": "C12-06",
+    "observer": "Presented identity after reorder",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_reordered_view_selects_the_same_series_on_another_weekday",
+    "function_sha256": "4ad7a34b1ee2ab65315d0d2be5d79c60ff784d24a3643f6a9a2826f8c86110f5",
+    "expression": "'Nessuna prenotazione o modifica' in message",
+    "variants": 2,
+    "parameters": [
+      "2792afda065809a5fb3382eab2e229efe63b8af8085f0bbaf0288621de0c9dde",
+      "a76592432f45f28d156a013bb17110c06c4729d4e01ef5748d53d4ce7d27686f"
+    ]
+  },
+  {
+    "scenario": "AC12-20",
+    "revision": "f449e4410c66fedcadab098be4e783c4c7e08101589ba1170b5f24e304c50ee3",
+    "contract": "C12-06",
+    "observer": "Preserved adopted plan",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_alternative_order.py",
+    "function": "test_reassessment_preserves_adopted_identity_without_acting_on_a_new_winner",
+    "function_sha256": "0d0d2fef90ab253c27631597734ba1b91eaa0de38c8aa50593429816e219745f",
+    "expression": "updated.menu.verified[0] == other",
+    "variants": 1,
+    "parameters": [
+      "b89f53b91cab3fafa835cd5b3f0b6df5fbc418a31984730711af6430d3081d51"
+    ]
+  },
+  {
+    "scenario": "AC12-20",
+    "revision": "f449e4410c66fedcadab098be4e783c4c7e08101589ba1170b5f24e304c50ee3",
+    "contract": "C12-06",
+    "observer": "Preserved adopted plan",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_alternative_order.py",
+    "function": "test_reassessment_preserves_adopted_identity_without_acting_on_a_new_winner",
+    "function_sha256": "0d0d2fef90ab253c27631597734ba1b91eaa0de38c8aa50593429816e219745f",
+    "expression": "updated.standing == 'superseded'",
+    "variants": 1,
+    "parameters": [
+      "b89f53b91cab3fafa835cd5b3f0b6df5fbc418a31984730711af6430d3081d51"
+    ]
+  },
+  {
+    "scenario": "AC12-20",
+    "revision": "f449e4410c66fedcadab098be4e783c4c7e08101589ba1170b5f24e304c50ee3",
+    "contract": "C12-06",
+    "observer": "Preserved adopted plan",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_alternative_order.py",
+    "function": "test_reassessment_preserves_adopted_identity_without_acting_on_a_new_winner",
+    "function_sha256": "0d0d2fef90ab253c27631597734ba1b91eaa0de38c8aa50593429816e219745f",
+    "expression": "updated.adopted == plan",
+    "variants": 1,
+    "parameters": [
+      "b89f53b91cab3fafa835cd5b3f0b6df5fbc418a31984730711af6430d3081d51"
+    ]
+  },
+  {
+    "scenario": "AC12-01",
+    "revision": "a3872d8a50f5710c83e8679fd774cb5aa5ec1477bde90d2dff4497101436a033",
+    "contract": "C12-01",
+    "observer": "Decisive ambiguity in both languages",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_weekly_goal_live_home_decisive_choice_correction_and_split",
+    "function_sha256": "5b60d02555254845fd73afc16adf8d5c2bc965f150494697ac60c4b2e5a9f135",
+    "expression": "'o per' not in equal",
+    "variants": 1,
+    "parameters": [
+      "7e5e1c61102d942056da5c107aef8dcd01d16ef8ba93ba79269f253543bae79a"
+    ]
+  },
+  {
+    "scenario": "AC12-01",
+    "revision": "a3872d8a50f5710c83e8679fd774cb5aa5ec1477bde90d2dff4497101436a033",
+    "contract": "C12-01",
+    "observer": "Decisive ambiguity in both languages",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_weekly_goal_live_home_decisive_choice_correction_and_split",
+    "function_sha256": "5b60d02555254845fd73afc16adf8d5c2bc965f150494697ac60c4b2e5a9f135",
+    "expression": "await send(mixed) == \"Per raggiungere l'obiettivo mancano 80 minuti. Vuoi cercare spazio per 80 o per 120 minuti?\"",
+    "variants": 1,
+    "parameters": [
+      "7e5e1c61102d942056da5c107aef8dcd01d16ef8ba93ba79269f253543bae79a"
+    ]
+  },
+  {
+    "scenario": "AC12-01",
+    "revision": "a3872d8a50f5710c83e8679fd774cb5aa5ec1477bde90d2dff4497101436a033",
+    "contract": "C12-01",
+    "observer": "Decisive ambiguity in both languages",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_weekly_goal_live_home_decisive_choice_correction_and_split",
+    "function_sha256": "5b60d02555254845fd73afc16adf8d5c2bc965f150494697ac60c4b2e5a9f135",
+    "expression": "'65 or 120' in await send(question, 'en')",
+    "variants": 1,
+    "parameters": [
+      "7e5e1c61102d942056da5c107aef8dcd01d16ef8ba93ba79269f253543bae79a"
+    ]
+  },
+  {
+    "scenario": "AC12-01",
+    "revision": "a3872d8a50f5710c83e8679fd774cb5aa5ec1477bde90d2dff4497101436a033",
+    "contract": "C12-01",
+    "observer": "Decisive ambiguity in both languages",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_weekly_goal_live_home_decisive_choice_correction_and_split",
+    "function_sha256": "5b60d02555254845fd73afc16adf8d5c2bc965f150494697ac60c4b2e5a9f135",
+    "expression": "'120 min' in await send('Per Focus trovami altre due ore questa settimana.')",
+    "variants": 1,
+    "parameters": [
+      "7e5e1c61102d942056da5c107aef8dcd01d16ef8ba93ba79269f253543bae79a"
+    ]
+  }
+]

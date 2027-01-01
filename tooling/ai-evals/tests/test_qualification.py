@@ -846,3 +846,46 @@ def test_conditional_assertions_require_the_exact_branch_and_common_obligations(
     assert not observer.report(0)["complete"]
     observer.lines[nodes[0]] = {first.line}
     assert not observer.report(0)["complete"]
+
+
+def test_catalog_batch_reuses_only_identical_parameters_and_requires_every_observer() -> None:
+    import execution_index as ix
+
+    groups = ix.inventories(("AC11", "AC12", "AC13", "AC14"))
+    for prefix, witnesses in groups.items():
+        assert {w.link.scenario for w in witnesses} == {f"{prefix}-{n:02}" for n in range(1, 21)}
+        assert all(w.link.path.startswith(ix.GROUPS["backend"]) for w in witnesses)
+    with pytest.raises(ValueError, match="distinct"):
+        ix.inventories(("AC11", "AC11"))
+    with pytest.raises(ValueError, match="distinct"):
+        ix.inventories(())
+    one = next(w for w in groups["AC11"] if w.link.variants == 1)
+    other = next(w for w in groups["AC12"] if w.link.variants == 1)
+    first = replace(one, link=replace(one.link, parameters=(ix.fingerprint("shared"),)))
+    second = replace(first, link=replace(first.link, scenario="AC12-01"), line=first.line + 1)
+    unique = replace(other, link=replace(other.link, parameters=(ix.fingerprint("unique"),)))
+    probe = ix.Observation((first, second, unique))
+    probe.nodes = {"shared": first.link.target, "unique": unique.link.target}
+    for node in probe.nodes:
+        probe.phases[node] = [(phase, "passed") for phase in ("setup", "call", "teardown")]
+    probe.lines = {"shared": {first.line, second.line}, "unique": {unique.line}}
+    parts = probe.reports(0)
+    assert list(parts) == ["AC11", "AC12"]
+    assert [len(r["attempts"]) for r in parts.values()] == [1, 2]
+    for prefix, group in (("AC11", (first,)), ("AC12", (second, unique))):
+        report = parts[prefix]
+        report.update(
+            group="backend",
+            catalog=prefix,
+            revision="clean",
+            dirty=False,
+            python=sys.version,
+            pytest=pytest.__version__,
+        )
+        assert ix.review_reports([report], prefix, group, ("clean", False))
+    probe.lines["shared"].remove(second.line)
+    assert not any(r["complete"] for r in probe.reports(0).values())
+    probe.lines["shared"].add(second.line)
+    assert not any(r["complete"] for r in probe.reports(1).values())
+    probe.phases["unique"].pop()
+    assert not any(r["complete"] for r in probe.reports(0).values())

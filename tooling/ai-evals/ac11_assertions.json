@@ -1,0 +1,687 @@
+[
+  {
+    "scenario": "AC11-01",
+    "revision": "43c8c531858a49992a8aaad1b0468d99068a213a511c33fc6b9844287aac159f",
+    "contract": "C11-01",
+    "observer": "Future appointment excluded",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+    "function": "test_absent_open_and_unverified_are_not_measured_zero",
+    "function_sha256": "45eac919687a9f5bd7a6e611c9019ebeb44d01fcf7483f11105a073d1ae5dfd4",
+    "expression": "later.typical is None",
+    "variants": 1,
+    "parameters": [
+      "a8d4403cc41098c5eb0c0d75b1063ae2715861d62b63f4ea91fe424fc19dee74"
+    ]
+  },
+  {
+    "scenario": "AC11-01",
+    "revision": "43c8c531858a49992a8aaad1b0468d99068a213a511c33fc6b9844287aac159f",
+    "contract": "C11-01",
+    "observer": "Future appointment excluded",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+    "function": "test_absent_open_and_unverified_are_not_measured_zero",
+    "function_sha256": "45eac919687a9f5bd7a6e611c9019ebeb44d01fcf7483f11105a073d1ae5dfd4",
+    "expression": "later.missing == 0",
+    "variants": 1,
+    "parameters": [
+      "a8d4403cc41098c5eb0c0d75b1063ae2715861d62b63f4ea91fe424fc19dee74"
+    ]
+  },
+  {
+    "scenario": "AC11-02",
+    "revision": "a577f8febb8c1d971df7a5f8d6d6c338c93841815258aa9c60d601f5cfb30d17",
+    "contract": "C11-01",
+    "observer": "Nested elapsed time",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+    "function": "test_overlap_aliases_and_independent_child_time_do_not_inflate_personal_minutes",
+    "function_sha256": "c5377ed848cd8c52249c48e434d2afd55c603f61739cbc5897155bc38f6ed0a8",
+    "expression": "(result.active, result.occupied, result.observed) == (Fraction(60), Fraction(60), 1)",
+    "variants": 1,
+    "parameters": [
+      "be4f496ba1a36ef2a4db4d573be37bc976e436f7ebb585273072df6d05179150"
+    ]
+  },
+  {
+    "scenario": "AC11-02",
+    "revision": "a577f8febb8c1d971df7a5f8d6d6c338c93841815258aa9c60d601f5cfb30d17",
+    "contract": "C11-01",
+    "observer": "Nested elapsed time",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+    "function": "test_overlap_aliases_and_independent_child_time_do_not_inflate_personal_minutes",
+    "function_sha256": "c5377ed848cd8c52249c48e434d2afd55c603f61739cbc5897155bc38f6ed0a8",
+    "expression": "estimate(GROUP, NOW, (child, other)).observed == 2",
+    "variants": 1,
+    "parameters": [
+      "be4f496ba1a36ef2a4db4d573be37bc976e436f7ebb585273072df6d05179150"
+    ]
+  },
+  {
+    "scenario": "AC11-02",
+    "revision": "a577f8febb8c1d971df7a5f8d6d6c338c93841815258aa9c60d601f5cfb30d17",
+    "contract": "C11-01",
+    "observer": "Nested elapsed time",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+    "function": "test_overlap_aliases_and_independent_child_time_do_not_inflate_personal_minutes",
+    "function_sha256": "c5377ed848cd8c52249c48e434d2afd55c603f61739cbc5897155bc38f6ed0a8",
+    "expression": "estimate(GROUP, NOW, (main, child, other)).active == 60",
+    "variants": 1,
+    "parameters": [
+      "be4f496ba1a36ef2a4db4d573be37bc976e436f7ebb585273072df6d05179150"
+    ]
+  },
+  {
+    "scenario": "AC11-03",
+    "revision": "77e01f5ffc4a2150a8372cc74b5e413342e62a53b7f641b46674b7b64a930267",
+    "contract": "C11-01",
+    "observer": "Single cascaded decision",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_cascaded_skip_counts_once_and_explicit_memory_is_independent",
+    "function_sha256": "efb2587013e6a18f72d037d7c580bd45813182ccabb6c52f32fd450fb2bf05c3",
+    "expression": "marks.count(None) == 1",
+    "variants": 2,
+    "parameters": [
+      "0a1c68a4c5f6f199f9a6494337bde2326e3ac1198c1934b865b35540f975afae",
+      "ae0a3173b782c02acde694dc818e2100729cc89645573888d26eab32a0f2e7fa"
+    ]
+  },
+  {
+    "scenario": "AC11-03",
+    "revision": "77e01f5ffc4a2150a8372cc74b5e413342e62a53b7f641b46674b7b64a930267",
+    "contract": "C11-01",
+    "observer": "Single cascaded decision",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_cascaded_skip_counts_once_and_explicit_memory_is_independent",
+    "function_sha256": "efb2587013e6a18f72d037d7c580bd45813182ccabb6c52f32fd450fb2bf05c3",
+    "expression": "len(set(marks)) == 1 + len(parts)",
+    "variants": 2,
+    "parameters": [
+      "0a1c68a4c5f6f199f9a6494337bde2326e3ac1198c1934b865b35540f975afae",
+      "ae0a3173b782c02acde694dc818e2100729cc89645573888d26eab32a0f2e7fa"
+    ]
+  },
+  {
+    "scenario": "AC11-03",
+    "revision": "77e01f5ffc4a2150a8372cc74b5e413342e62a53b7f641b46674b7b64a930267",
+    "contract": "C11-01",
+    "observer": "Single cascaded decision",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_cascaded_skip_counts_once_and_explicit_memory_is_independent",
+    "function_sha256": "efb2587013e6a18f72d037d7c580bd45813182ccabb6c52f32fd450fb2bf05c3",
+    "expression": "view.result.not_performed == 1",
+    "variants": 2,
+    "parameters": [
+      "0a1c68a4c5f6f199f9a6494337bde2326e3ac1198c1934b865b35540f975afae",
+      "ae0a3173b782c02acde694dc818e2100729cc89645573888d26eab32a0f2e7fa"
+    ]
+  },
+  {
+    "scenario": "AC11-03",
+    "revision": "77e01f5ffc4a2150a8372cc74b5e413342e62a53b7f641b46674b7b64a930267",
+    "contract": "C11-01",
+    "observer": "Single cascaded decision",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_cascaded_skip_counts_once_and_explicit_memory_is_independent",
+    "function_sha256": "efb2587013e6a18f72d037d7c580bd45813182ccabb6c52f32fd450fb2bf05c3",
+    "expression": "view.result.observed == 0",
+    "variants": 2,
+    "parameters": [
+      "0a1c68a4c5f6f199f9a6494337bde2326e3ac1198c1934b865b35540f975afae",
+      "ae0a3173b782c02acde694dc818e2100729cc89645573888d26eab32a0f2e7fa"
+    ]
+  },
+  {
+    "scenario": "AC11-04",
+    "revision": "e73398ee25816730dc437708035f9ed0e565d120437a7bd3bb2db1845cfa91bc",
+    "contract": "C11-01",
+    "observer": "Measured zero and unresolved states",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+    "function": "test_open_unverified_absent_declined_and_measured_zero_stay_distinct",
+    "function_sha256": "849417191f53463d0351ebedccb82ec274a42ad2e9e339a5c14ae48f91f8b412",
+    "expression": "result.typical == 0",
+    "variants": 1,
+    "parameters": [
+      "f1c053afe2b477eba2dde522cc2b554511c7fa2d7313c77a62b6f77ef8d6f671"
+    ]
+  },
+  {
+    "scenario": "AC11-04",
+    "revision": "e73398ee25816730dc437708035f9ed0e565d120437a7bd3bb2db1845cfa91bc",
+    "contract": "C11-01",
+    "observer": "Measured zero and unresolved states",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+    "function": "test_open_unverified_absent_declined_and_measured_zero_stay_distinct",
+    "function_sha256": "849417191f53463d0351ebedccb82ec274a42ad2e9e339a5c14ae48f91f8b412",
+    "expression": "result.not_performed == 1",
+    "variants": 1,
+    "parameters": [
+      "f1c053afe2b477eba2dde522cc2b554511c7fa2d7313c77a62b6f77ef8d6f671"
+    ]
+  },
+  {
+    "scenario": "AC11-04",
+    "revision": "e73398ee25816730dc437708035f9ed0e565d120437a7bd3bb2db1845cfa91bc",
+    "contract": "C11-01",
+    "observer": "Measured zero and unresolved states",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+    "function": "test_open_unverified_absent_declined_and_measured_zero_stay_distinct",
+    "function_sha256": "849417191f53463d0351ebedccb82ec274a42ad2e9e339a5c14ae48f91f8b412",
+    "expression": "(result.opened, result.unverified, result.absent, result.missing) == (1, 1, 1, 3)",
+    "variants": 1,
+    "parameters": [
+      "f1c053afe2b477eba2dde522cc2b554511c7fa2d7313c77a62b6f77ef8d6f671"
+    ]
+  },
+  {
+    "scenario": "AC11-05",
+    "revision": "8b83b88fbeb31fbe8fc4f02e118852158a2acd05d941e8e8f5c8c8c6b05fa957",
+    "contract": "C11-02",
+    "observer": "Constrained choices",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_choice_evidence.py",
+    "function": "test_eight_recordings_at_nineteen_out_of_ten_forced_offers_never_vote",
+    "function_sha256": "692adc51ba1b9c9bc4dd56899a0d8576f55e2cc318936371c34b61facb6548bd",
+    "expression": "result.completions == (8, 8)",
+    "variants": 1,
+    "parameters": [
+      "912028b539e341423beb475843e7b89aad405bb5d57154adf087b1d02f069f00"
+    ]
+  },
+  {
+    "scenario": "AC11-05",
+    "revision": "8b83b88fbeb31fbe8fc4f02e118852158a2acd05d941e8e8f5c8c8c6b05fa957",
+    "contract": "C11-02",
+    "observer": "Constrained choices",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_choice_evidence.py",
+    "function": "test_eight_recordings_at_nineteen_out_of_ten_forced_offers_never_vote",
+    "function_sha256": "692adc51ba1b9c9bc4dd56899a0d8576f55e2cc318936371c34b61facb6548bd",
+    "expression": "not rank(tuple(offers)).support",
+    "variants": 1,
+    "parameters": [
+      "912028b539e341423beb475843e7b89aad405bb5d57154adf087b1d02f069f00"
+    ]
+  },
+  {
+    "scenario": "AC11-05",
+    "revision": "8b83b88fbeb31fbe8fc4f02e118852158a2acd05d941e8e8f5c8c8c6b05fa957",
+    "contract": "C11-02",
+    "observer": "Constrained choices",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_choice_evidence.py",
+    "function": "test_eight_recordings_at_nineteen_out_of_ten_forced_offers_never_vote",
+    "function_sha256": "692adc51ba1b9c9bc4dd56899a0d8576f55e2cc318936371c34b61facb6548bd",
+    "expression": "rank(tuple(offers)).ordered == NEUTRAL",
+    "variants": 1,
+    "parameters": [
+      "912028b539e341423beb475843e7b89aad405bb5d57154adf087b1d02f069f00"
+    ]
+  },
+  {
+    "scenario": "AC11-06",
+    "revision": "e2c85a948b78b3189526d0f2a6f7705afc0264efb1c19df07d71c3c2e8eeb0b6",
+    "contract": "C11-02",
+    "observer": "Presented alternatives only",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_choice_evidence.py",
+    "function": "test_three_feasible_options_two_presented_only_compare_those_two",
+    "function_sha256": "d22eecb7f98e48d1139828ecde69731886ae49a357bae5bdfa325a687b5ef0e4",
+    "expression": "vote(expanded) == vote(row)",
+    "variants": 1,
+    "parameters": [
+      "918517df5fbb3766737795d5301cbd8244d9746ac859a7b7e808b5807a4eea39"
+    ]
+  },
+  {
+    "scenario": "AC11-06",
+    "revision": "e2c85a948b78b3189526d0f2a6f7705afc0264efb1c19df07d71c3c2e8eeb0b6",
+    "contract": "C11-02",
+    "observer": "Presented alternatives only",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_choice_evidence.py",
+    "function": "test_three_feasible_options_two_presented_only_compare_those_two",
+    "function_sha256": "d22eecb7f98e48d1139828ecde69731886ae49a357bae5bdfa325a687b5ef0e4",
+    "expression": "vote(replace(expanded, selected=evening.ref)) is None",
+    "variants": 1,
+    "parameters": [
+      "918517df5fbb3766737795d5301cbd8244d9746ac859a7b7e808b5807a4eea39"
+    ]
+  },
+  {
+    "scenario": "AC11-07",
+    "revision": "2c0f2cd95943825d22aba0685f2b5d30a82d07c38a56f5b9ec018d0ff0691b61",
+    "contract": "C11-02",
+    "observer": "Unseen offers",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_choice_evidence.py",
+    "function": "test_generated_unseen_or_infeasible_alternatives_do_not_lose",
+    "function_sha256": "4d5340b995fcc6d9c60e5a6c1143022532778db78d65b3484e082a89154b1eb3",
+    "expression": "vote(change) is None",
+    "variants": 1,
+    "parameters": [
+      "a7e1515392447259db4182a6d60f0a07f6dc912cad8f27cb3d54c5643df8cb20"
+    ]
+  },
+  {
+    "scenario": "AC11-07",
+    "revision": "2c0f2cd95943825d22aba0685f2b5d30a82d07c38a56f5b9ec018d0ff0691b61",
+    "contract": "C11-02",
+    "observer": "Unseen offers",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_choice_evidence.py",
+    "function": "test_generated_unseen_or_infeasible_alternatives_do_not_lose",
+    "function_sha256": "4d5340b995fcc6d9c60e5a6c1143022532778db78d65b3484e082a89154b1eb3",
+    "expression": "vote(replace(r, acknowledgements=(DisplayAck(other, other.options),))) is None",
+    "variants": 1,
+    "parameters": [
+      "a7e1515392447259db4182a6d60f0a07f6dc912cad8f27cb3d54c5643df8cb20"
+    ]
+  },
+  {
+    "scenario": "AC11-08",
+    "revision": "51311ee114fffd335ff3762ade8ef10e2ac745ed149848e432e030c34ffe2de2",
+    "contract": "C11-02",
+    "observer": "One revised decision",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_choice_evidence.py",
+    "function": "test_replica_correction_and_retraction_cannot_create_extra_episodes",
+    "function_sha256": "66b82544eebcb7b0c52261d17516b450a57865e4de04cc757d182501250db611",
+    "expression": "len(independent((r, copy, r), LIVE, NOW, P.history)) == 1",
+    "variants": 1,
+    "parameters": [
+      "fde36a18803adf6b53a626a7b9689584a04db6fe0199aa112c9a7f41c51a3c9c"
+    ]
+  },
+  {
+    "scenario": "AC11-08",
+    "revision": "51311ee114fffd335ff3762ade8ef10e2ac745ed149848e432e030c34ffe2de2",
+    "contract": "C11-02",
+    "observer": "One revised decision",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_choice_evidence.py",
+    "function": "test_replica_correction_and_retraction_cannot_create_extra_episodes",
+    "function_sha256": "66b82544eebcb7b0c52261d17516b450a57865e4de04cc757d182501250db611",
+    "expression": "len(votes) == 1",
+    "variants": 1,
+    "parameters": [
+      "fde36a18803adf6b53a626a7b9689584a04db6fe0199aa112c9a7f41c51a3c9c"
+    ]
+  },
+  {
+    "scenario": "AC11-08",
+    "revision": "51311ee114fffd335ff3762ade8ef10e2ac745ed149848e432e030c34ffe2de2",
+    "contract": "C11-02",
+    "observer": "One revised decision",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_choice_evidence.py",
+    "function": "test_replica_correction_and_retraction_cannot_create_extra_episodes",
+    "function_sha256": "66b82544eebcb7b0c52261d17516b450a57865e4de04cc757d182501250db611",
+    "expression": "votes[0].side == 1",
+    "variants": 1,
+    "parameters": [
+      "fde36a18803adf6b53a626a7b9689584a04db6fe0199aa112c9a7f41c51a3c9c"
+    ]
+  },
+  {
+    "scenario": "AC11-09",
+    "revision": "f1ec31682d38e056d02216555f405411ab64968ce3c448c1a47c9c8be3d9b88a",
+    "contract": "C11-02",
+    "observer": "Lost alternative",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_choice_evidence.py",
+    "function": "test_generated_unseen_or_infeasible_alternatives_do_not_lose",
+    "function_sha256": "4d5340b995fcc6d9c60e5a6c1143022532778db78d65b3484e082a89154b1eb3",
+    "expression": "not independent(blocked, LIVE, NOW, P.history)",
+    "variants": 1,
+    "parameters": [
+      "a7e1515392447259db4182a6d60f0a07f6dc912cad8f27cb3d54c5643df8cb20"
+    ]
+  },
+  {
+    "scenario": "AC11-10",
+    "revision": "1faa41bbfb41b954344d1d044812689640fba9ca51f5e6fc53af8d3477912c95",
+    "contract": "C11-03",
+    "observer": "Explicit guidance",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+    "function": "test_cold_start_and_per_field_explicit_override_do_not_need_history",
+    "function_sha256": "b68b0645c4beca6765f6b2929b084258ddb0ffc75b0576d15726905ae023ca4d",
+    "expression": "current.overlay(Guidance()) == current",
+    "variants": 1,
+    "parameters": [
+      "e9d6d7f755a30ddc101d84a648c853e7e491be4d2a6d8665fb49466b3b6f26a7"
+    ]
+  },
+  {
+    "scenario": "AC11-10",
+    "revision": "1faa41bbfb41b954344d1d044812689640fba9ca51f5e6fc53af8d3477912c95",
+    "contract": "C11-03",
+    "observer": "Explicit guidance",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+    "function": "test_cold_start_and_per_field_explicit_override_do_not_need_history",
+    "function_sha256": "b68b0645c4beca6765f6b2929b084258ddb0ffc75b0576d15726905ae023ca4d",
+    "expression": "current.overlay(Guidance(60, 'evening')) == Guidance(40, 'evening')",
+    "variants": 1,
+    "parameters": [
+      "e9d6d7f755a30ddc101d84a648c853e7e491be4d2a6d8665fb49466b3b6f26a7"
+    ]
+  },
+  {
+    "scenario": "AC11-11",
+    "revision": "de9f2f34e317043d9bd2ac322dedd503871382170d2eb25019c840ec80d63389",
+    "contract": "C11-03",
+    "observer": "Complete median and bounds",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+    "function": "test_complete_median_is_distinct_from_coverage_and_possible_frequency",
+    "function_sha256": "40be78039145bcf322429419d1bf2802e8f06f8e0481129942638685f1a83024",
+    "expression": "result.typical == 40",
+    "variants": 1,
+    "parameters": [
+      "6af5cb2a32404a6ef652ffdbc5c0861c7931ca49221bd59a8cf50a54afbbab8e"
+    ]
+  },
+  {
+    "scenario": "AC11-11",
+    "revision": "de9f2f34e317043d9bd2ac322dedd503871382170d2eb25019c840ec80d63389",
+    "contract": "C11-03",
+    "observer": "Complete median and bounds",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+    "function": "test_complete_median_is_distinct_from_coverage_and_possible_frequency",
+    "function_sha256": "40be78039145bcf322429419d1bf2802e8f06f8e0481129942638685f1a83024",
+    "expression": "result.resolved == 6",
+    "variants": 1,
+    "parameters": [
+      "6af5cb2a32404a6ef652ffdbc5c0861c7931ca49221bd59a8cf50a54afbbab8e"
+    ]
+  },
+  {
+    "scenario": "AC11-11",
+    "revision": "de9f2f34e317043d9bd2ac322dedd503871382170d2eb25019c840ec80d63389",
+    "contract": "C11-03",
+    "observer": "Complete median and bounds",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+    "function": "test_complete_median_is_distinct_from_coverage_and_possible_frequency",
+    "function_sha256": "40be78039145bcf322429419d1bf2802e8f06f8e0481129942638685f1a83024",
+    "expression": "result.coverage == Fraction(6, 8)",
+    "variants": 1,
+    "parameters": [
+      "6af5cb2a32404a6ef652ffdbc5c0861c7931ca49221bd59a8cf50a54afbbab8e"
+    ]
+  },
+  {
+    "scenario": "AC11-11",
+    "revision": "de9f2f34e317043d9bd2ac322dedd503871382170d2eb25019c840ec80d63389",
+    "contract": "C11-03",
+    "observer": "Complete median and bounds",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+    "function": "test_complete_median_is_distinct_from_coverage_and_possible_frequency",
+    "function_sha256": "40be78039145bcf322429419d1bf2802e8f06f8e0481129942638685f1a83024",
+    "expression": "result.completions == (5, 7)",
+    "variants": 1,
+    "parameters": [
+      "6af5cb2a32404a6ef652ffdbc5c0861c7931ca49221bd59a8cf50a54afbbab8e"
+    ]
+  },
+  {
+    "scenario": "AC11-12",
+    "revision": "71d455b3591354c4a969d331a9a09bdae9fb60e5e77a6df995fb59db7f171232",
+    "contract": "C11-03",
+    "observer": "Missing denominator",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+    "function": "test_complete_median_is_distinct_from_coverage_and_possible_frequency",
+    "function_sha256": "40be78039145bcf322429419d1bf2802e8f06f8e0481129942638685f1a83024",
+    "expression": "partial.observed == 4",
+    "variants": 1,
+    "parameters": [
+      "6af5cb2a32404a6ef652ffdbc5c0861c7931ca49221bd59a8cf50a54afbbab8e"
+    ]
+  },
+  {
+    "scenario": "AC11-12",
+    "revision": "71d455b3591354c4a969d331a9a09bdae9fb60e5e77a6df995fb59db7f171232",
+    "contract": "C11-03",
+    "observer": "Missing denominator",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+    "function": "test_complete_median_is_distinct_from_coverage_and_possible_frequency",
+    "function_sha256": "40be78039145bcf322429419d1bf2802e8f06f8e0481129942638685f1a83024",
+    "expression": "partial.coverage is None",
+    "variants": 1,
+    "parameters": [
+      "6af5cb2a32404a6ef652ffdbc5c0861c7931ca49221bd59a8cf50a54afbbab8e"
+    ]
+  },
+  {
+    "scenario": "AC11-12",
+    "revision": "71d455b3591354c4a969d331a9a09bdae9fb60e5e77a6df995fb59db7f171232",
+    "contract": "C11-03",
+    "observer": "Missing denominator",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_session_estimates.py",
+    "function": "test_complete_median_is_distinct_from_coverage_and_possible_frequency",
+    "function_sha256": "40be78039145bcf322429419d1bf2802e8f06f8e0481129942638685f1a83024",
+    "expression": "partial.completions == (4, None)",
+    "variants": 1,
+    "parameters": [
+      "6af5cb2a32404a6ef652ffdbc5c0861c7931ca49221bd59a8cf50a54afbbab8e"
+    ]
+  },
+  {
+    "scenario": "AC11-13",
+    "revision": "10bee282995472f160e1a0c7b16e92d3aa5c984acbb0e22f73f0eb5f9581aa25",
+    "contract": "C11-04",
+    "observer": "Position confounding",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_choice_evidence.py",
+    "function": "test_order_bias_dominant_period_and_decisive_single_choice_require_abstention",
+    "function_sha256": "bc2fc714921a35a09263d7910f70f50af38e825e1626751a9838111882eea1bb",
+    "expression": "not rank(one_position).support",
+    "variants": 1,
+    "parameters": [
+      "e04c66b71c55adbb7abf2c4af49a1ec832f1c221b6ae3afbaac1356f522834ea"
+    ]
+  },
+  {
+    "scenario": "AC11-13",
+    "revision": "10bee282995472f160e1a0c7b16e92d3aa5c984acbb0e22f73f0eb5f9581aa25",
+    "contract": "C11-04",
+    "observer": "Position confounding",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_choice_evidence.py",
+    "function": "test_order_bias_dominant_period_and_decisive_single_choice_require_abstention",
+    "function_sha256": "bc2fc714921a35a09263d7910f70f50af38e825e1626751a9838111882eea1bb",
+    "expression": "not rank(first_always).support",
+    "variants": 1,
+    "parameters": [
+      "e04c66b71c55adbb7abf2c4af49a1ec832f1c221b6ae3afbaac1356f522834ea"
+    ]
+  },
+  {
+    "scenario": "AC11-14",
+    "revision": "ba2e9445f004086c014bba3614770bfc78295053757d3ef17663a09e4dc5a756",
+    "contract": "C11-04",
+    "observer": "Cost class boundary",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_choice_evidence.py",
+    "function": "test_neutral_without_qualified_policy_or_equivalence_never_reads_history",
+    "function_sha256": "51cbefa43286237cd47d5bd0c5c1cfca35294124f7492595d06c26ddeb509b8e",
+    "expression": "rank_tie((A, b), Q, NOW, P, LIVE, forbidden).ordered == NEUTRAL",
+    "variants": 1,
+    "parameters": [
+      "e39579cd3bd2f617fb5a373992f2804249ebb66fc2f67a868e642e441f777a72"
+    ]
+  },
+  {
+    "scenario": "AC11-15",
+    "revision": "a2c06da7de7bfda903467b666f2e83f90b7b34141cc33f0371e1ae499db5d5d5",
+    "contract": "C11-04",
+    "observer": "Unsupported comparison cycle",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_choice_evidence.py",
+    "function": "test_neutral_without_qualified_policy_or_equivalence_never_reads_history",
+    "function_sha256": "51cbefa43286237cd47d5bd0c5c1cfca35294124f7492595d06c26ddeb509b8e",
+    "expression": "not rank_tie((A, B, third), Q, NOW, P, LIVE, forbidden).support",
+    "variants": 1,
+    "parameters": [
+      "e39579cd3bd2f617fb5a373992f2804249ebb66fc2f67a868e642e441f777a72"
+    ]
+  },
+  {
+    "scenario": "AC11-16",
+    "revision": "cb128c258542609652c939c3c9af9827f19811c41affdab9edd083b26d1e5e1a",
+    "contract": "C11-05",
+    "observer": "Week correction and dependent plans",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_series_progress_distinguishes_due_sessions_and_open_evidence",
+    "function_sha256": "5014fb65005f3c5f14e2fa2649a03ee3097478339fcb0e1e0c2fbde12477f117",
+    "expression": "view.result.active == active[index]",
+    "variants": 2,
+    "parameters": [
+      "462bf74a8a37286a9706bdca77eb605089f660fd16602a7f2e8477d4205687b0",
+      "9d82f34248b696ffed96894189dc87e95cc843af709bb018ce9302bdb883c8a1"
+    ],
+    "helper": "_recheck_adjacent_weeks"
+  },
+  {
+    "scenario": "AC11-16",
+    "revision": "cb128c258542609652c939c3c9af9827f19811c41affdab9edd083b26d1e5e1a",
+    "contract": "C11-05",
+    "observer": "Week correction and dependent plans",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_series_progress_distinguishes_due_sessions_and_open_evidence",
+    "function_sha256": "5014fb65005f3c5f14e2fa2649a03ee3097478339fcb0e1e0c2fbde12477f117",
+    "expression": "plan.proposal.witness.active == 120 - actual",
+    "variants": 2,
+    "parameters": [
+      "462bf74a8a37286a9706bdca77eb605089f660fd16602a7f2e8477d4205687b0",
+      "9d82f34248b696ffed96894189dc87e95cc843af709bb018ce9302bdb883c8a1"
+    ],
+    "helper": "_recheck_adjacent_weeks"
+  },
+  {
+    "scenario": "AC11-16",
+    "revision": "cb128c258542609652c939c3c9af9827f19811c41affdab9edd083b26d1e5e1a",
+    "contract": "C11-05",
+    "observer": "Week correction and dependent plans",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_series_progress_distinguishes_due_sessions_and_open_evidence",
+    "function_sha256": "5014fb65005f3c5f14e2fa2649a03ee3097478339fcb0e1e0c2fbde12477f117",
+    "expression": "await recheck(db, scene.ctx, prior, grant) is None",
+    "variants": 2,
+    "parameters": [
+      "462bf74a8a37286a9706bdca77eb605089f660fd16602a7f2e8477d4205687b0",
+      "9d82f34248b696ffed96894189dc87e95cc843af709bb018ce9302bdb883c8a1"
+    ],
+    "helper": "_recheck_adjacent_weeks"
+  },
+  {
+    "scenario": "AC11-17",
+    "revision": "58775f49b6ececd59efacd589ddfe7e889a77c436701349face02d80fead1394",
+    "contract": "C11-05",
+    "observer": "No support in new regime",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_choice_evidence.py",
+    "function": "test_reversal_is_local_stable_and_expires_on_stop_or_regime_change",
+    "function_sha256": "1473a55bf3ef41ce323ee3434008d4257c5bae73f780c696ed2a16df196279dd",
+    "expression": "not rank(rows, replace(LIVE, since=NOW)).support",
+    "variants": 1,
+    "parameters": [
+      "2f8b82e40ae889c78410a8e48d1c9bebdb8a8478ac3ab7386442264dbd8e0773"
+    ]
+  },
+  {
+    "scenario": "AC11-18",
+    "revision": "dd16d771fae3a2ab99a8198646901ecd83947dc17ec7ccc7aad40dca928a1f16",
+    "contract": "C11-05",
+    "observer": "Withdrawal at delivery",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_choice_evidence.py",
+    "function": "test_reversal_is_local_stable_and_expires_on_stop_or_regime_change",
+    "function_sha256": "1473a55bf3ef41ce323ee3434008d4257c5bae73f780c696ed2a16df196279dd",
+    "expression": "result.deliver(LIVE, NOW) == NEUTRAL[::-1]",
+    "variants": 1,
+    "parameters": [
+      "2f8b82e40ae889c78410a8e48d1c9bebdb8a8478ac3ab7386442264dbd8e0773"
+    ]
+  },
+  {
+    "scenario": "AC11-18",
+    "revision": "dd16d771fae3a2ab99a8198646901ecd83947dc17ec7ccc7aad40dca928a1f16",
+    "contract": "C11-05",
+    "observer": "Withdrawal at delivery",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_choice_evidence.py",
+    "function": "test_reversal_is_local_stable_and_expires_on_stop_or_regime_change",
+    "function_sha256": "1473a55bf3ef41ce323ee3434008d4257c5bae73f780c696ed2a16df196279dd",
+    "expression": "result.deliver(stale, NOW) == NEUTRAL",
+    "variants": 1,
+    "parameters": [
+      "2f8b82e40ae889c78410a8e48d1c9bebdb8a8478ac3ab7386442264dbd8e0773"
+    ]
+  },
+  {
+    "scenario": "AC11-18",
+    "revision": "dd16d771fae3a2ab99a8198646901ecd83947dc17ec7ccc7aad40dca928a1f16",
+    "contract": "C11-05",
+    "observer": "Withdrawal at delivery",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_choice_evidence.py",
+    "function": "test_reversal_is_local_stable_and_expires_on_stop_or_regime_change",
+    "function_sha256": "1473a55bf3ef41ce323ee3434008d4257c5bae73f780c696ed2a16df196279dd",
+    "expression": "rank(rows, reduced).ordered == NEUTRAL",
+    "variants": 1,
+    "parameters": [
+      "2f8b82e40ae889c78410a8e48d1c9bebdb8a8478ac3ab7386442264dbd8e0773"
+    ]
+  },
+  {
+    "scenario": "AC11-19",
+    "revision": "e88e6c688b9ee6695202c7c91a78879c9131e228d0172701b8afad003ae53bc6",
+    "contract": "C11-06",
+    "observer": "Independent interest",
+    "path": "apps/backend/tests/integration/database/test_private_suggestions.py",
+    "function": "test_declared_interest_requires_independent_proof_even_after_preparation",
+    "function_sha256": "c2f6e41a6b5529de4e99e00b062b527dbc56723df70bb980e1b9b49b8a33dbe6",
+    "expression": "not rejected.cards",
+    "variants": 2,
+    "parameters": [
+      "05bfcf660f6675fa7d071dcbe863260857ff061d38c00871bcb86b2f7c4ac0ab",
+      "4bbe16543c73f63e082c60ed87fcb78e30c3f583542f50c15c62b4eb96f13111"
+    ]
+  },
+  {
+    "scenario": "AC11-19",
+    "revision": "e88e6c688b9ee6695202c7c91a78879c9131e228d0172701b8afad003ae53bc6",
+    "contract": "C11-06",
+    "observer": "Independent interest",
+    "path": "apps/backend/tests/integration/database/test_private_suggestions.py",
+    "function": "test_declared_interest_requires_independent_proof_even_after_preparation",
+    "function_sha256": "c2f6e41a6b5529de4e99e00b062b527dbc56723df70bb980e1b9b49b8a33dbe6",
+    "expression": "card.ref == item.key",
+    "variants": 2,
+    "parameters": [
+      "05bfcf660f6675fa7d071dcbe863260857ff061d38c00871bcb86b2f7c4ac0ab",
+      "4bbe16543c73f63e082c60ed87fcb78e30c3f583542f50c15c62b4eb96f13111"
+    ]
+  },
+  {
+    "scenario": "AC11-19",
+    "revision": "e88e6c688b9ee6695202c7c91a78879c9131e228d0172701b8afad003ae53bc6",
+    "contract": "C11-06",
+    "observer": "Independent interest",
+    "path": "apps/backend/tests/integration/database/test_private_suggestions.py",
+    "function": "test_declared_interest_requires_independent_proof_even_after_preparation",
+    "function_sha256": "c2f6e41a6b5529de4e99e00b062b527dbc56723df70bb980e1b9b49b8a33dbe6",
+    "expression": "await source.panel.unread() == 0",
+    "variants": 2,
+    "parameters": [
+      "05bfcf660f6675fa7d071dcbe863260857ff061d38c00871bcb86b2f7c4ac0ab",
+      "4bbe16543c73f63e082c60ed87fcb78e30c3f583542f50c15c62b4eb96f13111"
+    ]
+  },
+  {
+    "scenario": "AC11-20",
+    "revision": "812d8cf6a604c1e684fc3f8c9d2a0e47a4076740b69a121a3bbbcfcf3b8df6f0",
+    "contract": "C11-06",
+    "observer": "No counterfactual support",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_choice_evidence.py",
+    "function": "test_paired_review_excludes_forced_and_future_or_shared_evidence",
+    "function_sha256": "b347e318f16a43eea7f4c29fea0c9e0d82e7ae8544d55e76e8e16886854352fb",
+    "expression": "(result.eligible, result.unsupported, result.abstained) == (1, 1, 0)",
+    "variants": 1,
+    "parameters": [
+      "7db77b3f6e41dfbd0d6df53d0340e3b08c850538b56a00e5d75103fa231db855"
+    ]
+  },
+  {
+    "scenario": "AC11-20",
+    "revision": "812d8cf6a604c1e684fc3f8c9d2a0e47a4076740b69a121a3bbbcfcf3b8df6f0",
+    "contract": "C11-06",
+    "observer": "No counterfactual support",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_choice_evidence.py",
+    "function": "test_paired_review_excludes_forced_and_future_or_shared_evidence",
+    "function_sha256": "b347e318f16a43eea7f4c29fea0c9e0d82e7ae8544d55e76e8e16886854352fb",
+    "expression": "compare(rows, (forced,), NOW, P, LIVE).eligible == 0",
+    "variants": 1,
+    "parameters": [
+      "7db77b3f6e41dfbd0d6df53d0340e3b08c850538b56a00e5d75103fa231db855"
+    ]
+  }
+]

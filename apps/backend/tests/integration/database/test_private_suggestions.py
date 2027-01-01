@@ -1258,7 +1258,8 @@ async def test_declared_interest_requires_independent_proof_even_after_preparati
         replace(evidence, person=uuid7()),
     ):
         publish(candidate(course, proof))
-        assert not (await svc.visit(source.panel)).cards
+        rejected = await svc.visit(source.panel)
+        assert not rejected.cards
     first, second = source.pages
     approved = candidate(course, evidence)
     for conflict in (
