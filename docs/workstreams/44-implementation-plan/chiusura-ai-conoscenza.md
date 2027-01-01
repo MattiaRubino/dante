@@ -414,6 +414,8 @@ Per la [qualifica integrata](registro.md#qualifica-integrata) usare la stessa co
 
 Per C26-02/03 seguire il significato originario fino a rientro, ripresa e ultima lettura permessa. Verificare chi può leggere, riscrivere o avviare una conseguenza e cosa succede se un vecchio lettore perde una condizione. Registrare separatamente il diniego prima del trasferimento, il seguito già dovuto e la compatibilità fra versioni. Il riesame non avvia la validazione globale. Per ripetere la [matrice locale](registro.md#continuita-versioni) usare entrambi i formati di proposta, cambiare la generazione sotto un incarico acquisito e interrompere separatamente il catalogo e la risoluzione della sorgente. Verificare insieme la conservazione del lavoro originario e il divieto di un nuovo invio.
 
+Per C26-04/07/08 ripetere il [passaggio](registro.md#passaggio-versione) con e senza revoca, poi confrontare le prove di dismissione con il [controllo di rientro](transizione.md#controllo-rientro). Distinguere il rientro del binario dal ritiro del lettore. Un incarico inattivo rimane nel censimento finché manca la prova della sua sorte. Verificare che il valutatore in parallelo si fermi al primo tentativo di effetto senza perdere traccia del trasferimento già possibile.
+
 <a id="prove-congiunte-tappa-4"></a>
 
 ### Come riunire le prove della Tappa 4

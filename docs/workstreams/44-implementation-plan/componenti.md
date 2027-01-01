@@ -933,6 +933,8 @@ Ticket, Bundle, conferma su ramo e revisione, transazione serializzabile, passi 
 
 ## 24 · Storia PostgreSQL e mappature · KEEP
 
+[Passaggio di versione](registro.md#passaggio-versione) · Pregresso 217 e passaggio a 253 con effetto nativo, ricevuta V1, ritiro e indice ricostruito.
+
 [Lettore delle occorrenze](../../../apps/backend/src/dante/modules/chat/occurrence_move.py) e [piani settimanali](../../../apps/backend/src/dante/modules/chat/week.py). Confronto semantico separato dai byte che identificano la conferma. [Matrice locale](registro.md#continuita-versioni).
 
 [H19](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [H26](../../architecture/ai/43-low-level-design/profili-operativi.md#h26) · [B02](blocchi.md#b02) · [B05](blocchi.md#b05) · [B08](blocchi.md#b08)
@@ -954,6 +956,8 @@ Quattro revisioni in catena con grant mirati. Cursori, turni, tentativi e prefer
 <a id="g25"></a>
 
 ## 25 · Ricevute autonome, epoche e barriera · NEW
+
+[Passaggio di versione](registro.md#passaggio-versione) · V30 e V50 separano autorità sulla pubblicazione, assegnazione e fatto economico tardivo.
 
 [Ripresa dopo assegnazione](../../../apps/backend/src/dante/modules/watches/worker.py). La risposta persa consente soltanto di rileggere una generazione successiva concessa dall’autorità indipendente e verificata sul primario. [Casi di continuità](registro.md#continuita-versioni).
 
@@ -1021,6 +1025,8 @@ Identità del turno locale, proposta e ricevuta testuale sul turno. Cancellazion
 <a id="g26"></a>
 
 ## 26 · Capacità, diagnosi e infrastruttura · REFACTOR
+
+[Passaggio di versione](registro.md#passaggio-versione) · Il [controllo di rientro](transizione.md#controllo-rientro) confronta inventario e riscontro per oggetto. Nessuna decisione ricavata dal silenzio del servizio.
 
 [H03](../../architecture/ai/43-low-level-design/profili-operativi.md#h03) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [H21](../../architecture/ai/43-low-level-design/profili-operativi.md#h21) · [H22](../../architecture/ai/43-low-level-design/profili-operativi.md#h22) · [H23](../../architecture/ai/43-low-level-design/profili-operativi.md#h23) · [H24](../../architecture/ai/43-low-level-design/profili-operativi.md#h24) · [B01](blocchi.md#b01) · [B04](blocchi.md#b04) · [B05](blocchi.md#b05) · [B14](blocchi.md#b14)
 
@@ -1117,6 +1123,8 @@ Trasporto modello e login esterno esistono. Nessuno dei due dimostra sincronizza
 <a id="g30"></a>
 
 ## 30 · Qualificazione e laboratorio · ADAPT
+
+[Passaggio di versione](registro.md#passaggio-versione) · Il gateway accetta solo osservazioni inerti prima del confronto fra profili. Costo, permessi, copertura e trasferimenti incerti restano distinti.
 
 [H21](../../architecture/ai/43-low-level-design/profili-operativi.md#h21) · [H22](../../architecture/ai/43-low-level-design/profili-operativi.md#h22) · [H23](../../architecture/ai/43-low-level-design/profili-operativi.md#h23) · [H25](../../architecture/ai/43-low-level-design/profili-operativi.md#h25) · [H26](../../architecture/ai/43-low-level-design/profili-operativi.md#h26) · [B04](blocchi.md#b04) · [B10](blocchi.md#b10) · [B14](blocchi.md#b14)
 

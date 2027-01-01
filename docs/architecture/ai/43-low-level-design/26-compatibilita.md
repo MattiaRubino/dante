@@ -120,6 +120,8 @@ Un modello dismesso o un cambio di regione richiede rivalutazione H18/H20/H22/H2
 
 **Configurazione indisponibile.** Un controllo di distribuzione non concede un diritto. Per capacità non provata o interruttore critico senza valore affidabile, nessuna nuova uscita. Usare l’ultima configurazione valida solo entro durata, perimetro e controlli correnti dimostrabili. Continuare a ricevere prove e arresti dove consentito. Spegnere il nuovo percorso non libera riserve già esposte.
 
+**Verifica sul candidato.** Il [controllo locale](../../../workstreams/44-implementation-plan/transizione.md#controllo-rientro) distingue rientro del binario e riesame dei lettori. Le [prove del passaggio](../../../workstreams/44-implementation-plan/registro.md#passaggio-versione) distinguono osservazione inerte, assegnazione, seguito già dovuto e riconciliazione economica. L’osservatore riceve solo dati dal processo isolato. L’isolamento del processo e l’attualità delle prove di esercizio restano da verificare nella distribuzione.
+
 <a id="c26-08"></a>
 
 ## C26-08 · Dismissione verificabile
