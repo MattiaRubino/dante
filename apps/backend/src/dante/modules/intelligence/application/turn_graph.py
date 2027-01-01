@@ -87,19 +87,54 @@ def _example(clean: str) -> bool:
     return bool(_DISCUSS.search(clean) or _MEANING.fullmatch(clean))
 
 
+_NO_LOOKUP_EXAMPLE = re.compile(
+    r"^(?:non controllare (?:il calendario|l.agenda)|do not check (?:my |the )?calendar)[.!]\s*(?=mostrami come|show me how)",
+    re.I,
+)
+
+
 def discussion(text: str) -> bool:
     """Only explicit discussion can bypass the operational recognizers."""
     clean = text.strip()
     return bool(
         _example(clean)
         or _REPORTED.search(clean)
-        or re.match(
-            r"^(?:non controllare (?:il calendario|l.agenda)|do not check (?:my |the )?calendar)[.!]\s*(?:mostrami come|show me how)\b",
-            clean,
-            re.I,
-        )
+        or _NO_LOOKUP_EXAMPLE.match(clean)
         or (len(clean) > 1 and (clean[0], clean[-1]) in {("«", "»"), ("“", "”"), ('"', '"')})
     )
+
+
+_QUOTES = {"«": "»", "“": "”", '"': '"', "\u2018": "\u2019", "\x60": "\x60"}
+
+
+def _delimiter(text: str, i: int, end_quote: str) -> str:
+    ch = text[i]
+    if end_quote:
+        return "" if ch == end_quote else end_quote
+    if ch == "'" and (not i or text[i - 1].isspace()):
+        return "'"
+    return _QUOTES.get(ch, "")
+
+
+def discussion_surface(text: str) -> tuple[str, str]:
+    """Hide balanced literals only for detecting independent clause boundaries."""
+    text = _NO_LOOKUP_EXAMPLE.sub("", text.strip(), count=1)
+    if not any(c in text for c in (*_QUOTES, "'")):
+        return text, text
+    chunks = []
+    end_quote = ""
+    start = cursor = 0
+    for i in range(len(text)):
+        closing = bool(end_quote)
+        end_quote = _delimiter(text, i, end_quote)
+        if not closing and end_quote:
+            start = i
+        elif closing and not end_quote:
+            chunks.append(text[cursor:start])
+            chunks.append(" " * (i + 1 - start))
+            cursor = i + 1
+    chunks.append(text[cursor:])
+    return text, "".join(chunks)
 
 
 def prepare(
@@ -128,15 +163,8 @@ def prepare(
     segments: list[Segment] = []
     end_quote = ""
     start = 0
-    quotes = {"«": "»", "“": "”", '"': '"', "\u2018": "\u2019", "`": "`"}
     for i, ch in enumerate(text):
-        if end_quote:
-            if ch == end_quote:
-                end_quote = ""
-        elif ch in quotes:
-            end_quote = quotes[ch]
-        elif ch == "'" and (not i or text[i - 1].isspace()):
-            end_quote = "'"
+        end_quote = _delimiter(text, i, end_quote)
         last = i + 1 == len(text)
         if not last and (
             end_quote or ch not in ".?!;\n" or (ch == "." and not text[i + 1].isspace())
@@ -153,7 +181,7 @@ def prepare(
             mode = Mode.EXAMPLE
         elif _REPORTED.search(clean):
             mode = Mode.REPORTED
-        elif clean.startswith((*quotes, "'")):
+        elif clean.startswith((*_QUOTES, "'")):
             mode = Mode.QUOTED
         index = len(segments)
         ref = chr(97 + index) if index < 26 else f"s{index + 1}"

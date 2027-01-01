@@ -651,6 +651,73 @@ async def test_same_revision_cannot_hide_a_changed_population(
     assert await source.snapshot(scene) == (initial, None)
 
 
+@pytest.mark.parametrize("operation", ["write", "read", "role"])
+async def test_exact_native_population_is_order_independent_but_counts_repeated_rows(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, operation: str
+) -> None:
+    from dante.modules.memory.identity_decisions import lookup
+    from dante.modules.memory.source_identity import Eligibility, Inquiry
+
+    source, ab, _ = await prepare(scene, veto=False)
+    initial = source.initial
+    cut = initial.cut
+    now = datetime(2027, 1, 7, tzinfo=UTC)
+    query = Inquiry(cut, uuid7(), uuid7(), now, frozenset({Kind.WORK}))
+    grants = tuple(
+        Eligibility(
+            cut, c.key, c.revision, cut.scope.person, query.role, now, now + timedelta(days=1)
+        )
+        for c in initial.cards
+    )
+    read = source.read
+
+    async def verify(changed: bool) -> None:
+        # Same length and distinct keys in both replies. Only the repeated key varies.
+        repeat = 1 if changed else 0
+        cards_at = iter(((False, 0), (True, repeat)))
+        roles_at = iter(((False, 0), (True, repeat)))
+
+        async def population(db: AsyncSession, expected: Cut) -> Population:
+            value = await read(db, expected)
+            if operation == "role":
+                return value
+            reverse, index = next(cards_at)
+            cards = (*value.cards, value.cards[index])
+            return replace(value, cards=cards[::-1] if reverse else cards)
+
+        async def eligible(db: AsyncSession, request: Inquiry) -> tuple[Eligibility, ...]:
+            if operation != "role":
+                return grants
+            reverse, index = next(roles_at)
+            roles = (*grants, grants[index])
+            return roles[::-1] if reverse else roles
+
+        async def exercise(db: AsyncSession) -> None:
+            if operation == "write":
+                assert await apply(db, scene.ctx, 3600, source, ab, limit=8)
+            else:
+                result = await lookup(
+                    db, scene.ctx, 3600, source, query, eligible, label="same title", limit=8
+                )
+                assert len(result.options) == len(initial.cards)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(source, "read", population)
+            async with scene.factory.begin() as db:
+                if changed:
+                    with pytest.raises(MemoryConflictError):
+                        await exercise(db)
+                else:
+                    await exercise(db)
+        if changed or operation != "write":
+            assert await source.snapshot(scene) == (initial, None)
+        else:
+            assert not await edit(scene, source, ab)
+
+    await verify(changed=True)
+    await verify(changed=False)
+
+
 @pytest.mark.parametrize("fault", ["retained", "policy", "short", "swapped", "mutated_argument"])
 async def test_stored_index_and_policy_cannot_disagree_with_native_population(
     scene: Scenario, monkeypatch: pytest.MonkeyPatch, fault: str

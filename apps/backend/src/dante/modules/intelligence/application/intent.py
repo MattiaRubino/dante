@@ -3,7 +3,7 @@
 import re
 
 from .dispatch import Coverage, Resolution
-from .turn_graph import discussion
+from .turn_graph import discussion, discussion_surface
 
 OTHER = re.compile(
     r"\b(?:nell.altra chat|dall.altra chat|come nell.altra conversazione|the other chat|another conversation)\b",
@@ -23,15 +23,28 @@ DOMAIN = re.compile(
     r"\b(?:timeline|calendari[oa]|agenda|appuntament\w*|impegn\w*|riunion\w*|event[oi]?|meeting|appointment|calendar|schedule|promemoria|reminder|mondi|worlds)\b",
     re.I,
 )
+# Ordinary dialogue has no execution authority. Match the assertion rather
+# than the requested object's name or the language of the UI.
 CLAIM = re.compile(
-    r"\b(?:ho (?:spostato|salvato|aggiunto|eliminato|prenotato|modificato|inviato|pianificato|aggiornato)|i(?:'ve| have)? (?:moved|saved|added|deleted|booked|updated|sent|scheduled|rescheduled))\b",
+    r"\b(?:"
+    r"(?P<it>ho)\s+(?:(?:già|appena|anche|però|ora|adesso)\s+){0,3}"
+    r"(?:spostat|salvat|aggiunt|eliminat|prenotat|modificat|inviat|pianificat|aggiornat|"
+    r"cancellat|annullat|riprogrammat|registrat|memorizzat|(?P<create_it>creat))[oaie]"
+    r"|i(?:['\u2019]ve|\s+have)?\s+(?:(?:already|just|also|now|successfully)\s+){0,3}"
+    r"(?:moved|saved|added|deleted|booked|updated|sent|scheduled|rescheduled|"
+    r"cancelled|canceled|recorded|stored|(?P<create_en>created)|modified)"
+    r")\b",
     re.I,
 )
-
+_NATIVE_OBJECT = re.compile(
+    rf"{DOMAIN.pattern}|\b(?:attività|activities|activity|tasks?|routines?|session[ei]|sessions?|"
+    r"preferenz[ae]|preferences?|notific(?:a|he)|notifications?|alerts?|avvis[oi]|it|them)\b",
+    re.I,
+)
+_NEGATED = re.compile(r"\bnon\s+(?:l['\u2019]|l[aoie]\s+)?$", re.I)
 
 _EXAMPLE = re.compile(
-    r"^(?:come (?:si |posso |faccio )|how (?:to |do i |can i )|spiegami |explain |traduci |translate )"
-    r"|\b(?:un esempio|una bozza|an example|draft (?:a|an)|sample (?:email|message)|in italian|in inglese)\b",
+    r"\b(?:un esempio|una bozza|an example|draft (?:a|an)|sample (?:email|message))\b",
     re.I,
 )
 _PERSONAL = re.compile(
@@ -40,7 +53,15 @@ _PERSONAL = re.compile(
     re.I,
 )
 _FOLLOWUP = re.compile(
-    r"^(?:spostal[oaie]|eliminal[oaie]|cancellal[oaie]|move it|reschedule it|delete it|cancel it)\b",
+    r"(?:spostal[oaie]|eliminal[oaie]|cancellal[oaie]|move it|reschedule it|delete it|cancel it)\b",
+    re.I,
+)
+
+
+_CLAUSE = re.compile(
+    rf"\Z|[;!?\n]+|\.(?=\s|$)|\b(?:e poi|poi|then|and also)\b"
+    r"|(?:,|\b(?:e|and)\b)\s*(?:(?:please|per favore|kindly|gentilmente)\b,?\s+)?"
+    rf"(?=(?:{ACTION.pattern}|{_PERSONAL.pattern}|{AGENDA.pattern}|{_FOLLOWUP.pattern}))",
     re.I,
 )
 
@@ -54,19 +75,15 @@ def coverage(text: str, language: str, *, quoted: bool) -> Coverage | Resolution
             if language == "it"
             else "Which passage do you mean? Paste it here so I can use it in this chat.",
         )
-    if discussion(text) and not re.search(
-        r"\b(?:e poi|poi|then|and also|e|and) (?:sposta|cancella|elimina|aggiungi|modifica|crea|move|add|reschedule|delete|cancel|book|create)\b",
-        text,
-        re.I,
-    ):
-        return Coverage.DIALOGUE
-    clauses = re.split(
-        r"[;!?\n]+|\b(?:e poi|poi|then|and also|(?:e|and) (?=sposta|cancella|elimina|aggiungi|modifica|crea|move|add|reschedule|delete|cancel|book|create))\b",
-        text,
-        flags=re.I,
-    )
-    for clause in clauses:
-        part = " ".join(clause.split())
+    # Reuse the turn scanner. An introductory translation or a language
+    # preference cannot exempt a separate request from the native boundary.
+    source, surface = discussion_surface(text)
+    start = 0
+    for end in _CLAUSE.finditer(surface):
+        part = " ".join(source[start : end.start()].split())
+        start = end.end()
+        if not part or discussion(part):
+            continue
         # An action enum in a requested JSON schema is data. Check all remaining
         # words, including commands surrounding the enum, against the same boundary.
         if re.search(r"\bjson\b", part, re.I):
@@ -76,7 +93,7 @@ def coverage(text: str, language: str, *, quoted: bool) -> Coverage | Resolution
         if (
             AGENDA.search(part)
             or _PERSONAL.search(part)
-            or _FOLLOWUP.search(part)
+            or _FOLLOWUP.match(part)
             or (ACTION.search(part) and DOMAIN.search(part))
         ):
             return Resolution(
@@ -93,7 +110,18 @@ def safe_answer(text: str) -> bool:
         return False
     if re.search(r'"(?:executed|changed)"\s*:\s*true\b', text, re.I):
         return False
-    return all(
-        re.search(r"\bnon\s+$", text[max(0, m.start() - 10) : m.start()], re.I)
-        for m in CLAIM.finditer(text)
-    )
+    for clause in re.split(r"[.?!;]+", text):
+        no_more_objects = False
+        for claim in CLAIM.finditer(clause):
+            if claim["it"] and _NEGATED.search(clause[max(0, claim.start() - 24) : claim.start()]):
+                continue
+            if claim["create_it"] or claim["create_en"]:
+                # Creating text in a reply is legitimate. Only treat creation
+                # as an effect when the same sentence names a native object.
+                no_more_objects = no_more_objects or not _NATIVE_OBJECT.search(clause, claim.end())
+                if no_more_objects and not re.search(
+                    r"\bl['\u2019]$", clause[max(0, claim.start() - 3) : claim.start()], re.I
+                ):
+                    continue
+            return False
+    return True

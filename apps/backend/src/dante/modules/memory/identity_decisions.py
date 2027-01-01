@@ -1,5 +1,6 @@
 """Private identity decisions for a typed native owner, never a global alias registry."""
 
+from collections import Counter
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
@@ -201,8 +202,8 @@ async def _verify_population(db: AsyncSession, native: NativeOwner, expected: Po
         or len(current.cards) != len(expected.cards)
         or len(current.links) != len(expected.links)
         or current.evidence != expected.evidence
-        or frozenset(current.cards) != frozenset(expected.cards)
-        or frozenset(current.links) != frozenset(expected.links)
+        or Counter(current.cards) != Counter(expected.cards)
+        or Counter(current.links) != Counter(expected.links)
     ):
         raise MemoryConflictError
 
@@ -372,7 +373,7 @@ async def lookup(
         request, grants, label=label, direct=direct, choice=choice, limit=limit
     )
     current = await eligible(db, request)
-    if len(current) > limit or len(current) != len(grants) or set(current) != set(grants):
+    if len(current) > limit or len(current) != len(grants) or Counter(current) != Counter(grants):
         raise MemoryConflictError
     await _verify_population(db, native, value)
     await _admit(db, ctx, idle, expected)

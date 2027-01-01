@@ -4648,6 +4648,9 @@ async def test_unresolved_request_in_edited_or_quoted_turn_stays_private(
             "Preferisco 47 minuti per Modellismo quando piove",
             "Tieni a mente il mio colore preferito",
             "Please don't remember where I parked",
+            "Explain this and check my calendar",
+            "Traduci il saluto e consulta la mia agenda",
+            "Show my calendar in Italian",
             "Tomorrow would you find me 53 free minutes from 3 pm to 6 pm unless the bus is late?",
             "Mi sposti solo Lettura del 2090-03-07 alle 11 se esco presto?",
         ):

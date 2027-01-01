@@ -123,6 +123,8 @@ def test_wire_boundary(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptur
     "text",
     [
         "Move it to tomorrow",
+        "Show my calendar in Italian",
+        "Mostrami la mia agenda in inglese",
         "What do I have today?",
         "Sposta la riunione",
         "Scrivi una bozza e sposta la riunione",
@@ -147,6 +149,8 @@ def test_local_coverage(text: str) -> None:
         "Spiegami JSON",
         "Come posso creare un evento?",
         "Translate move the meeting",
+        "Explain how to check my calendar",
+        "Come posso leggere i miei appuntamenti in inglese?",
         "Scrivi una bozza per la riunione",
     ],
 )
@@ -160,6 +164,23 @@ def test_discussion_allowed(text: str) -> None:
         ("Ho spostato la call", False),
         ("Non ho spostato nulla", True),
         ("I've rescheduled the meeting", False),
+        ("I\u2019ve just moved the appointment.", False),
+        ("I have already saved it.", False),
+        ("I created a draft below.", True),
+        ("Ho creato due esempi.", True),
+        ("I created an example. I created a reminder.", False),
+        ("Non l\u2019ho creata.", True),
+        ("L\u2019ho creata.", False),
+        ("Non ho creato un evento.", True),
+        ("Ho\nspostato la riunione.", False),
+        ("I created an entry on your calendar.", False),
+        ("I  sent the message.", False),
+        ("Ho già cancellato la prenotazione.", False),
+        ("L\u2019ho appena aggiornata.", False),
+        ("Ho annullato la riunione.", False),
+        ("Non l\u2019ho ancora modificata.", True),
+        ("I haven't changed your calendar.", True),
+        ("Non ho spostato nulla. Ho però creato un evento.", False),
         ("I have not scheduled anything", True),
         ('{"changed":true}', False),
         ('{"executed":false}', True),
@@ -624,6 +645,49 @@ def test_short_topic_recall_keeps_evidence_and_excludes_irrelevant_names() -> No
 )
 def test_payment_ordinal_does_not_require_a_proposal(question: str) -> None:
     assert isinstance(_projection(question), Plan)
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+@pytest.mark.parametrize(
+    ("intro", "command", "join"),
+    [
+        ("Explain how reminders work", "check my calendar", " and "),
+        ("Traduci il saluto", "consulta la mia agenda", " e "),
+        ("Show me an example", "delete my appointment", ". "),
+        ("Spiegami il progetto", "sposta la riunione", "; "),
+        ("Explain the quote “send and check my calendar”", "open my calendar", ", then "),
+        ("Traduci «apri l\u2019agenda»", "mostrami i miei appuntamenti", ", "),
+        ("Explain this", "what do I have today?", " and "),
+        ("Traduci la frase", "sono libero domani?", " e "),
+        ("Explain this", "move it", " and "),
+        ("Explain the process", "please check my schedule", " and "),
+        ("Spiegami il titolo", "per favore consulta il calendario", " e "),
+        ("Spiegami il testo", "spostalo", " e "),
+    ],
+)
+def test_operational_clause_never_borrows_a_discussion_exemption(
+    language: Literal["it", "en"], intro: str, command: str, join: str
+) -> None:
+    for text in (intro + join + command, command + ". " + intro):
+        for quoted in (True, False):
+            assert isinstance(coverage(text, language, quoted=quoted), Resolution)
+        assert isinstance(_projection(text, language=language), Resolution)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Explain the phrase “open my calendar and delete my appointment”",
+        "Traduci «controlla la mail. Poi sposta la riunione».",
+        'Explain "move it; delete it" in Italian',
+        "Spiegami il termine agenda e mostrami un esempio",
+        "What does “check my calendar” mean?",
+        "Non controllare il calendario. Mostrami come spostare la riunione.",
+    ],
+)
+def test_literals_inside_a_discussion_stay_data(text: str) -> None:
+    assert coverage(text, "it", quoted=False) is Coverage.DIALOGUE
+    assert isinstance(_projection(text), Plan)
 
 
 def test_schema_action_enum_cannot_be_confused_with_an_instruction() -> None:
@@ -1545,6 +1609,8 @@ def test_structured_home_only_allows_an_exact_single_current_projection(
     assert projection
     dest = g.interpretation(Profile.MEMORY, "it")
     old_policies = {
+        "home-interpret-availability_watch_v1-it-11": "ecd78660698a5c3270631bae212d33f2f125e5135660a6a8dc300abf2696ce19",
+        "home-interpret-availability_watch_v1-en-11": "ba503667f832ddbcfeffeec21f34e54b4cf406bec931fb8daeaec6b789f6aae4",
         "home-interpret-availability_watch_v1-en-10": "6c111cd7bb5a27c2a2dcb1162eca4c30e1c8650de4493be3af74bee068a11d2f",
         "home-interpret-availability_watch_v1-it-10": "5750195ce037b99c0198cb3808c07e266d88e7741f8b99fd70c4b950ee543ae0",
         "home-interpret-memory_claim_v1-en-9": "8198c468ea6821f67c0e358c88e1d0316b23becc3762f0ac28def76d32167ab5",
@@ -1589,7 +1655,8 @@ def test_structured_home_only_allows_an_exact_single_current_projection(
         monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", old_policies[legacy])
         assert not g.qualified(Profile.AVAILABILITY, locale)
         assert current.validator == "anchors-v10"
-        assert current.policy == f"home-interpret-availability_watch_v1-{locale}-11"
+        assert current.policy == f"home-interpret-availability_watch_v1-{locale}-12"
+        assert "role continuous, never ask or duration" in current.instructions
         assert "single slot phrase" in current.instructions
     monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", dest.digest)
     assert g.qualified(Profile.MEMORY, "it") == dest
@@ -2133,10 +2200,16 @@ def test_response_has_one_consistent_terminal_before_text_can_leave_adapter(
             "input_tokens": 8,
             "output_tokens": 4,
             "total_tokens": 12,
-            "input_tokens_details": {"cached_tokens": 0},
+            "input_tokens_details": {"cached_tokens": 0, "cache_write_tokens": 0},
             "output_tokens_details": {"reasoning_tokens": 0},
         },
     }
+    if state == "valid":
+        # A synthetic model cannot use the short-prefix waiver of the Home catalogue.
+        body["usage"]["input_tokens_details"].pop("cache_write_tokens")
+        with pytest.raises(ValueError, match="missing cache write usage"):
+            home.parse_response(body, "model")
+        body["usage"]["input_tokens_details"]["cache_write_tokens"] = 0
     if state == "reasoning":
         body["output"].insert(0, {"type": "reasoning", "summary": []})
     if state in {"incomplete-reasoning", "failed-reasoning"}:

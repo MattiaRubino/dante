@@ -574,6 +574,41 @@ assert contracts == Counter(q for q,(k,_,_) in by_id.items() if k in ("C","AC"))
 assert {q for q in by_id if q.startswith("V")} == {f"V{i:02}" for i in range(1,51)}
 assert set("ABCDEFGHI") <= by_id.keys()
 
+# Cross-cutting views are projections, not extra units of the 906.
+hld = ai.parent / "42-high-level-design"
+def plain_rows(file):
+    for line in file.read_text(encoding="utf-8").splitlines():
+        if line.startswith("| "):
+            plain = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", line)
+            yield [x.strip() for x in plain.strip("|").split("|")]
+
+for file, start, stop, pattern, width, size in (
+    ("01-sistema.md", "requisiti", "famiglie", r"AI-REQ-\d\d", 2, 10),
+    ("architettura-integrata.md", "famiglie", "componenti", r"F\d\d ", 2, 17),
+):
+    original = [row[:width] for row in plain_rows(hld / file) if re.match(pattern, row[0])]
+    tracked = [row for row in rows(start, stop) if re.match(pattern, row[0])]
+    assert len(original) == size and sorted(original) == sorted(row[:width] for row in tracked)
+    assert all(row[-2] in states and row[-1] for row in tracked)
+
+groups = [row for row in rows("componenti", "profili") if re.match(r"\d\d · ", row[0])]
+assert sorted("g" + row[0][:2] for row in groups) == sorted(re.findall(
+    r'<a id="(g\d\d)">', (base / "componenti.md").read_text(encoding="utf-8")))
+assert len(groups) == 30 and all(row[-2] in states and row[-1] for row in groups)
+profiles = [row for row in rows("profili", "varianti") if re.match(r"H\d\d · ", row[0])]
+assert sorted(row[0][:3] for row in profiles) == [f"H{i:02}" for i in range(1, 27)]
+assert all(row[-2] in states and row[-1] for row in profiles)
+matrix = [row for row in plain_rows(base / "copertura.md") if re.match(r"H\d\d · ", row[0])]
+assert [row[0][:3] for row in matrix] == [f"H{i:02}" for i in range(1, 27)]
+coverage = []
+for title, ids, cases, blocks in matrix[4:]:
+    chapter = title[1:3]
+    assert ids.startswith("C" + chapter + " · ") and blocks
+    coverage.extend(f"C{chapter}-{i}" for i in re.findall(r"\b\d\d\b", ids))
+    first, last = re.findall(rf"AC{chapter}-(\d\d)", cases)
+    coverage.extend(f"AC{chapter}-{i:02}" for i in range(int(first), int(last) + 1))
+assert Counter(coverage) == contracts
+
 # Cross-check the remaining scope across all stages against its owning rows.
 postponed = {"AC09-09", "AC09-12", "AC09-29", "AC09-43", "AC09-44",
              "PK112", "PK115", "C10-06", "AC10-17", "AC10-18", "AC10-19"}
