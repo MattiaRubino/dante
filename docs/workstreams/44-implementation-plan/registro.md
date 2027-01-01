@@ -6128,6 +6128,12 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 - **Controllo aggiuntivo.** Dal 14 gennaio 2027 alle 11 UTC in Europe/Rome, per ogni intero da 1 a 1440 in entrambe le lingue ruotare le sei permutazioni fra verbo di ricerca, minuti e settimana corrente. Ripetere con una restrizione serale IT o un’eccezione di giorno EN. Verificati 2880 casi positivi e 2880 esclusioni su `home_plan` per l’ingresso positivo, `partition`, `build` e `restricted` per entrambi. Mediana su sette serie da 250 chiamate a `home_plan` con sorgente preparata da 1440 minuti, 103,32 µs IT e 111,16 µs EN. Esclusi I/O e database.
 - **Stato a quella revisione.** Per AC12-01 e C12-03 vedere il successivo [obiettivo settimanale](#obiettivo-settimana). Nessuna decisione implicita su attività o totale personale in assenza di riferimento. Tappa 3 a 162/179, insieme 634/906. E2E e B14 non eseguiti.
 
+<a id="giudizi-ciechi"></a>
+
+### Tappa 5 · Assegnazioni e giudizi indipendenti
+
+**Piano su `b937df6e6` pulito.** C25-03, G30. Verificare su materiale sintetico in italiano e inglese che l’ordine casuale e la sua inversione mantengano la stessa identità di risposta. Separare le informazioni visibili al valutatore dal piano del responsabile. Rifiutare voti omessi, duplicati o spostati fra incarichi e rilevare una modifica congiunta a elenco e voti. Conservare disaccordi, parità, astensioni, inversioni ed errori per lingua, gravità e rubrica. Il laboratorio è offline e non costituisce un giudizio umano.
+
 <a id="riscontro-copie"></a>
 
 ### Tappa 5 · Continuità fra fonte e copia PostgreSQL

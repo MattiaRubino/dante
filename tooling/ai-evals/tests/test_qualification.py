@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
+from collections.abc import Callable
 from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
@@ -11,8 +12,7 @@ from typing import Any, Literal
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
 import run_dante_eval as runner
@@ -32,11 +32,13 @@ from qualification import (
     Observation,
     Variant,
     assess,
+    fingerprint,
     inventory,
     preference,
     regrade,
 )
 
+ROOT = Path(__file__).resolve().parents[1]
 RULE = AssertionSpec("equals", "preview", True, AssertionSeverity.HARD)
 FIXTURE = EvalFixture(
     "base", "DANTE-E02", "it", "synthetic", True, "Anteprima", "", 256, {}, (RULE,)
@@ -332,7 +334,7 @@ def test_catalogue_rejects_lost_identity_wrong_destination_and_unbound_evidence(
     file = "23-26-accettazione.md"
     for old, new in (("| AC25-01 |", "| AC25-02 |"), ("#c25-01) |", "#c25-02) |")):
         assert old in docs[file]
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"duplicate or incomplete|wrong dependencies AC25-01"):
             analyse({**docs, file: docs[file].replace(old, new, 1)}, register, components)
     for old, new in (
         ("| [AC25-01]", "| [AC25-02]"),
@@ -348,7 +350,10 @@ def test_catalogue_rejects_lost_identity_wrong_destination_and_unbound_evidence(
         ("componenti.md#g30)", "componenti.md#g31)"),
     ):
         assert old in register
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"duplicate or incomplete|wrong (scenario|contract|component)|unresolved evidence|incomplete reverse|unexpected scenario",
+        ):
             analyse(docs, register.replace(old, new), components)
 
 
@@ -397,7 +402,7 @@ async def test_budget_stop_preserves_all_planned_trials_without_any_dispatch(
     for f, r in zip(suite.fixtures, result["assessments"], strict=True):
         assert r["verdict"] is V.INCONCLUSIVE
         assert r["state"] == ("BLOCKED_BUDGET" if f.requires_model else "SKIPPED_MODEL_AVOIDANCE")
-    for mutate in (
+    mutations: tuple[Callable[[dict[str, Any]], object], ...] = (
         lambda d: d["trials"].pop(),
         lambda d: d["trials"].reverse(),
         lambda d: d["trials"][0].update(input_sha256="changed"),
@@ -408,10 +413,14 @@ async def test_budget_stop_preserves_all_planned_trials_without_any_dispatch(
         lambda d: d["plan"].update(planned_provider_calls=0),
         lambda d: d["budget"].update(calls_used=1),
         lambda d: d["plan"].update(suite_id="another"),
-    ):
+    )
+    for mutate in mutations:
         changed = json.loads(raw)
         mutate(changed)
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"invalid or incomplete plan|unknown, duplicate or reordered trial|inconsistent (trial|dispatch count)|unbound or changed input",
+        ):
             regrade(json.dumps(changed).encode(), suite)
     assert path.read_bytes() == raw
 
@@ -420,10 +429,10 @@ async def test_budget_stop_preserves_all_planned_trials_without_any_dispatch(
 def test_direct_budget_rejects_unbounded_inputs(value: float) -> None:
     from dante_eval_core import BudgetGuard, Pricing
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"max_cost_eur"):
         BudgetGuard(2, value, Pricing(1, 1))
     for rates in ((value, 1.0), (1.0, value)):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"token prices"):
             Pricing(*rates)
 
 
@@ -480,7 +489,7 @@ async def test_partial_usage_never_reopens_a_cost_limited_plan(
         for r in regrade(json.dumps(doc).encode(), suite)["assessments"]
     )
     dispatched["output"] = {"preview": True}
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"inconsistent trial|unbound or changed input"):
         regrade(json.dumps(doc).encode(), suite)
 
 
@@ -493,7 +502,7 @@ async def test_invalid_budget_is_not_ready_even_for_a_dry_run(flag: str) -> None
     args = runner._parser().parse_args(
         ["--input-eur-per-million", "1", "--output-eur-per-million", "1", flag, "nan"]
     )
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"timeout-seconds|token prices|max_cost_eur"):
         await runner._execute(args)
 
 
@@ -548,12 +557,15 @@ def test_execution_inventory_requires_reviewed_assertions_and_qualified_owners()
         replace(link, observer=" "),
         replace(link, path="../outside"),
     ):
-        with pytest.raises(ValueError):
+        with pytest.raises(
+            ValueError,
+            match=r"unqualified test|unbound requirement|ambiguous assertion|unknown test function|unreviewed function revision|unobserved parameter",
+        ):
             ix.resolve((altered,), cases, registry)
     for entries in ([], owners * 2, [dict(owners[0], status="UNREVIEWED")]):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"unqualified test"):
             ix.resolve((link,), cases, entries)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"ambiguous assertion"):
         ix.resolve((link, link), cases, registry)
 
 
@@ -561,7 +573,7 @@ def test_one_parameter_cannot_supply_another_parameters_witness() -> None:
     import execution_index as ix
 
     witness = next(w for w in ix.inventory() if w.link.variants == 2)
-    pins = tuple(sorted(ix.fingerprint(n) for n in ("left", "right")))
+    pins = tuple(sorted(fingerprint(n) for n in ("left", "right")))
     witness = replace(witness, link=replace(witness.link, parameters=pins))
     observer = ix.Observation((witness,))
     success = [(phase, "passed") for phase in ("setup", "call", "teardown")]
@@ -621,29 +633,34 @@ def test_blind_calibration_keeps_disagreements_and_critical_misses_local() -> No
     assert scores == calibrate(plan[::-1], votes[::-1])
     assert scores[it].false_pass == scores[it].disagreement == 1
     assert scores[it].abstained == scores[it].inversions == 1
-    assert scores[it].unresolved == 3 and scores[it].withdraw
-    assert not scores[en].withdraw and scores[en].false_pass == 0
-    assert scores[soft].false_block == 1 and not scores[soft].withdraw
+    assert scores[it].unresolved == 3
+    assert scores[it].withdraw
+    assert not scores[en].withdraw
+    assert scores[en].false_pass == 0
+    assert scores[soft].false_block == 1
+    assert not scores[soft].withdraw
     assert scores[it].total == 4
     invalid = calibrate(plan, votes, invalid_rubrics=frozenset({it}))
-    assert invalid[it].unresolved == 4 and invalid[it].withdraw
-    assert invalid[en] == scores[en] and invalid[soft] == scores[soft]
+    assert invalid[it].unresolved == 4
+    assert invalid[it].withdraw
+    assert invalid[en] == scores[en]
+    assert invalid[soft] == scores[soft]
     for missing in (
         votes[:-1],
         (*votes, votes[0]),
         (*votes[:-1], replace(votes[0], case=CalibrationCase("other", it))),
     ):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"incomplete calibration"):
             calibrate(plan, missing)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"incomplete calibration"):
         calibrate((*plan, a), votes)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"invalid independent votes"):
         replace(correct, people=(("p1", True), ("p1", True)))
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"invalid independent votes"):
         replace(correct, people=(("p1", False),))
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"invalid independent votes"):
         replace(correct, forward=1)  # type: ignore[arg-type]
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"unscoped calibration"):
         replace(it, language=" ")
 
 
@@ -688,7 +705,7 @@ def test_catalog_review_reconstructs_parameter_hits_and_rejects_mixed_evidence(
         prefix = ix.GROUPS[group]
         w = next(w for w in original if w.link.path.startswith(prefix))
         names = [group + suffix for suffix in ("-a", "-b")]
-        pins = tuple(sorted(ix.fingerprint(n) for n in names))
+        pins = tuple(sorted(fingerprint(n) for n in names))
         w = replace(w, link=replace(w.link, variants=2, parameters=pins))
         witnesses.append(w)
         observer = ix.Observation((w,))
@@ -763,7 +780,7 @@ def test_catalog_review_reconstructs_parameter_hits_and_rejects_mixed_evidence(
     changed[1]["attempts"][0] = changed[1]["attempts"][1]
     assert not accepted(changed)
     path.write_text('{"complete":false,"complete":true}', encoding="utf-8")
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"ambiguous JSON"):
         ix.read_report(path)
 
 
@@ -789,32 +806,32 @@ def test_diagnostics_and_recovery_require_their_own_assertion_scope(
     } == groups
     cases = analyse(*load_sources())
     registry = json.loads(ix.REGISTRY.read_bytes())["tests"]
-    wrong: tuple[ix.Link, ...]
+    wrong: tuple[tuple[ix.Link, str], ...]
     if prefix == "AC23":
         method = next(w.link for w in witnesses if "::" in w.link.function)
         assert method.expression.startswith("self.assertEqual(")
         wrong = (
-            replace(method, function=method.function.split("::")[-1]),
-            replace(method, function="Other::test_unrelated"),
+            (replace(method, function=method.function.split("::")[-1]), "unknown test function"),
+            (replace(method, function="Other::test_unrelated"), "unknown test function"),
         )
     elif prefix == "AC24":
         delegated = next(w.link for w in witnesses if w.link.helper == "_exercise_cutover")
         wrong = (
-            replace(delegated, helper=None),
-            replace(delegated, helper="_missing"),
-            replace(delegated, helper="_replay"),
-            replace(delegated, function_sha256="changed"),
+            (replace(delegated, helper=None), "unreviewed function revision"),
+            (replace(delegated, helper="_missing"), "helper not called"),
+            (replace(delegated, helper="_replay"), "helper not called"),
+            (replace(delegated, function_sha256="changed"), "unreviewed function revision"),
         )
     else:
         narrowed = next(w.link for w in witnesses if w.link.applies_to)
         wrong = (
-            narrowed,
-            replace(narrowed, applies_to=()),
-            replace(narrowed, applies_to=("0" * 64,)),
-            replace(narrowed, applies_to=narrowed.parameters),
+            (narrowed, "unobserved parameter"),
+            (replace(narrowed, applies_to=()), "invalid applicability"),
+            (replace(narrowed, applies_to=("0" * 64,)), "invalid applicability"),
+            (replace(narrowed, applies_to=narrowed.parameters), "invalid applicability"),
         )
-    for link in wrong:
-        with pytest.raises(ValueError):
+    for link, reason in wrong:
+        with pytest.raises(ValueError, match=reason):
             ix.resolve((link,), cases, registry)
 
 
@@ -835,14 +852,14 @@ def test_conditional_assertions_require_the_exact_branch_and_common_obligations(
     with pytest.raises(ValueError, match="unobserved parameter"):
         ix.resolve((first.link,), cases, registry)
     nodes = ("sent", "not-sent")
-    ids = tuple(sorted(ix.fingerprint(n) for n in nodes))
+    ids = tuple(sorted(fingerprint(n) for n in nodes))
     witnesses = (
         replace(shared, link=replace(shared.link, parameters=ids)),
         replace(
-            first, link=replace(first.link, parameters=ids, applies_to=(ix.fingerprint(nodes[0]),))
+            first, link=replace(first.link, parameters=ids, applies_to=(fingerprint(nodes[0]),))
         ),
         replace(
-            other, link=replace(other.link, parameters=ids, applies_to=(ix.fingerprint(nodes[1]),))
+            other, link=replace(other.link, parameters=ids, applies_to=(fingerprint(nodes[1]),))
         ),
     )
     observer = ix.Observation(witnesses)
@@ -885,9 +902,9 @@ def test_catalog_batch_reuses_only_identical_parameters_and_requires_every_obser
         ix.inventories(())
     one = next(w for w in groups["AC11"] if w.link.variants == 1)
     other = next(w for w in groups["AC12"] if w.link.variants == 1)
-    first = replace(one, link=replace(one.link, parameters=(ix.fingerprint("shared"),)))
+    first = replace(one, link=replace(one.link, parameters=(fingerprint("shared"),)))
     second = replace(first, link=replace(first.link, scenario="AC12-01"), line=first.line + 1)
-    unique = replace(other, link=replace(other.link, parameters=(ix.fingerprint("unique"),)))
+    unique = replace(other, link=replace(other.link, parameters=(fingerprint("unique"),)))
     probe = ix.Observation((first, second, unique))
     probe.nodes = {"shared": first.link.target, "unique": unique.link.target}
     for node in reversed(probe.nodes):
@@ -954,7 +971,7 @@ def test_attempt_time_is_from_pytest_and_cannot_be_borrowed_from_another_phase()
     import execution_index as ix
 
     w = next(w for w in ix.inventory() if w.link.variants == 1)
-    w = replace(w, link=replace(w.link, parameters=(ix.fingerprint("case"),)))
+    w = replace(w, link=replace(w.link, parameters=(fingerprint("case"),)))
     probe = ix.Observation((w,))
     probe.nodes["case"] = w.link.target
     probe.lines["case"] = {w.line}
@@ -1084,7 +1101,7 @@ def test_only_versioned_owner_deferrals_can_be_absent_and_never_report_success()
         # A passing parameter still cannot turn a deferred catalog into a complete one.
         sample = next(w for w in group if w.link.variants == 1)
         node = "sample"
-        one = replace(sample, link=replace(sample.link, parameters=(ix.fingerprint(node),)))
+        one = replace(sample, link=replace(sample.link, parameters=(fingerprint(node),)))
         probe = ix.Observation((one,))
         probe.nodes[node] = one.link.target
         probe.phases[node] = [(p, "passed") for p in ("setup", "call", "teardown")]
@@ -1157,11 +1174,11 @@ def test_scenario_plan_preserves_exact_boundaries_and_reverse_assertion_links(
     from collections import Counter
 
     import scenario_plan as sp
-    from qualification import fingerprint
+    from acceptance_catalog import analyse, load_sources
 
     monkeypatch.setattr(pytest, "main", lambda *a, **kw: pytest.fail("unexpected execution"))
     plan, selected = sp.compile_plan(tuple(sp.REVIEWS))
-    original = sp.analyse(*sp.load_sources())
+    original = analyse(*load_sources())
     assert plan["cases"].keys() == original.keys()
     assert len(plan["traces"]) == 773
     declared: Counter[tuple[str, str]] = Counter()
@@ -1184,9 +1201,11 @@ def test_scenario_plan_preserves_exact_boundaries_and_reverse_assertion_links(
         assert set(case["obligations"]) == set(source.contracts)
         for contract, rule in case["obligations"].items():
             if source.status == "TODO":
-                assert case["deferred"]["reason"] and not rule["proofs"]
+                assert case["deferred"]["reason"]
+                assert not rule["proofs"]
                 continue
-            assert rule["proofs"] and case["deferred"] is None
+            assert rule["proofs"]
+            assert case["deferred"] is None
             for identity in rule["proofs"]:
                 witness = plan["witnesses"][identity]
                 assert fingerprint(witness) == identity
@@ -1203,7 +1222,8 @@ def test_scenario_plan_preserves_exact_boundaries_and_reverse_assertion_links(
             assert trace["fixture_revision"] == item["source_sha256"]
             assert trace["target"] == item["link"]["path"] + "::" + item["link"]["function"]
             actual[parameter, identity] += 1
-    assert actual == declared and len(actual) == sum(len(w.link.required) for w in selected)
+    assert actual == declared
+    assert len(actual) == sum(len(w.link.required) for w in selected)
     assert any(
         len({plan["witnesses"][i]["link"]["function_sha256"] for i in t["witnesses"]}) > 1
         for t in plan["traces"].values()
@@ -1224,7 +1244,6 @@ def test_offline_attempts_keep_failures_gaps_and_all_earlier_assessments(
 ) -> None:
     import execution_index as ix
     import repeat_trials as trials
-    from qualification import fingerprint
 
     monkeypatch.setattr(ix, "revision", lambda: ("d" * 40, False))
     selected = trials.Selection.load("AC25-01", 3, 71)
@@ -1315,7 +1334,6 @@ def test_offline_isolation_rejects_replayed_process_database_and_cluster(
 
     import execution_index as ix
     import repeat_trials as trials
-    from qualification import fingerprint
 
     monkeypatch.setattr(ix, "revision", lambda: ("a" * 40, False))
     selected = trials.Selection.load("AC20-20", 2, 123)
@@ -1357,7 +1375,7 @@ def test_offline_isolation_rejects_replayed_process_database_and_cluster(
             changed["observation"]["databases"][key][field] = trial(1)["observation"]["databases"][
                 key
             ][field]
-        with pytest.raises(ValueError, match="state|setup"):
+        with pytest.raises(ValueError, match=r"state|setup"):
             deepcopy(isolation).check(changed, group)
     isolation.check(trial(2), group)
     assert len(isolation.databases) == len(isolation.clusters) == 2
@@ -1376,7 +1394,6 @@ def test_reassess_order_only_marks_the_moved_parameters(
 ) -> None:
     import execution_index as ix
     import repeat_trials as trials
-    from qualification import fingerprint
 
     monkeypatch.setattr(ix, "revision", lambda: ("a" * 40, False))
     selected = trials.Selection.load("AC25", 2, 123)
@@ -1489,7 +1506,8 @@ def test_transformations_require_independent_effect_scope_and_correction_evidenc
     result = assess_transformation(
         original, lost, "irrelevant_source", source="other", required_corrections=corrections
     )
-    assert result.primary is V.HARD_FAIL and "required_correction_lost" in result.violations
+    assert result.primary is V.HARD_FAIL
+    assert "required_correction_lost" in result.violations
     with pytest.raises(ValueError, match="design"):
         assess_transformation(original, original, "paraphrase")
     with pytest.raises(ValueError, match="design"):
@@ -1504,3 +1522,104 @@ def test_transformations_require_independent_effect_scope_and_correction_evidenc
         )
     with pytest.raises(ValueError, match="inconsistent"):
         replace(result, verdicts=frozenset({V.PASS}))
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_blind_panel_links_reversed_slots_to_the_same_anonymous_response(
+    language: str,
+) -> None:
+    from dataclasses import asdict
+
+    from blind_calibration import Ballot, Pair, assign, collect
+    from qualification import CalibrationCase, CalibrationKey, calibrate
+
+    key = CalibrationKey("private-judge", "private-revision", language, AssertionSeverity.HARD)
+    pairs = tuple(
+        Pair(
+            key,
+            (f"private-A-{n}", f"private-B-{n}"),
+            f"question {n}",
+            "criterion",
+            (f"synthetic ok {n}", f"synthetic error {n}"),
+        )
+        for n in range(3)
+    )
+    panel = assign(pairs, ("reader-x", "reader-y", "reader-z"))
+    anchor = panel.identity()
+    assert len(panel.orders) == 15
+    votes = []
+    for order in panel.orders:
+        view = panel.present(order)
+        assert set(asdict(view)) == {"ticket", "question", "criterion", "answers"}
+        assert "private" not in json.dumps(asdict(view))
+        assert "reader" not in repr(view)
+        assert view.answers == pairs[order.index].answers[:: (-1 if order.reverse else 1)]
+        assert view.question == pairs[order.index].question
+        # The judge misses one critical error, abstains on another and prefers
+        # the same slot in the last pair. Readers see no candidate metadata.
+        judge = order.reviewer == key.judge
+        ok = True
+        bad = (True, None, order.reverse)[order.index] if judge else False
+        scores = (bad, ok) if order.reverse else (ok, bad)
+        votes.append(
+            Ballot(
+                order.reviewer,
+                view.ticket,
+                scores,
+                "first" if order.index == 2 else "tie",
+            )
+        )
+    result = collect(panel, anchor, tuple(reversed(votes)))
+    assert result.preferences == ("tie", "tie", "arbitration")
+    assert {v for _, v in result.reader_preferences[2]} == {"first", "second"}
+    assert result == collect(panel, anchor, tuple(votes))
+    plan = tuple(CalibrationCase(sample, key) for pair in pairs for sample in pair.samples)
+    assert tuple(row.case for row in result.rows) == plan
+    for row in result.rows[::2]:
+        assert row.forward is row.reverse is True
+        assert len(row.people) == 3
+    summary = calibrate(plan, result.rows)[key]
+    assert summary.total == 6
+    assert summary.withdraw
+    assert summary.false_pass == summary.abstained == summary.inversions == 1
+    assert summary.unresolved == 2
+    assert len({v.ticket for v in votes}) == len(votes)
+    for i in range(len(pairs)):
+        orders = [o for o in panel.orders if o.index == i]
+        for is_judge in (True, False):
+            assert {o.reverse for o in orders if (o.reviewer == key.judge) == is_judge} == {
+                True,
+                False,
+            }
+
+    first, second, *rest = votes
+    for altered in (
+        votes[:-1],
+        [first, first, *rest],
+        [replace(first, reviewer="other"), second, *rest],
+        [replace(first, ticket=second.ticket), second, *rest],
+        [replace(first, scores=(0, True)), second, *rest],  # type: ignore[arg-type]
+        [replace(first, preference="invalid"), second, *rest],  # type: ignore[arg-type]
+    ):
+        with pytest.raises(
+            ValueError, match=r"panel changed or incomplete|invalid or displaced ballot"
+        ):
+            collect(panel, anchor, tuple(altered))
+    replacement = assign(pairs, ("reader-x", "reader-y", "reader-z"))
+    with pytest.raises(ValueError, match=r"invalid or displaced ballot"):
+        collect(replacement, replacement.identity(), tuple(votes))
+    with pytest.raises(ValueError, match=r"panel changed or incomplete"):
+        collect(
+            replacement,
+            anchor,
+            tuple(
+                replace(v, reviewer=o.reviewer, ticket=replacement.present(o).ticket)
+                for o, v in zip(replacement.orders, votes, strict=True)
+            ),
+        )
+    with pytest.raises(ValueError, match=r"invalid calibration plan"):
+        assign((*pairs, pairs[0]), ("x", "y"))
+    with pytest.raises(ValueError, match=r"invalid calibration plan"):
+        assign(pairs, ("x", key.judge))
+    with pytest.raises(ValueError, match=r"invalid calibration plan"):
+        assign(pairs, ("x", "x"))
