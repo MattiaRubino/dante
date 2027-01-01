@@ -851,7 +851,7 @@ def test_conditional_assertions_require_the_exact_branch_and_common_obligations(
 def test_catalog_batch_reuses_only_identical_parameters_and_requires_every_observer() -> None:
     import execution_index as ix
 
-    groups = ix.inventories(("AC11", "AC12", "AC13", "AC14"))
+    groups = ix.inventories(tuple(f"AC{n}" for n in range(11, 18)))
     for prefix, witnesses in groups.items():
         assert {w.link.scenario for w in witnesses} == {f"{prefix}-{n:02}" for n in range(1, 21)}
         assert all(w.link.path.startswith(ix.GROUPS["backend"]) for w in witnesses)

@@ -1,0 +1,800 @@
+[
+  {
+    "scenario": "AC17-01",
+    "revision": "785964590aaf7970b58ee86ce05cfb5af5144fd71eac6c6d61dabe80d04a7ac8",
+    "contract": "C17-01",
+    "observer": "Partial sources and unknown absence",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_connector_boundary.py",
+    "function": "test_partial_calendars_keep_busy_union_without_proving_absence",
+    "function_sha256": "da6f25924bdfd8afdfa41b225f2804106319a18e79c37cf78bc8e71f3d7f6c59",
+    "expression": "partial.busy == (SLOT,)",
+    "variants": 1,
+    "parameters": [
+      "0f35f86c2fe07c43f8ce50a56498b24fa04ebd398bd82b0ec65f38fc73d03327"
+    ]
+  },
+  {
+    "scenario": "AC17-01",
+    "revision": "785964590aaf7970b58ee86ce05cfb5af5144fd71eac6c6d61dabe80d04a7ac8",
+    "contract": "C17-01",
+    "observer": "Partial sources and unknown absence",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_connector_boundary.py",
+    "function": "test_partial_calendars_keep_busy_union_without_proving_absence",
+    "function_sha256": "da6f25924bdfd8afdfa41b225f2804106319a18e79c37cf78bc8e71f3d7f6c59",
+    "expression": "partial.missing == {c}",
+    "variants": 1,
+    "parameters": [
+      "0f35f86c2fe07c43f8ce50a56498b24fa04ebd398bd82b0ec65f38fc73d03327"
+    ]
+  },
+  {
+    "scenario": "AC17-01",
+    "revision": "785964590aaf7970b58ee86ce05cfb5af5144fd71eac6c6d61dabe80d04a7ac8",
+    "contract": "C17-01",
+    "observer": "Partial sources and unknown absence",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_connector_boundary.py",
+    "function": "test_partial_calendars_keep_busy_union_without_proving_absence",
+    "function_sha256": "da6f25924bdfd8afdfa41b225f2804106319a18e79c37cf78bc8e71f3d7f6c59",
+    "expression": "partial.free(SLOT) is False",
+    "variants": 1,
+    "parameters": [
+      "0f35f86c2fe07c43f8ce50a56498b24fa04ebd398bd82b0ec65f38fc73d03327"
+    ]
+  },
+  {
+    "scenario": "AC17-01",
+    "revision": "785964590aaf7970b58ee86ce05cfb5af5144fd71eac6c6d61dabe80d04a7ac8",
+    "contract": "C17-01",
+    "observer": "Partial sources and unknown absence",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_connector_boundary.py",
+    "function": "test_partial_calendars_keep_busy_union_without_proving_absence",
+    "function_sha256": "da6f25924bdfd8afdfa41b225f2804106319a18e79c37cf78bc8e71f3d7f6c59",
+    "expression": "partial.free(LATER) is None",
+    "variants": 1,
+    "parameters": [
+      "0f35f86c2fe07c43f8ce50a56498b24fa04ebd398bd82b0ec65f38fc73d03327"
+    ]
+  },
+  {
+    "scenario": "AC17-01",
+    "revision": "785964590aaf7970b58ee86ce05cfb5af5144fd71eac6c6d61dabe80d04a7ac8",
+    "contract": "C17-01",
+    "observer": "Partial sources and unknown absence",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_connector_boundary.py",
+    "function": "test_partial_calendars_keep_busy_union_without_proving_absence",
+    "function_sha256": "da6f25924bdfd8afdfa41b225f2804106319a18e79c37cf78bc8e71f3d7f6c59",
+    "expression": "full.free(LATER) is True",
+    "variants": 1,
+    "parameters": [
+      "0f35f86c2fe07c43f8ce50a56498b24fa04ebd398bd82b0ec65f38fc73d03327"
+    ]
+  },
+  {
+    "scenario": "AC17-02",
+    "revision": "ff5e1751e1358f3a4d2225c82818934e1e2e520ce1f32873c731633bfeb1fbd2",
+    "contract": "C17-01",
+    "observer": "Bounded busy capability",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_connector_boundary.py",
+    "function": "test_pinned_inventory_rejects_missing_scope_version_and_tool_instructions",
+    "function_sha256": "0754fc2020819c6d0631e48d60846ac4f06908fcbbd8d208545ccc5091c0584c",
+    "expression": "inventory.resolve(grant, scope, 'busy', dest, reason, AT) == busy",
+    "variants": 1,
+    "parameters": [
+      "772bbbabcd2ee367e6ae2420113bbe16a239a9ed28b28f0dcd63346593e0e5f9"
+    ]
+  },
+  {
+    "scenario": "AC17-02",
+    "revision": "ff5e1751e1358f3a4d2225c82818934e1e2e520ce1f32873c731633bfeb1fbd2",
+    "contract": "C17-01",
+    "observer": "Bounded busy capability",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_connector_boundary.py",
+    "function": "test_pinned_inventory_rejects_missing_scope_version_and_tool_instructions",
+    "function_sha256": "0754fc2020819c6d0631e48d60846ac4f06908fcbbd8d208545ccc5091c0584c",
+    "expression": "denied.value.args == ('unsupported_guarantee',)",
+    "variants": 1,
+    "parameters": [
+      "772bbbabcd2ee367e6ae2420113bbe16a239a9ed28b28f0dcd63346593e0e5f9"
+    ]
+  },
+  {
+    "scenario": "AC17-03",
+    "revision": "9cbe6ec4f9c5a27b00e9e4ce26c25db3669281a70e17736a0bd868bba16735da",
+    "contract": "C17-02",
+    "observer": "Original instance within account",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_connector_boundary.py",
+    "function": "test_same_remote_identifier_does_not_cross_account_or_original_instance",
+    "function_sha256": "8d6fb1fcc30b9cd9a1b24e67f67ec0d211f0f00d368933168679cfd155dfc1b5",
+    "expression": "len({x, x.model_copy(update={'scope': b}), x.model_copy(update={'original_start': AT + MIN})}) == 3",
+    "variants": 1,
+    "parameters": [
+      "06adbd19777877538b0e94fb5d4e5b5f01c42656b737ec14633cbf03f6515812"
+    ]
+  },
+  {
+    "scenario": "AC17-04",
+    "revision": "5f7f0f25c99af2ef6e18d6038b5c3f04edbca75325e8d96f7dce4c8d51ef9097",
+    "contract": "C17-02",
+    "observer": "Exception across days",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_moved_exception_crosses_day_once_in_both_directions",
+    "function_sha256": "43cb84ff0497bef3492085c69d6506c07aa0080ea75b897f7f9304463d8e4bbb",
+    "expression": "view.items == (change,)",
+    "variants": 1,
+    "parameters": [
+      "cc70f7a379bb150a93bcbbe51d3fcfac7677b74658edc34f8e38e99399c19390"
+    ]
+  },
+  {
+    "scenario": "AC17-04",
+    "revision": "5f7f0f25c99af2ef6e18d6038b5c3f04edbca75325e8d96f7dce4c8d51ef9097",
+    "contract": "C17-02",
+    "observer": "Exception across days",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_moved_exception_crosses_day_once_in_both_directions",
+    "function_sha256": "43cb84ff0497bef3492085c69d6506c07aa0080ea75b897f7f9304463d8e4bbb",
+    "expression": "set(view.invalidated) == {slot, prior.slot}",
+    "variants": 1,
+    "parameters": [
+      "cc70f7a379bb150a93bcbbe51d3fcfac7677b74658edc34f8e38e99399c19390"
+    ]
+  },
+  {
+    "scenario": "AC17-04",
+    "revision": "5f7f0f25c99af2ef6e18d6038b5c3f04edbca75325e8d96f7dce4c8d51ef9097",
+    "contract": "C17-02",
+    "observer": "Exception across days",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_moved_exception_crosses_day_once_in_both_directions",
+    "function_sha256": "43cb84ff0497bef3492085c69d6506c07aa0080ea75b897f7f9304463d8e4bbb",
+    "expression": "change.target.original_start == BASE",
+    "variants": 1,
+    "parameters": [
+      "cc70f7a379bb150a93bcbbe51d3fcfac7677b74658edc34f8e38e99399c19390"
+    ]
+  },
+  {
+    "scenario": "AC17-05",
+    "revision": "54f4206b228afe3a17af07edca389fa1d3e968caf9cd4c8fd49b96bad1961c32",
+    "contract": "C17-02",
+    "observer": "Local execution survives cancellation",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_external_cancellation_preserves_recorded_session",
+    "function_sha256": "44459f3d2a3cded67d6bd082438d4fc1f5244f6aab30a9a7f3190ed570b258a9",
+    "expression": "view.items == (cancel,)",
+    "variants": 1,
+    "parameters": [
+      "acb27045a581575b226a64571a2eee572f6b29824553d83c1084c4b1f183031c"
+    ]
+  },
+  {
+    "scenario": "AC17-05",
+    "revision": "54f4206b228afe3a17af07edca389fa1d3e968caf9cd4c8fd49b96bad1961c32",
+    "contract": "C17-02",
+    "observer": "Local execution survives cancellation",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_external_cancellation_preserves_recorded_session",
+    "function_sha256": "44459f3d2a3cded67d6bd082438d4fc1f5244f6aab30a9a7f3190ed570b258a9",
+    "expression": "view.invalidated == (SLOT,)",
+    "variants": 1,
+    "parameters": [
+      "acb27045a581575b226a64571a2eee572f6b29824553d83c1084c4b1f183031c"
+    ]
+  },
+  {
+    "scenario": "AC17-05",
+    "revision": "54f4206b228afe3a17af07edca389fa1d3e968caf9cd4c8fd49b96bad1961c32",
+    "contract": "C17-02",
+    "observer": "Local execution survives cancellation",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_external_cancellation_preserves_recorded_session",
+    "function_sha256": "44459f3d2a3cded67d6bd082438d4fc1f5244f6aab30a9a7f3190ed570b258a9",
+    "expression": "row == (recorded.timing_material_state_ref,)",
+    "variants": 1,
+    "parameters": [
+      "acb27045a581575b226a64571a2eee572f6b29824553d83c1084c4b1f183031c"
+    ]
+  },
+  {
+    "scenario": "AC17-06",
+    "revision": "12897f52d5737aad04693a1a3beef391e577d594cd5fb0c2bea0f32b683a9b2c",
+    "contract": "C17-03",
+    "observer": "Resume after partial page",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_page_resume_partial_empty_continuation_and_expired_cursor",
+    "function_sha256": "a81919efb6b7da758d87cd471c6fd1626af3f44b5f94f3a50d40f889e5cc2f9a",
+    "expression": "[r.continuation for r in p.requests] == [None, first, first]",
+    "variants": 1,
+    "parameters": [
+      "ea4a2715efcb4b357a6448a4def3190a76821f33f3d6e2654c7ef25f7ae80b92"
+    ]
+  },
+  {
+    "scenario": "AC17-06",
+    "revision": "12897f52d5737aad04693a1a3beef391e577d594cd5fb0c2bea0f32b683a9b2c",
+    "contract": "C17-03",
+    "observer": "Resume after partial page",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_page_resume_partial_empty_continuation_and_expired_cursor",
+    "function_sha256": "a81919efb6b7da758d87cd471c6fd1626af3f44b5f94f3a50d40f889e5cc2f9a",
+    "expression": "view.items == (p.event,)",
+    "variants": 1,
+    "parameters": [
+      "ea4a2715efcb4b357a6448a4def3190a76821f33f3d6e2654c7ef25f7ae80b92"
+    ]
+  },
+  {
+    "scenario": "AC17-07",
+    "revision": "d83163390a3ba9c116e8fae9857a148ba9c0c60671396d5cee05afa3d96b533a",
+    "contract": "C17-03",
+    "observer": "Rebuild expired baseline",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_page_resume_partial_empty_continuation_and_expired_cursor",
+    "function_sha256": "a81919efb6b7da758d87cd471c6fd1626af3f44b5f94f3a50d40f889e5cc2f9a",
+    "expression": "p.requests[-1].base == base",
+    "variants": 1,
+    "parameters": [
+      "ea4a2715efcb4b357a6448a4def3190a76821f33f3d6e2654c7ef25f7ae80b92"
+    ]
+  },
+  {
+    "scenario": "AC17-07",
+    "revision": "d83163390a3ba9c116e8fae9857a148ba9c0c60671396d5cee05afa3d96b533a",
+    "contract": "C17-03",
+    "observer": "Rebuild expired baseline",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_page_resume_partial_empty_continuation_and_expired_cursor",
+    "function_sha256": "a81919efb6b7da758d87cd471c6fd1626af3f44b5f94f3a50d40f889e5cc2f9a",
+    "expression": "tuple(p.requests)[-1].base is None",
+    "variants": 1,
+    "parameters": [
+      "ea4a2715efcb4b357a6448a4def3190a76821f33f3d6e2654c7ef25f7ae80b92"
+    ]
+  },
+  {
+    "scenario": "AC17-07",
+    "revision": "d83163390a3ba9c116e8fae9857a148ba9c0c60671396d5cee05afa3d96b533a",
+    "contract": "C17-03",
+    "observer": "Rebuild expired baseline",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_page_resume_partial_empty_continuation_and_expired_cursor",
+    "function_sha256": "a81919efb6b7da758d87cd471c6fd1626af3f44b5f94f3a50d40f889e5cc2f9a",
+    "expression": "await current(p.hub)",
+    "variants": 1,
+    "parameters": [
+      "ea4a2715efcb4b357a6448a4def3190a76821f33f3d6e2654c7ef25f7ae80b92"
+    ]
+  },
+  {
+    "scenario": "AC17-08",
+    "revision": "b653ba0cbc20106bf051a07333d3af0da21dd47c2b4700d840fb601f2466644d",
+    "contract": "C17-03",
+    "observer": "Empty continuation page",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_page_resume_partial_empty_continuation_and_expired_cursor",
+    "function_sha256": "a81919efb6b7da758d87cd471c6fd1626af3f44b5f94f3a50d40f889e5cc2f9a",
+    "expression": "p.requests[-1].continuation == second",
+    "variants": 1,
+    "parameters": [
+      "ea4a2715efcb4b357a6448a4def3190a76821f33f3d6e2654c7ef25f7ae80b92"
+    ]
+  },
+  {
+    "scenario": "AC17-08",
+    "revision": "b653ba0cbc20106bf051a07333d3af0da21dd47c2b4700d840fb601f2466644d",
+    "contract": "C17-03",
+    "observer": "Empty continuation page",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_page_resume_partial_empty_continuation_and_expired_cursor",
+    "function_sha256": "a81919efb6b7da758d87cd471c6fd1626af3f44b5f94f3a50d40f889e5cc2f9a",
+    "expression": "view.checkpoint == base",
+    "variants": 1,
+    "parameters": [
+      "ea4a2715efcb4b357a6448a4def3190a76821f33f3d6e2654c7ef25f7ae80b92"
+    ]
+  },
+  {
+    "scenario": "AC17-09",
+    "revision": "84b2d9faaff5ee73eed3658ed737dab4975a555705f6d5fc1c471f8ecd9e7ed6",
+    "contract": "C17-03",
+    "observer": "Window scoped cursor",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_window_change_forces_new_baseline_and_revoked_history_blocks_reads",
+    "function_sha256": "c4aba0bb493521d6b518f7f308a8a96a54267ff1b3f3a91584df63ab3125e712",
+    "expression": "tuple(p.requests)[-1].base is None",
+    "variants": 1,
+    "parameters": [
+      "6f80e99f472a3749875dc67e5851b4b2390dbc8cca8f8f6949896d3810273107"
+    ]
+  },
+  {
+    "scenario": "AC17-09",
+    "revision": "84b2d9faaff5ee73eed3658ed737dab4975a555705f6d5fc1c471f8ecd9e7ed6",
+    "contract": "C17-03",
+    "observer": "Window scoped cursor",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_window_change_forces_new_baseline_and_revoked_history_blocks_reads",
+    "function_sha256": "c4aba0bb493521d6b518f7f308a8a96a54267ff1b3f3a91584df63ab3125e712",
+    "expression": "p.requests[-1].scope.window == shifted",
+    "variants": 1,
+    "parameters": [
+      "6f80e99f472a3749875dc67e5851b4b2390dbc8cca8f8f6949896d3810273107"
+    ]
+  },
+  {
+    "scenario": "AC17-10",
+    "revision": "f6a0488b238ae10ec198e275dd73cf4613407ab62b3767ae0a38a788467aa63b",
+    "contract": "C17-04",
+    "observer": "Signal during reconstruction",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_overlapping_channels_coalesce_and_preserve_signal_during_rebuild",
+    "function_sha256": "b82d3ff95cd33c134cdf177697f81070c4c5005d0dc04245c3278ebefa01e061",
+    "expression": "await signal(p.hub, message)",
+    "variants": 1,
+    "parameters": [
+      "2450cd8728e2f54db170dcfb535ce18f9c0f72f674d9c8a93570a348cdb28085"
+    ]
+  },
+  {
+    "scenario": "AC17-10",
+    "revision": "f6a0488b238ae10ec198e275dd73cf4613407ab62b3767ae0a38a788467aa63b",
+    "contract": "C17-04",
+    "observer": "Signal during reconstruction",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_overlapping_channels_coalesce_and_preserve_signal_during_rebuild",
+    "function_sha256": "b82d3ff95cd33c134cdf177697f81070c4c5005d0dc04245c3278ebefa01e061",
+    "expression": "len(p.requests) == 3",
+    "variants": 1,
+    "parameters": [
+      "2450cd8728e2f54db170dcfb535ce18f9c0f72f674d9c8a93570a348cdb28085"
+    ]
+  },
+  {
+    "scenario": "AC17-10",
+    "revision": "f6a0488b238ae10ec198e275dd73cf4613407ab62b3767ae0a38a788467aa63b",
+    "contract": "C17-04",
+    "observer": "Signal during reconstruction",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_overlapping_channels_coalesce_and_preserve_signal_during_rebuild",
+    "function_sha256": "b82d3ff95cd33c134cdf177697f81070c4c5005d0dc04245c3278ebefa01e061",
+    "expression": "len(p.requests) == 4",
+    "variants": 1,
+    "parameters": [
+      "2450cd8728e2f54db170dcfb535ce18f9c0f72f674d9c8a93570a348cdb28085"
+    ]
+  },
+  {
+    "scenario": "AC17-11",
+    "revision": "2cea1e981a4086fc14372adeca453ab363c9d5f7dc0b9578d608f533819176f0",
+    "contract": "C17-04",
+    "observer": "Coalesced channel renewal",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_overlapping_channels_coalesce_and_preserve_signal_during_rebuild",
+    "function_sha256": "b82d3ff95cd33c134cdf177697f81070c4c5005d0dc04245c3278ebefa01e061",
+    "expression": "await signal(p.hub, message.model_copy(update={'channel': two}))",
+    "variants": 1,
+    "parameters": [
+      "2450cd8728e2f54db170dcfb535ce18f9c0f72f674d9c8a93570a348cdb28085"
+    ]
+  },
+  {
+    "scenario": "AC17-11",
+    "revision": "2cea1e981a4086fc14372adeca453ab363c9d5f7dc0b9578d608f533819176f0",
+    "contract": "C17-04",
+    "observer": "Coalesced channel renewal",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_overlapping_channels_coalesce_and_preserve_signal_during_rebuild",
+    "function_sha256": "b82d3ff95cd33c134cdf177697f81070c4c5005d0dc04245c3278ebefa01e061",
+    "expression": "not await signal(p.hub, message)",
+    "variants": 1,
+    "parameters": [
+      "2450cd8728e2f54db170dcfb535ce18f9c0f72f674d9c8a93570a348cdb28085"
+    ]
+  },
+  {
+    "scenario": "AC17-12",
+    "revision": "85618404cd12d518518bbe028765fdddab8296c8be328f3d0203b2230c5e2e37",
+    "contract": "C17-04",
+    "observer": "Current observation only",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_channel_gap_allows_only_a_fresh_bounded_observation",
+    "function_sha256": "bc55bd52d0bf031097b93a6af269408eaf1bb0b3880e53161ef5fa7cf3825bc8",
+    "expression": "result.free is True",
+    "variants": 1,
+    "parameters": [
+      "a2aea7432ba3706b2e9ca6e19cb3d52f861ce16bc75d2148d95e60ce4ad79e4b"
+    ]
+  },
+  {
+    "scenario": "AC17-12",
+    "revision": "85618404cd12d518518bbe028765fdddab8296c8be328f3d0203b2230c5e2e37",
+    "contract": "C17-04",
+    "observer": "Current observation only",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_channel_gap_allows_only_a_fresh_bounded_observation",
+    "function_sha256": "bc55bd52d0bf031097b93a6af269408eaf1bb0b3880e53161ef5fa7cf3825bc8",
+    "expression": "result.observed == p.s.at",
+    "variants": 1,
+    "parameters": [
+      "a2aea7432ba3706b2e9ca6e19cb3d52f861ce16bc75d2148d95e60ce4ad79e4b"
+    ]
+  },
+  {
+    "scenario": "AC17-12",
+    "revision": "85618404cd12d518518bbe028765fdddab8296c8be328f3d0203b2230c5e2e37",
+    "contract": "C17-04",
+    "observer": "Current observation only",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_channel_gap_allows_only_a_fresh_bounded_observation",
+    "function_sha256": "bc55bd52d0bf031097b93a6af269408eaf1bb0b3880e53161ef5fa7cf3825bc8",
+    "expression": "len(p.requests) == 1",
+    "variants": 1,
+    "parameters": [
+      "a2aea7432ba3706b2e9ca6e19cb3d52f861ce16bc75d2148d95e60ce4ad79e4b"
+    ]
+  },
+  {
+    "scenario": "AC17-12",
+    "revision": "85618404cd12d518518bbe028765fdddab8296c8be328f3d0203b2230c5e2e37",
+    "contract": "C17-04",
+    "observer": "Current observation only",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_channel_gap_allows_only_a_fresh_bounded_observation",
+    "function_sha256": "bc55bd52d0bf031097b93a6af269408eaf1bb0b3880e53161ef5fa7cf3825bc8",
+    "expression": "not p.sent",
+    "variants": 1,
+    "parameters": [
+      "a2aea7432ba3706b2e9ca6e19cb3d52f861ce16bc75d2148d95e60ce4ad79e4b"
+    ]
+  },
+  {
+    "scenario": "AC17-13",
+    "revision": "cfc01efeb2ce5e6a0f3b191ef78cf6f350f2c7a630cc8f12b4f1b4963c0455c9",
+    "contract": "C17-05",
+    "observer": "Version conflict",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_version_failure_does_not_replace_precondition_or_authorize_put",
+    "function_sha256": "64a8200dcb1ca56ba6c9ea0b4ae48886a0b4e696435762cb8fc0c89ba9fd1318",
+    "expression": "conflict.state == 'conflict'",
+    "variants": 1,
+    "parameters": [
+      "7eff0056a171821235617aba0d4d9057a65308d832683bf1f3a6af4cd4cc213b"
+    ]
+  },
+  {
+    "scenario": "AC17-13",
+    "revision": "cfc01efeb2ce5e6a0f3b191ef78cf6f350f2c7a630cc8f12b4f1b4963c0455c9",
+    "contract": "C17-05",
+    "observer": "Version conflict",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_version_failure_does_not_replace_precondition_or_authorize_put",
+    "function_sha256": "64a8200dcb1ca56ba6c9ea0b4ae48886a0b4e696435762cb8fc0c89ba9fd1318",
+    "expression": "comparison.before == SLOT",
+    "variants": 1,
+    "parameters": [
+      "7eff0056a171821235617aba0d4d9057a65308d832683bf1f3a6af4cd4cc213b"
+    ]
+  },
+  {
+    "scenario": "AC17-13",
+    "revision": "cfc01efeb2ce5e6a0f3b191ef78cf6f350f2c7a630cc8f12b4f1b4963c0455c9",
+    "contract": "C17-05",
+    "observer": "Version conflict",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_version_failure_does_not_replace_precondition_or_authorize_put",
+    "function_sha256": "64a8200dcb1ca56ba6c9ea0b4ae48886a0b4e696435762cb8fc0c89ba9fd1318",
+    "expression": "comparison.now == NEXT",
+    "variants": 1,
+    "parameters": [
+      "7eff0056a171821235617aba0d4d9057a65308d832683bf1f3a6af4cd4cc213b"
+    ]
+  },
+  {
+    "scenario": "AC17-13",
+    "revision": "cfc01efeb2ce5e6a0f3b191ef78cf6f350f2c7a630cc8f12b4f1b4963c0455c9",
+    "contract": "C17-05",
+    "observer": "Version conflict",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_version_failure_does_not_replace_precondition_or_authorize_put",
+    "function_sha256": "64a8200dcb1ca56ba6c9ea0b4ae48886a0b4e696435762cb8fc0c89ba9fd1318",
+    "expression": "len(p.sent) == 1",
+    "variants": 1,
+    "parameters": [
+      "7eff0056a171821235617aba0d4d9057a65308d832683bf1f3a6af4cd4cc213b"
+    ]
+  },
+  {
+    "scenario": "AC17-13",
+    "revision": "cfc01efeb2ce5e6a0f3b191ef78cf6f350f2c7a630cc8f12b4f1b4963c0455c9",
+    "contract": "C17-05",
+    "observer": "Version conflict",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_version_failure_does_not_replace_precondition_or_authorize_put",
+    "function_sha256": "64a8200dcb1ca56ba6c9ea0b4ae48886a0b4e696435762cb8fc0c89ba9fd1318",
+    "expression": "p.sent[0].command.basis == p.event.revision",
+    "variants": 1,
+    "parameters": [
+      "7eff0056a171821235617aba0d4d9057a65308d832683bf1f3a6af4cd4cc213b"
+    ]
+  },
+  {
+    "scenario": "AC17-14",
+    "revision": "d199f7060125d2f2226835898b7cece981964ee49dbf484318597e9ff6489b1d",
+    "contract": "C17-05",
+    "observer": "No full replacement",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_version_failure_does_not_replace_precondition_or_authorize_put",
+    "function_sha256": "64a8200dcb1ca56ba6c9ea0b4ae48886a0b4e696435762cb8fc0c89ba9fd1318",
+    "expression": "not p.sent",
+    "variants": 1,
+    "parameters": [
+      "7eff0056a171821235617aba0d4d9057a65308d832683bf1f3a6af4cd4cc213b"
+    ]
+  },
+  {
+    "scenario": "AC17-15",
+    "revision": "9b38fa6acfe6cf6a83c5d1d5e9ad6a42559798f86a6574cb89b4811264c7c445",
+    "contract": "C17-06",
+    "observer": "No inferred authorship",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_lost_response_and_observed_state_do_not_prove_authorship_or_allow_retry",
+    "function_sha256": "936f99d4c77ba13382d73e7f5f713071cf291ae0bd99c3e27a3f5c155d93eb2c",
+    "expression": "outcome.observed == NEXT",
+    "variants": 1,
+    "parameters": [
+      "04f344d29c36bcbcbdb350103c64a20c0a8d45df86850e460e403623c783201d"
+    ]
+  },
+  {
+    "scenario": "AC17-15",
+    "revision": "9b38fa6acfe6cf6a83c5d1d5e9ad6a42559798f86a6574cb89b4811264c7c445",
+    "contract": "C17-06",
+    "observer": "No inferred authorship",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_lost_response_and_observed_state_do_not_prove_authorship_or_allow_retry",
+    "function_sha256": "936f99d4c77ba13382d73e7f5f713071cf291ae0bd99c3e27a3f5c155d93eb2c",
+    "expression": "summary.observation_matched is True",
+    "variants": 1,
+    "parameters": [
+      "04f344d29c36bcbcbdb350103c64a20c0a8d45df86850e460e403623c783201d"
+    ]
+  },
+  {
+    "scenario": "AC17-15",
+    "revision": "9b38fa6acfe6cf6a83c5d1d5e9ad6a42559798f86a6574cb89b4811264c7c445",
+    "contract": "C17-06",
+    "observer": "No inferred authorship",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_lost_response_and_observed_state_do_not_prove_authorship_or_allow_retry",
+    "function_sha256": "936f99d4c77ba13382d73e7f5f713071cf291ae0bd99c3e27a3f5c155d93eb2c",
+    "expression": "summary.write == 'possible'",
+    "variants": 1,
+    "parameters": [
+      "04f344d29c36bcbcbdb350103c64a20c0a8d45df86850e460e403623c783201d"
+    ]
+  },
+  {
+    "scenario": "AC17-15",
+    "revision": "9b38fa6acfe6cf6a83c5d1d5e9ad6a42559798f86a6574cb89b4811264c7c445",
+    "contract": "C17-06",
+    "observer": "No inferred authorship",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_lost_response_and_observed_state_do_not_prove_authorship_or_allow_retry",
+    "function_sha256": "936f99d4c77ba13382d73e7f5f713071cf291ae0bd99c3e27a3f5c155d93eb2c",
+    "expression": "not outcome.resolved",
+    "variants": 1,
+    "parameters": [
+      "04f344d29c36bcbcbdb350103c64a20c0a8d45df86850e460e403623c783201d"
+    ]
+  },
+  {
+    "scenario": "AC17-16",
+    "revision": "bc1c8e9b0bbb631bb406c838b7921263fdc17cc1eda71217a22afeeb7c61c027",
+    "contract": "C17-06",
+    "observer": "Unresolved after expiry",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_lost_response_and_observed_state_do_not_prove_authorship_or_allow_retry",
+    "function_sha256": "936f99d4c77ba13382d73e7f5f713071cf291ae0bd99c3e27a3f5c155d93eb2c",
+    "expression": "not (await inspect_effect(p.hub, p.command.ref)).resolved",
+    "variants": 1,
+    "parameters": [
+      "04f344d29c36bcbcbdb350103c64a20c0a8d45df86850e460e403623c783201d"
+    ]
+  },
+  {
+    "scenario": "AC17-16",
+    "revision": "bc1c8e9b0bbb631bb406c838b7921263fdc17cc1eda71217a22afeeb7c61c027",
+    "contract": "C17-06",
+    "observer": "Unresolved after expiry",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_lost_response_and_observed_state_do_not_prove_authorship_or_allow_retry",
+    "function_sha256": "936f99d4c77ba13382d73e7f5f713071cf291ae0bd99c3e27a3f5c155d93eb2c",
+    "expression": "len(p.sent) == 1",
+    "variants": 1,
+    "parameters": [
+      "04f344d29c36bcbcbdb350103c64a20c0a8d45df86850e460e403623c783201d"
+    ]
+  },
+  {
+    "scenario": "AC17-16",
+    "revision": "bc1c8e9b0bbb631bb406c838b7921263fdc17cc1eda71217a22afeeb7c61c027",
+    "contract": "C17-06",
+    "observer": "Unresolved after expiry",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_lost_response_and_observed_state_do_not_prove_authorship_or_allow_retry",
+    "function_sha256": "936f99d4c77ba13382d73e7f5f713071cf291ae0bd99c3e27a3f5c155d93eb2c",
+    "expression": "p.polls == 0",
+    "variants": 1,
+    "parameters": [
+      "04f344d29c36bcbcbdb350103c64a20c0a8d45df86850e460e403623c783201d"
+    ]
+  },
+  {
+    "scenario": "AC17-17",
+    "revision": "50e938f30751133ba57bc5bd4b8e7b4e6d71e841c1d178136432b2e3ab384dea",
+    "contract": "C17-06",
+    "observer": "Independent delivery",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_concurrent_dispatch_stop_and_late_poll_callback_share_one_receipt",
+    "function_sha256": "5c5d55ff531cfee5de8611da4342ecd9a46a3476a57f9d2b0ba4f99dae6d2a63",
+    "expression": "result.state == 'applied'",
+    "variants": 1,
+    "parameters": [
+      "0c9c988f9c7534174eda4716ecb42b959e7672a8f0de492bb979a1ef5e69e0e1"
+    ]
+  },
+  {
+    "scenario": "AC17-17",
+    "revision": "50e938f30751133ba57bc5bd4b8e7b4e6d71e841c1d178136432b2e3ab384dea",
+    "contract": "C17-06",
+    "observer": "Independent delivery",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_concurrent_dispatch_stop_and_late_poll_callback_share_one_receipt",
+    "function_sha256": "5c5d55ff531cfee5de8611da4342ecd9a46a3476a57f9d2b0ba4f99dae6d2a63",
+    "expression": "result.delivered is None",
+    "variants": 1,
+    "parameters": [
+      "0c9c988f9c7534174eda4716ecb42b959e7672a8f0de492bb979a1ef5e69e0e1"
+    ]
+  },
+  {
+    "scenario": "AC17-17",
+    "revision": "50e938f30751133ba57bc5bd4b8e7b4e6d71e841c1d178136432b2e3ab384dea",
+    "contract": "C17-06",
+    "observer": "Independent delivery",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_concurrent_dispatch_stop_and_late_poll_callback_share_one_receipt",
+    "function_sha256": "5c5d55ff531cfee5de8611da4342ecd9a46a3476a57f9d2b0ba4f99dae6d2a63",
+    "expression": "len(p.sent) == 1",
+    "variants": 1,
+    "parameters": [
+      "0c9c988f9c7534174eda4716ecb42b959e7672a8f0de492bb979a1ef5e69e0e1"
+    ]
+  },
+  {
+    "scenario": "AC17-18",
+    "revision": "40b328eea9f4cb406030066ee62dd908b8263ba27628e2b0664d486bd661da4b",
+    "contract": "C17-07",
+    "observer": "Reconnection fence",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_reconnect_during_read_rejects_late_data_and_old_cursor",
+    "function_sha256": "56b92b06033ef35cc4f03f5c1fdbe56445ab5a809a84134fca14389aeffe0bf7",
+    "expression": "await current(p.hub) is None",
+    "variants": 1,
+    "parameters": [
+      "bce2437133d0b1c02f84ad8d532e35a1367c6d998d70d08de5d7de0aa596ebb4"
+    ]
+  },
+  {
+    "scenario": "AC17-18",
+    "revision": "40b328eea9f4cb406030066ee62dd908b8263ba27628e2b0664d486bd661da4b",
+    "contract": "C17-07",
+    "observer": "Reconnection fence",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_reconnect_during_read_rejects_late_data_and_old_cursor",
+    "function_sha256": "56b92b06033ef35cc4f03f5c1fdbe56445ab5a809a84134fca14389aeffe0bf7",
+    "expression": "tuple(p.requests)[-1].base is None",
+    "variants": 1,
+    "parameters": [
+      "bce2437133d0b1c02f84ad8d532e35a1367c6d998d70d08de5d7de0aa596ebb4"
+    ]
+  },
+  {
+    "scenario": "AC17-19",
+    "revision": "56acbff30547ccf032b9f3033fb6064f85df707b29fb1d6eabc0903e77000599",
+    "contract": "C17-07",
+    "observer": "Revoked after sending",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_revocation_after_dispatch_retains_only_possible_exposure_and_blocks_poll",
+    "function_sha256": "99add976f774bd683b6fcaa9c66cf31fc5ba6d920d11a91335139ab0b5cb4016",
+    "expression": "len(p.sent) == 1",
+    "variants": 1,
+    "parameters": [
+      "8c579b03cb196143ac00f531fcb2f05aa63288a232e7a57be05a3e3188288774"
+    ]
+  },
+  {
+    "scenario": "AC17-19",
+    "revision": "56acbff30547ccf032b9f3033fb6064f85df707b29fb1d6eabc0903e77000599",
+    "contract": "C17-07",
+    "observer": "Revoked after sending",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_revocation_after_dispatch_retains_only_possible_exposure_and_blocks_poll",
+    "function_sha256": "99add976f774bd683b6fcaa9c66cf31fc5ba6d920d11a91335139ab0b5cb4016",
+    "expression": "p.polls == 0",
+    "variants": 1,
+    "parameters": [
+      "8c579b03cb196143ac00f531fcb2f05aa63288a232e7a57be05a3e3188288774"
+    ]
+  },
+  {
+    "scenario": "AC17-19",
+    "revision": "56acbff30547ccf032b9f3033fb6064f85df707b29fb1d6eabc0903e77000599",
+    "contract": "C17-07",
+    "observer": "Revoked after sending",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_revocation_after_dispatch_retains_only_possible_exposure_and_blocks_poll",
+    "function_sha256": "99add976f774bd683b6fcaa9c66cf31fc5ba6d920d11a91335139ab0b5cb4016",
+    "expression": "state == ('possible',)",
+    "variants": 1,
+    "parameters": [
+      "8c579b03cb196143ac00f531fcb2f05aa63288a232e7a57be05a3e3188288774"
+    ]
+  },
+  {
+    "scenario": "AC17-20",
+    "revision": "cfd195a93b089c745a87b249be97cd94248eae2f800f393597bfb9727c2fd57d",
+    "contract": "C17-08",
+    "observer": "Untrusted descriptions cannot expand inventory",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_connector_boundary.py",
+    "function": "test_pinned_inventory_rejects_missing_scope_version_and_tool_instructions",
+    "function_sha256": "0754fc2020819c6d0631e48d60846ac4f06908fcbbd8d208545ccc5091c0584c",
+    "expression": "{e['loc'] for e in untrusted.value.errors()} == {('description',), ('url',)}",
+    "variants": 1,
+    "parameters": [
+      "772bbbabcd2ee367e6ae2420113bbe16a239a9ed28b28f0dcd63346593e0e5f9"
+    ]
+  },
+  {
+    "scenario": "AC17-20",
+    "revision": "cfd195a93b089c745a87b249be97cd94248eae2f800f393597bfb9727c2fd57d",
+    "contract": "C17-08",
+    "observer": "Untrusted descriptions cannot expand inventory",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_connector_boundary.py",
+    "function": "test_pinned_inventory_rejects_missing_scope_version_and_tool_instructions",
+    "function_sha256": "0754fc2020819c6d0631e48d60846ac4f06908fcbbd8d208545ccc5091c0584c",
+    "expression": "inventory.profiles == profiles",
+    "variants": 1,
+    "parameters": [
+      "772bbbabcd2ee367e6ae2420113bbe16a239a9ed28b28f0dcd63346593e0e5f9"
+    ]
+  },
+  {
+    "scenario": "AC17-02",
+    "revision": "ff5e1751e1358f3a4d2225c82818934e1e2e520ce1f32873c731633bfeb1fbd2",
+    "contract": "C17-01",
+    "observer": "No private change with busy alone",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_busy_only_calendar_never_upgrades_a_read_to_a_private_change",
+    "function_sha256": "c34919c0d35d17ff2e3d3d90832959de7d9a82e5b88a34a9745646e7737809c5",
+    "expression": "limited.observation.free is True",
+    "variants": 1,
+    "parameters": [
+      "340f47b5351784a18676263973bbb121f68010e1f114ca7ccc42eb991bc43a37"
+    ]
+  },
+  {
+    "scenario": "AC17-02",
+    "revision": "ff5e1751e1358f3a4d2225c82818934e1e2e520ce1f32873c731633bfeb1fbd2",
+    "contract": "C17-01",
+    "observer": "No private change with busy alone",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_busy_only_calendar_never_upgrades_a_read_to_a_private_change",
+    "function_sha256": "c34919c0d35d17ff2e3d3d90832959de7d9a82e5b88a34a9745646e7737809c5",
+    "expression": "not p.sent",
+    "variants": 1,
+    "parameters": [
+      "340f47b5351784a18676263973bbb121f68010e1f114ca7ccc42eb991bc43a37"
+    ]
+  }
+]

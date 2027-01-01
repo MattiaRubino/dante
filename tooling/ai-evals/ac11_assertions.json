@@ -521,6 +521,9 @@
       "462bf74a8a37286a9706bdca77eb605089f660fd16602a7f2e8477d4205687b0",
       "9d82f34248b696ffed96894189dc87e95cc843af709bb018ce9302bdb883c8a1"
     ],
+    "applies_to": [
+      "9d82f34248b696ffed96894189dc87e95cc843af709bb018ce9302bdb883c8a1"
+    ],
     "helper": "_recheck_adjacent_weeks"
   },
   {
@@ -537,6 +540,9 @@
       "462bf74a8a37286a9706bdca77eb605089f660fd16602a7f2e8477d4205687b0",
       "9d82f34248b696ffed96894189dc87e95cc843af709bb018ce9302bdb883c8a1"
     ],
+    "applies_to": [
+      "9d82f34248b696ffed96894189dc87e95cc843af709bb018ce9302bdb883c8a1"
+    ],
     "helper": "_recheck_adjacent_weeks"
   },
   {
@@ -551,6 +557,9 @@
     "variants": 2,
     "parameters": [
       "462bf74a8a37286a9706bdca77eb605089f660fd16602a7f2e8477d4205687b0",
+      "9d82f34248b696ffed96894189dc87e95cc843af709bb018ce9302bdb883c8a1"
+    ],
+    "applies_to": [
       "9d82f34248b696ffed96894189dc87e95cc843af709bb018ce9302bdb883c8a1"
     ],
     "helper": "_recheck_adjacent_weeks"
@@ -682,6 +691,57 @@
     "variants": 1,
     "parameters": [
       "7db77b3f6e41dfbd0d6df53d0340e3b08c850538b56a00e5d75103fa231db855"
+    ]
+  },
+  {
+    "scenario": "AC11-16",
+    "revision": "cb128c258542609652c939c3c9af9827f19811c41affdab9edd083b26d1e5e1a",
+    "contract": "C11-05",
+    "observer": "Initial time attribution",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_series_progress_distinguishes_due_sessions_and_open_evidence",
+    "function_sha256": "026798170080fe5d6ac356d6f5db60c622df2d1574da83a90eaf630fc354dc52",
+    "expression": "view.facts[Metric.ACTIVE].value == 1080 * MIN",
+    "variants": 2,
+    "parameters": [
+      "462bf74a8a37286a9706bdca77eb605089f660fd16602a7f2e8477d4205687b0",
+      "9d82f34248b696ffed96894189dc87e95cc843af709bb018ce9302bdb883c8a1"
+    ]
+  },
+  {
+    "scenario": "AC11-16",
+    "revision": "cb128c258542609652c939c3c9af9827f19811c41affdab9edd083b26d1e5e1a",
+    "contract": "C11-05",
+    "observer": "Single corrected split across periods",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_series_progress_distinguishes_due_sessions_and_open_evidence",
+    "function_sha256": "026798170080fe5d6ac356d6f5db60c622df2d1574da83a90eaf630fc354dc52",
+    "expression": "'1055 min' in month",
+    "variants": 2,
+    "parameters": [
+      "462bf74a8a37286a9706bdca77eb605089f660fd16602a7f2e8477d4205687b0",
+      "9d82f34248b696ffed96894189dc87e95cc843af709bb018ce9302bdb883c8a1"
+    ],
+    "applies_to": [
+      "462bf74a8a37286a9706bdca77eb605089f660fd16602a7f2e8477d4205687b0"
+    ]
+  },
+  {
+    "scenario": "AC11-16",
+    "revision": "cb128c258542609652c939c3c9af9827f19811c41affdab9edd083b26d1e5e1a",
+    "contract": "C11-05",
+    "observer": "Single corrected split across periods",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_series_progress_distinguishes_due_sessions_and_open_evidence",
+    "function_sha256": "026798170080fe5d6ac356d6f5db60c622df2d1574da83a90eaf630fc354dc52",
+    "expression": "'25 min' in moved_answer",
+    "variants": 2,
+    "parameters": [
+      "462bf74a8a37286a9706bdca77eb605089f660fd16602a7f2e8477d4205687b0",
+      "9d82f34248b696ffed96894189dc87e95cc843af709bb018ce9302bdb883c8a1"
+    ],
+    "applies_to": [
+      "462bf74a8a37286a9706bdca77eb605089f660fd16602a7f2e8477d4205687b0"
     ]
   }
 ]

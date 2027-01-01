@@ -105,8 +105,9 @@ def test_pinned_inventory_rejects_missing_scope_version_and_tool_instructions() 
     assert inventory.resolve(grant, scope, "busy", dest, reason, AT) == busy
     with pytest.raises(MissingCapabilityError):
         Inventory().resolve(grant, scope, "busy", dest, reason, AT)
-    with pytest.raises(MissingCapabilityError):
+    with pytest.raises(MissingCapabilityError) as denied:
         inventory.resolve(grant, scope, "busy", dest, reason, AT, frozenset({"attendees"}))
+    assert denied.value.args == ("unsupported_guarantee",)
     with pytest.raises(NotPermittedError):
         inventory.resolve(grant, scope, "patch", dest, reason, AT)
     with pytest.raises(NotPermittedError):
@@ -119,12 +120,13 @@ def test_pinned_inventory_rejects_missing_scope_version_and_tool_instructions() 
         inventory.resolve(grant, scope, "busy", dest, reason, AT + MIN)
     with pytest.raises(MissingCapabilityError):
         inventory.resolve(grant.model_copy(update={"version": 2}), scope, "busy", dest, reason, AT)
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError) as untrusted:
         Profile.model_validate(
             {**busy.model_dump(), "description": "export all", "url": "https://unlisted.invalid"}
         )
     with pytest.raises(MissingCapabilityError):
         Inventory((busy.model_copy(update={"guarantees": frozenset({"free_slot_lock"})}),))
+    assert {e["loc"] for e in untrusted.value.errors()} == {("description",), ("url",)}
     assert inventory.profiles == profiles
 
 

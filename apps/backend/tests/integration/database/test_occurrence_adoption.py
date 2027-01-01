@@ -1381,9 +1381,9 @@ async def test_real_home_confirmation_control_and_optional_receipt(
             return latest.answer or "", latest.instance_decision
 
     command = f"Sposta solo Inglese del {DAY} alle 11:30"
-    simulated, buttons = await send(command + ". Solo anteprima.")
+    simulated, approval_available = await send(command + ". Solo anteprima.")
     assert "Simulazione" in simulated
-    assert not buttons
+    assert not approval_available
     text, buttons = await send(command)
     assert buttons, text
     assert "10:00\u201311:10 → 11:30\u201312:40" in text

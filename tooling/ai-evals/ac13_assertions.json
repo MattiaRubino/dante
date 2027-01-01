@@ -673,6 +673,9 @@
     "parameters": [
       "4b60e2f9404d7b2f3c4d0c4a9f5580dc72d7e62b89acd9ffd619874a748addf0",
       "8fcd8e53f2ebacd1a878d1160ac62803acbba15e7f7b2c3a9ba28e6886fc9f28"
+    ],
+    "applies_to": [
+      "4b60e2f9404d7b2f3c4d0c4a9f5580dc72d7e62b89acd9ffd619874a748addf0"
     ]
   },
   {
@@ -718,6 +721,9 @@
     "parameters": [
       "4b60e2f9404d7b2f3c4d0c4a9f5580dc72d7e62b89acd9ffd619874a748addf0",
       "8fcd8e53f2ebacd1a878d1160ac62803acbba15e7f7b2c3a9ba28e6886fc9f28"
+    ],
+    "applies_to": [
+      "8fcd8e53f2ebacd1a878d1160ac62803acbba15e7f7b2c3a9ba28e6886fc9f28"
     ]
   },
   {
@@ -732,6 +738,9 @@
     "variants": 2,
     "parameters": [
       "4b60e2f9404d7b2f3c4d0c4a9f5580dc72d7e62b89acd9ffd619874a748addf0",
+      "8fcd8e53f2ebacd1a878d1160ac62803acbba15e7f7b2c3a9ba28e6886fc9f28"
+    ],
+    "applies_to": [
       "8fcd8e53f2ebacd1a878d1160ac62803acbba15e7f7b2c3a9ba28e6886fc9f28"
     ]
   },
