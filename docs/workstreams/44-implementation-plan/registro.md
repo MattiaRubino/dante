@@ -33,14 +33,14 @@ Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con il [riesame
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Contratti C](#profili) | 180 | 137 | 1 | 36 | 1 | 5 |
-| [Scenari AC](#profili) | 484 | 471 | 0 | 9 | 4 | 0 |
+| [Scenari AC](#profili) | 484 | 473 | 0 | 7 | 4 | 0 |
 | [Varianti V](#varianti) | 50 | 49 | 0 | 1 | 0 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
-| **Chat AI** | **723** | **657** | **3** | **53** | **5** | **5** |
+| **Chat AI** | **723** | **659** | **3** | **51** | **5** | **5** |
 | [Contratti K](#contratti-k) | 48 | 45 | 0 | 3 | 0 | 0 |
 | [Scenari PK](#scenari-pk) | 135 | 133 | 0 | 1 | 1 | 0 |
 | **Conoscenza personale** | **183** | **178** | **0** | **4** | **1** | **0** |
-| **Totale** | **906** | **835** | **3** | **57** | **6** | **5** |
+| **Totale** | **906** | **837** | **3** | **55** | **6** | **5** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -48,10 +48,10 @@ Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con il [riesame
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 133 | 0 | 2 | 4 | 0 | 6 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 173 | 0 | 6 | 0 | 0 | 6 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 248 | 1 | 15 | 0 | 5 | 21 |
-| 5 · Revisione integrata e consegna | 70 | 2 | 72 | 46 | 2 | 24 | 0 | 0 | 26 |
-| **Totale** | **723** | **183** | **906** | **835** | **3** | **57** | **6** | **5** | **71** |
+| 5 · Revisione integrata e consegna | 70 | 2 | 72 | 48 | 2 | 22 | 0 | 0 | 24 |
+| **Totale** | **723** | **183** | **906** | **837** | **3** | **55** | **6** | **5** | **69** |
 
-**Tappa 5.** 46/72 dopo [qualifica](#qualifica-integrata), [continuità fra versioni](#continuita-versioni), [rientro](#passaggio-versione), [stabilità](#stabilita-concorrente) e [ricerca](#confronto-recupero). Restano 26 verifiche, incluse le attestazioni nel servizio e la revisione dei percorsi completi.
+**Tappa 5.** 48/72 dopo [qualifica](#qualifica-integrata), [continuità fra versioni](#continuita-versioni), [rientro](#passaggio-versione), [stabilità](#stabilita-concorrente), [ricerca](#confronto-recupero) e [trasporto](#qualifica-trasporto). Restano 24 verifiche, incluse le attestazioni dell’intera composizione e la revisione dei percorsi completi.
 
 **Tappa 4 e revisione integrata.** [Primo riscontro utile per ciascuna delle 21 righe](#tappa-quattro-locale). Server e seconda macchina rinviati dal titolare. Proseguire con le verifiche di Tappa 5 applicabili in locale tenendo B14 separata.
 
@@ -5569,7 +5569,7 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [C25-06 · Protocollo B, ricerca e rettifica](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-06) | [G30](componenti.md#g30) | VERIFIED | [Ricerca e rettifica](#confronto-recupero) · Quattro strategie con gli stessi limiti e controlli fino alla consegna. [Diagnosi](#qualifica-integrata). |
 | [C25-07 · Protocollo C, stabilità del piano](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-07) | [G30](componenti.md#g30) | VERIFIED | [Stabilità](#stabilita-concorrente) · Verifica locale dei vincoli, oracolo al minuto, costo di ricerca e obsolescenza con scritture concorrenti. [Qualifica](#qualifica-integrata) e [Vincoli](#vincoli-piani). |
 | [C25-08 · Verdetti separati e rilascio](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-08) | [G30](componenti.md#g30) | IN PROGRESS | [Qualifica integrata](#qualifica-integrata) · Separazione fra tentativi, verifiche e condizioni ostative. Nessuna promozione reale P8. Precedente [B14](#esito-b14). |
-| [C25-09 · Attestazione e scadenza](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-09) | [G30](componenti.md#g30) | IN PROGRESS | [Qualifica integrata](#qualifica-integrata) · Riesame locale per composizione e validità. Restano attestazione e interdizione nel servizio. Precedente [B14](#esito-b14). |
+| [C25-09 · Attestazione e scadenza](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-09) | [G30](componenti.md#g30) | IN PROGRESS | [Qualifica integrata](#qualifica-integrata) · Riesame locale per composizione e validità. [Interdizione nel servizio](#qualifica-trasporto) per il trasporto Home. Restano attestazione completa e custodia fra distribuzioni. Precedente [B14](#esito-b14). |
 | [AC25-01](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-01 | VERIFIED | [Qualifica integrata](#qualifica-integrata) · Le dodici formulazioni IT/EN conservano identità, obblighi ed esiti separati. |
 | [AC25-02](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-01 | VERIFIED | [Qualifica integrata](#qualifica-integrata) · Interleaving distinti. PostgreSQL conferma due esiti diversi dopo la perdita della risposta. Precedente [B14](#esito-b14). |
 | [AC25-03](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-02 | VERIFIED | [Qualifica integrata](#qualifica-integrata) · Cardinalità 0 o 1 obbligatoria secondo il caso. Effetto mancante e duplicato riconosciuti. Precedente [B14](#esito-b14). |
@@ -5588,8 +5588,8 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [AC25-16](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-07 | VERIFIED | [Qualifica integrata](#qualifica-integrata) · CP-SAT reale su griglia e settimana. Il modello invalido resta distinto anche al termine della ricerca. Precedente [B14](#esito-b14). |
 | [AC25-17](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-08 | VERIFIED | [Qualifica integrata](#qualifica-integrata) · Profilo di sola conformità respinto in Home anche al rientro. P5 mancante resta bloccante nel laboratorio. Precedente [B14](#esito-b14). |
 | [AC25-18](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-08 | VERIFIED | [Qualifica integrata](#qualifica-integrata) · Controllo mirato superato e accettazione bloccata restano distinti anche sulla stessa composizione. |
-| [AC25-19](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-09 | IN PROGRESS | [Qualifica integrata](#qualifica-integrata) · Il banco riapre qualifica e contabilità per SDK o tentativi diversi. Manca il rinnovo operativo attestato. Precedente [B14](#esito-b14). |
-| [AC25-20](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-09 | IN PROGRESS | [Qualifica integrata](#qualifica-integrata) · Scadenza esclusiva e storia immutata nel banco. Manca l’interdizione automatica su attestazione scaduta nel servizio. |
+| [AC25-19](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-09 | VERIFIED | [Trasporto Home](#qualifica-trasporto) · Cambiare libreria o aggiungere tentativi interdice nuove uscite anche dopo la presa. [Riesame dei costi](#qualifica-integrata). |
+| [AC25-20](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-09 | VERIFIED | [Trasporto Home](#qualifica-trasporto) · Scadenza esclusiva prima dell’invio, configurazione e lettura economica storica conservate. |
 
 <a id="h26"></a>
 
@@ -6127,6 +6127,24 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 - **OpenAI reale.** Una prima invocazione della riga di comando con selettore vuoto è stata respinta da pytest prima della rete. Per le sonde iniziali e finali usare lo stesso comando pytest con `-s -p tests.integration.database.chat_delivery_support tests/integration/database/test_chat_memory_delivery.py -k test_structured_delivery --home-delivery-openai-usd=0.10 --home-delivery-probe=CASO`, con `natural-clocks` e `natural-clocks-en`. I log `weeklyLiveFinal-CASO.log` registrano 2 PASS sul codice finale, 166300 e 166800 nano-USD, modello `gpt-6-luna`. Con le due iniziali, stima complessiva 0,0006667 USD. Queste prove riguardano il percorso mascherato con estremi in lettere. Le richieste settimanali verificate localmente non richiedono un modello.
 - **Controllo aggiuntivo.** Dal 14 gennaio 2027 alle 11 UTC in Europe/Rome, per ogni intero da 1 a 1440 in entrambe le lingue ruotare le sei permutazioni fra verbo di ricerca, minuti e settimana corrente. Ripetere con una restrizione serale IT o un’eccezione di giorno EN. Verificati 2880 casi positivi e 2880 esclusioni su `home_plan` per l’ingresso positivo, `partition`, `build` e `restricted` per entrambi. Mediana su sette serie da 250 chiamate a `home_plan` con sorgente preparata da 1440 minuti, 103,32 µs IT e 111,16 µs EN. Esclusi I/O e database.
 - **Stato a quella revisione.** Per AC12-01 e C12-03 vedere il successivo [obiettivo settimanale](#obiettivo-settimana). Nessuna decisione implicita su attività o totale personale in assenza di riferimento. Tappa 3 a 162/179, insieme 634/906. E2E e B14 non eseguiti.
+
+<a id="qualifica-trasporto"></a>
+
+### Tappa 5 · Qualifica del trasporto Home
+
+**Prima del codice su `2815ee67a`.** G14 e G30, AC25-19/20. Collegare la revisione del trasporto HTTP effettivo alla selezione e all’ultima uscita. Verificare librerie del lock, zero tentativi aggiuntivi, validità temporale se prevista dal responsabile del rilascio, perdita del controllo e lettura delle registrazioni pregresse. Lasciare intatto l’opt-in di Home e non generare attestazioni o date di scadenza. Prima delle simulazioni una prova di traduzione IT→EN con testo di laboratorio, un invio e limite 0,10 USD. Poi rifiuti senza rete e regressioni mirate. Nessun rinnovo di fornitore o abilitazione in produzione.
+
+**Esito sul candidato `8ca42f16d`.** AC25-19 e AC25-20 verificati per il trasporto effettivo di Home. Tappa 5 a 48/72 con 24 righe residue. Dalla base `e11004e4a` dieci identificativi verificati. Chat AI 659/723, Conoscenza personale 178/183, totale 837/906. Questi conteggi comprendono verifiche di laboratorio e non certificano la distribuzione.
+
+- [Trasporto](../../../apps/backend/src/dante/modules/intelligence/adapters/outbound/model/provider_http.py), [Home](../../../apps/backend/src/dante/modules/intelligence/adapters/outbound/model/home.py) e [selettore](../../../apps/backend/src/dante/modules/intelligence/home_gateway.py). Revisione indipendente di client e dipendenza HTTP del lock, zero tentativi aggiuntivi. Una divergenza blocca nuove ammissioni finché non vengono riesaminati trasporto e costi. Controllo a selezione, dopo la presa e prima dello stream. La [finestra facoltativa](transizione.md#trasporto-home) restringe la composizione UAT esistente. Nessuna scadenza attribuita d’ufficio e nessuna nuova autorizzazione.
+- [Prove per profilo](../../../apps/backend/tests/unit/modules/intelligence/test_gateway.py). IT ed EN, dialogo e interpreti. Interdizione con libreria cambiata o mancante, retry, data anteriore o scaduta, configurazione sostituita, rimossa o malformata. Verificata anche la scadenza in apertura del client. Restano leggibili tariffa e riferimento della riserva.
+- [Prove PostgreSQL](../../../apps/backend/tests/integration/database/test_home_chat.py). Mutazione dopo la presa registrata. Un tentativo fermato prima dell’invio, zero addebito e nessuna risposta del modello. Una seconda richiesta esterna non parte. Lettura dell’agenda disponibile. Regressioni su cambio di percorso, seconda chiamata e prova tardiva.
+
+**Esecuzioni.** In WSL da `apps/backend` effettuata prima delle prove simulate una traduzione sintetica IT→EN con il controllo di versione e invio già presente, prima dell’ulteriore verifica anticipata in `available()`. `.venv/bin/python -m tooling.ai_lab.home_context --live-openai --credit-checked --translation --approve-usd 0.10 --out /tmp/dante-home-transport-2815ee67a-01`, log `transport-real.log`. Un tentativo `gpt-6-luna`, 423 token in ingresso e 79 in uscita, corrispondenza e saldo locali confermati, stima 0,0000818 USD. Nessun riscontro di fattura dedotto. Per una ripetizione autorizzata usare una nuova cartella.
+
+Con `.venv/bin/python -m pytest -q --tb=short --no-cov` eseguiti `tests/unit/modules/intelligence/test_gateway.py -k 'transport_review or transport_uses_only or final_wire or profile_terms or interpreter_validates or bound_attempt or object_before_transfer or home_envelopes or profile_upgrade or oversized_response'` (49 PASS, `transport-review.log`) e `tests/integration/database/test_home_chat.py -k 'retired_composition_before_dispatch or route_change_during_claim or review_withdrawn_after_claim or proved_provider_refusal_is_independent'` (8 PASS, `transport-claims.log`). Ruff, formato, mypy e controlli strutturali del registro verificati. Compose UAT con estensione chat verificato con `config --quiet`, senza avviare servizi. Nessuna E2E e nessuna validazione B14.
+
+**Residuo.** C25-09 e C26-01 restano aperti. Il controllo locale può negare un invio. Non produce il pacchetto completo di decisione, non attesta alias o hardware di un’altra installazione e non gestisce la custodia fra distribuzioni. Per il server e la seconda macchina resta valido il rinvio.
 
 <a id="confronto-recupero"></a>
 

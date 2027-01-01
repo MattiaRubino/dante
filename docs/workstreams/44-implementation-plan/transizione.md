@@ -82,6 +82,16 @@ Da `apps/backend` eseguire `.venv/bin/python -m tooling.transition_review --inve
 - Nel riscontro aggiungere per voce `state` e `proof`. `pending` blocca il ritiro. `drained` certifica esaurimento. `transferred` richiede un altro `target` e la versione `reader` adeguata. `isolated` richiede `reader` e riferimento `recovery`. `denied` richiede `recovery`. Al livello principale fornire `recovery_proof`, `previous_constraints_preserved` booleano e posizioni `actions_fenced`, `writers_drained`, poi `credentials_retired` e `destinations_closed`. Indicare null se manca la prova.
 - `contain` mantiene l’isolamento. `forward_only` esclude il binario precedente. `rollback_review` permette di esaminare il rientro. Separatamente `hold` sospende il ritiro e `reader_review` permette il riesame dei lettori. Codice di uscita zero solo con entrambi i riesami possibili. Nessun esito annulla effetti confermati o autorizza a riaprire un’uscita.
 
+<a id="trasporto-home"></a>
+
+### Qualifica del trasporto HTTP di Home
+
+Il percorso Home usa direttamente `httpx2` e `httpcore2` 2.12.0, zero retry e nessun reindirizzamento. L’SDK OpenAI del laboratorio è un’altra dipendenza. Se cambia una libreria pertinente o la politica dei tentativi, sospendere le nuove uscite e riaprire la verifica tecnica ed economica. Conservare il lettore delle tariffe e le prove originarie. Una modifica del lock da sola non rinnova il controllo. [Prove di interdizione](registro.md#qualifica-trasporto).
+
+Quando il responsabile ha fissato una validità temporale per questo trasporto, fornire al processo API in fase di avvio `DANTE_UAT_CHAT_TRANSPORT_REVIEW` nel formato `home-http-v1:<riferimento>:<inizio>:<fine>`. Il riferimento è l’identificatore opaco della decisione in 64 cifre esadecimali minuscole. I tempi sono secondi Unix interi positivi, inizio incluso e fine esclusa. L’[estensione Compose](../../../infra/compose/uat-chat.yaml) inoltra la variabile. Registrare la decisione, le prove e il responsabile nel sistema di rilascio. Il processo non verifica l’autenticità del riferimento.
+
+La finestra restringe soltanto i permessi UAT esistenti. All’avvio senza valore restano le condizioni tecniche della revisione e le autorizzazioni già richieste. Se il valore configurato è malformato, fuori intervallo o cambia durante l’esecuzione, non partono nuove richieste. Per il rinnovo occorrono una nuova decisione e un nuovo processo con la configurazione aggiornata. La distribuzione deve conservare il vincolo temporale tra riavvii. Ometterlo al riavvio ripristina il solo controllo tecnico. Nessuna estensione a produzione.
+
 ## Qualificazione e chiusura
 
 Il debito della 2.6 comprende utilità della memoria, interruzioni, correttezza, autonomia, recupero, latenza e costo per compito su percorso reale. Conservare le omissioni emerse nel [collaudo 1.3 E](../../architecture/dante-ai-implementation-baseline-final.md#collaudo-devuat-13-e), confronto IT/EN, dispositivo del proprietario, continuità fra viste e prove d’integrazione. Il [bilancio locale](copertura.md#limiti-b14) mantiene aperte le misure sugli ambienti di destinazione. I confronti [A, B, C](../../architecture/ai/42-high-level-design/consolidamento.md#confronti) si aprono solo al verificarsi del rispettivo problema. Una qualifica DEV/UAT non abilita automaticamente dati personali o produzione.

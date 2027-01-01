@@ -575,6 +575,8 @@ La logica della chat seleziona ruoli concreti, istanzia ModelAccessRuntime e usa
 
 Home opt-in con DANTE_UAT_CHAT_ENABLED e percorso di chiave. Responses, ruoli luna/terra/sol, senza strumenti remoti o stato conversazionale provider. Astra nel tariffario non implica attivazione.
 
+[Controllo del trasporto](transizione.md#trasporto-home) · G14 e G30. Dopo la presa e prima del trasferimento ricontrollare librerie, tentativi e validità temporale se prevista. La [prova PostgreSQL](registro.md#qualifica-trasporto) conserva la lettura delle registrazioni pregresse e l’accesso all’agenda.
+
 [Composizione del titolo](registro.md#titolo-vincolato) · G06, G09, G12, G14 e G30. `timeline_intent.Frame.payload` proietta il solo campo `utterance`. `interpretation_profiles.CalendarProfile` separa il titolo dai profili a segmenti. `home_gateway`, `context_composition` e l’adattatore Home condividono il contratto effettivo. `chat.ledger.Job.matches` rilegge la fonte all’invio e alla pubblicazione. [Condizioni di attivazione](../../architecture/ai/43-low-level-design/regia-modelli.md#titolo-calendario).
 
 **Intervento** — Inventario versionato per servizio e trattamento, separazione ambiente e qualificazione per profilo. Preservare nessun retry implicito e trasporto sostituibile. Il supporto ibrido richiede profili qualificati.
