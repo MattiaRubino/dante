@@ -6128,6 +6128,18 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 - **Controllo aggiuntivo.** Dal 14 gennaio 2027 alle 11 UTC in Europe/Rome, per ogni intero da 1 a 1440 in entrambe le lingue ruotare le sei permutazioni fra verbo di ricerca, minuti e settimana corrente. Ripetere con una restrizione serale IT o un’eccezione di giorno EN. Verificati 2880 casi positivi e 2880 esclusioni su `home_plan` per l’ingresso positivo, `partition`, `build` e `restricted` per entrambi. Mediana su sette serie da 250 chiamate a `home_plan` con sorgente preparata da 1440 minuti, 103,32 µs IT e 111,16 µs EN. Esclusi I/O e database.
 - **Stato a quella revisione.** Per AC12-01 e C12-03 vedere il successivo [obiettivo settimanale](#obiettivo-settimana). Nessuna decisione implicita su attività o totale personale in assenza di riferimento. Tappa 3 a 162/179, insieme 634/906. E2E e B14 non eseguiti.
 
+<a id="scadenze-connettori"></a>
+
+### Tappa 5 · Versioni dei connettori e riscontri tardivi
+
+**Prima del codice su `0ec3223b3`.** G29, C26-06 con C26-02/03/08 e C17. Nel catalogo locale separare l’ultimo istante di invio della singola versione da quello di ricezione dei segnali differiti. Non estendere permessi, orari delle operazioni, quote o identità. Verificare su tutti i verbi del profilo offline, prima e al limite escluso, su altro destinatario e durante il cambio dell’ora. In PostgreSQL controllare scadenza prima della prenotazione, durante la transazione e prima del contatto, ricezione a scrittore spento, rilettura dopo scadenza e assenza di doppio effetto. Proteggere anche il rinnovo e il lettore delle notifiche di sincronizzazione. Nessuna attivazione di provider o nuovo comportamento visibile.
+
+<a id="censimento-seguito"></a>
+
+### Tappa 5 · Censimento degli avvisi ancora dovuti
+
+**Prima del codice su `0ec3223b3`.** G24/G25, C26-02/03/08. La prova di commutazione confronta già due letture per partizione, ma i due documenti possono omettere contemporaneamente i lavori per avvisi pendenti. Riprodurre il caso su PostgreSQL con entrambe le origini di ricevuta e più lotti. Collegare l’elenco ai dati letti nella stessa transazione ripetibile, compresi vincolo, identità, versione minima e termine. Verificare anche assenza esplicita, doppione, ritiro, scambio di titolare, dismissione incongrua e sostituzione a conteggio invariato. Un risultato storico non autorizza il riavvio del lavoro. Nessuna spedizione, comando, variazione di schema o cancellazione.
+
 <a id="verifica-obblighi"></a>
 
 ### Tappa 5 · Evidenza eseguibile e valutazione dei percorsi

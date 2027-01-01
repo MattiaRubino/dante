@@ -95,8 +95,36 @@ def offline_profiles(
 
 
 @dataclass(frozen=True, slots=True)
+class VersionWindow:
+    """Independent exclusive cutoffs for one resolved offline profile, never a grant."""
+
+    profile: Profile
+    send_until: datetime | None = None
+    callback_until: datetime | None = None
+
+    def __post_init__(self) -> None:
+        try:
+            checked = Profile.model_validate(self.profile)
+        except ValidationError:
+            raise MissingCapabilityError("unqualified_profile") from None
+        object.__setattr__(self, "profile", checked)
+        if self.send_until is None and self.callback_until is None:
+            raise ValueError("empty_retirement")
+        if self.callback_until is not None and checked.verb not in {"sync", "status"}:
+            raise ValueError("no_callback")
+        for field_name in ("send_until", "callback_until"):
+            end = getattr(self, field_name)
+            if end is not None:
+                if not isinstance(end, datetime) or end.utcoffset() is None:
+                    raise ValueError("missing_timezone")
+                object.__setattr__(self, field_name, end.astimezone(UTC))
+
+
+@dataclass(frozen=True, slots=True)
 class Inventory:
     profiles: tuple[Profile, ...] = ()
+    retirements: tuple[VersionWindow, ...] = field(default=(), kw_only=True)
+    _windows: Mapping[Profile, VersionWindow] = field(init=False, repr=False, compare=False)
     _catalog: Mapping[tuple[UUID, UUID, Verb, int], Profile] = field(
         init=False, repr=False, compare=False
     )
@@ -127,6 +155,33 @@ class Inventory:
             ):
                 raise MissingCapabilityError("unqualified_profile")
         object.__setattr__(self, "_catalog", MappingProxyType(catalog))
+        windows: dict[Profile, VersionWindow] = {}
+        for window in self.retirements:
+            p = window.profile
+            if catalog.get((p.recipient, p.purpose, p.verb, p.version)) != p or p in windows:
+                raise MissingCapabilityError("ambiguous_retirement")
+            windows[p] = window
+        object.__setattr__(self, "retirements", tuple(windows.values()))
+        object.__setattr__(self, "_windows", MappingProxyType(windows))
+
+    def check_send(self, profile: Profile, at: datetime) -> None:
+        """Supplement an already resolved profile immediately before outbound work."""
+        window = self._windows.get(profile)
+        if (
+            window is not None
+            and window.send_until is not None
+            and (at.utcoffset() is None or at.astimezone(UTC) >= window.send_until)
+        ):
+            raise MissingCapabilityError("retired_request")
+
+    def check_callback(self, profile: Profile, at: datetime) -> None:
+        window = self._windows.get(profile)
+        if (
+            window is not None
+            and window.callback_until is not None
+            and (at.utcoffset() is None or at.astimezone(UTC) >= window.callback_until)
+        ):
+            raise MissingCapabilityError("retired_callback")
 
     def resolve(
         self,

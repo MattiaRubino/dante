@@ -463,3 +463,110 @@ def test_large_reachable_matrix_rejects_missing_pairs_with_bounded_work() -> Non
     inventory["interfaces"][0].update(producers=members, consumers=members)
     assert len(json.dumps(inventory)) < tr.LIMITS.size
     assert cutover(pair) == tr.HOLD
+
+
+def receipt_documents() -> tuple[Item, Item]:
+    inventory, live = pair = cutover_documents()
+    for part in inventory["partitions"]:
+        digest = tr.PendingDigest(part["partition"])
+        if part["count"]:
+            dep = {"identity": part["partition"], "minimum_reader": 1}
+            work = {
+                "identity": dep["identity"],
+                "family": "active",
+                "phase": "follow_up",
+                "binding": part["manifest"],
+                "receipt_partition": part["partition"],
+            }
+            digest.add(dep["identity"], work["binding"], dep["minimum_reader"])
+            inventory["expected"]["active"].append(dep)
+            live["actual"]["active"].append(
+                dict(dep, state="transferred", target="d" * 64, proof="f" * 64, reader=1)
+            )
+            inventory["commitments"].append(work)
+            live["continuations"].append(dict(work, action="follow_up_only", proof="e" * 64))
+        part["pending_digest"] = digest.value()
+        for row in live["partitions"]:
+            if row["partition"] == part["partition"]:
+                row["pending_digest"] = digest.value()
+    return pair
+
+
+def receipts(pair: tuple[Item, Item]) -> tr.Review:
+    return tr.review(
+        json.dumps(pair[0]).encode(), json.dumps(pair[1]).encode(), now=NOW, receipts=True
+    )
+
+
+def test_native_notice_inventory_binds_absence_partitions_and_each_original_commitment() -> None:
+    assert receipts(cutover_documents()) == tr.HOLD
+    source, target = pair = receipt_documents()
+    target["continuations"].reverse()
+    target["actual"]["active"].reverse()
+    source["commitments"].reverse()
+    assert receipts(pair) == READY
+    for field, value in (
+        ("binding", "0" * 64),
+        ("receipt_partition", None),
+        ("receipt_partition", "7" * 64),
+        ("phase", "confirmed"),
+        ("identity", "9" * 64),
+    ):
+        source, target = pair = receipt_documents()
+        source["commitments"][1][field] = value
+        target["continuations"][1][field] = value
+        assert receipts(pair) == tr.HOLD
+    source, target = pair = receipt_documents()
+    source["expected"]["active"][0]["minimum_reader"] = 2
+    target["actual"]["active"][0].update(minimum_reader=2, reader=2)
+    assert receipts(pair) == tr.HOLD
+    source, target = pair = receipt_documents()
+    source["partitions"][-1].pop("pending_digest")
+    assert cutover(pair) == tr.HOLD
+    target["partitions"][0].pop("pending_digest")
+    assert receipts(pair) == tr.HOLD
+    source, target = pair = receipt_documents()
+    target["actual"]["active"][0]["target"] = target["actual"]["active"][1]["identity"]
+    assert receipts(pair) == tr.HOLD
+
+
+@pytest.mark.parametrize("state", ["pending", "drained", "transferred", "isolated", "denied"])
+@pytest.mark.parametrize("action", ["follow_up_only", "suspend"])
+def test_open_notice_cannot_be_discharged_by_its_completed_placement(
+    state: str, action: str
+) -> None:
+    _, live = pair = receipt_documents()
+    row = live["actual"]["active"][0]
+    row["state"] = state
+    if state != "transferred":
+        row.pop("target")
+    if state not in {"isolated", "transferred"}:
+        row.pop("reader")
+    if state in {"isolated", "denied"}:
+        row["recovery"] = "9" * 64
+    live["continuations"][1]["action"] = action
+    allowed = (action == "suspend" and state in {"isolated", "denied"}) or (
+        action == "follow_up_only" and state == "transferred"
+    )
+    assert receipts(pair) == (READY if allowed else tr.HOLD)
+    assert cutover(pair) == receipts(pair)
+
+
+def test_receipt_review_cli_rejects_downgrade_to_unbound_documents(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr("time.time", lambda: NOW)
+    source, target = tmp_path / "inventory", tmp_path / "evidence"
+    for (inventory, live), decision in (
+        (documents(), tr.HOLD),
+        (cutover_documents(), tr.HOLD),
+        (receipt_documents(), READY),
+    ):
+        source.write_text(json.dumps(inventory))
+        target.write_text(json.dumps(live))
+        assert tr.main(["--inventory", str(source), "--evidence", str(target), "--receipts"]) == (
+            0 if decision == READY else 1
+        )
+        assert json.loads(capsys.readouterr().out) == decision.model_dump()

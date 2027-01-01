@@ -54,7 +54,7 @@ from .mirror import Mirror, load_mirror, save_mirror, source_mirror
 
 def _private_patch(hub: Hub, tx: Transaction) -> Profile:
     # Single-object concurrency control does not preclude notifying attendees.
-    return hub.resolve("patch", tx.at, "if_match", "single_object", "no_invitations")
+    return hub.outbound("patch", tx.at, "if_match", "single_object", "no_invitations")
 
 
 class VerificationBasis(Record):
@@ -66,8 +66,8 @@ class VerificationBasis(Record):
     @classmethod
     def capture(cls, tx: Transaction, hub: Hub) -> VerificationBasis:
         return cls(
-            sync=hub.resolve("sync", tx.at, "checkpoint", "predecessor", "correlation"),
-            status=hub.resolve("status", tx.at, "operation_proof"),
+            sync=hub.outbound("sync", tx.at, "checkpoint", "predecessor", "correlation"),
+            status=hub.outbound("status", tx.at, "operation_proof"),
         )
 
 
@@ -465,14 +465,19 @@ async def receive(
 ) -> Effect:
     """Accept normalized callbacks only. Authenticate before touching the attempt."""
     callback = _callback.validate_python(proof, strict=True)
-    return await _receive(hub, callback, expected)
+    return await _receive(hub, callback, expected, callback=True)
 
 
 async def _receive(
-    hub: Hub, proof: Proof | UnknownStatus, expected: UUID | None, *, check: int | None = None
+    hub: Hub,
+    proof: Proof | UnknownStatus,
+    expected: UUID | None,
+    *,
+    check: int | None = None,
+    callback: bool = False,
 ) -> Effect:
     try:
-        return await _record_proof(hub, proof, expected, check=check)
+        return await _record_proof(hub, proof, expected, check=check, callback=callback)
     except WorkError as exc:
         if exc.args not in {("stale_generation",), ("unproven_history",)}:
             raise
@@ -487,7 +492,12 @@ async def _receive(
             == (old.history, old.owner, old.epoch, old.version)
         ):
             await _record_proof(
-                replace(hub, fence=current), proof, expected, late=True, check=check
+                replace(hub, fence=current),
+                proof,
+                expected,
+                late=True,
+                check=check,
+                callback=callback,
             )
         raise
 
@@ -499,6 +509,7 @@ async def _record_proof(
     *,
     late: bool = False,
     check: int | None = None,
+    callback: bool,
 ) -> Effect:
     if hub.adapter.authentic(proof) is not True or (
         expected is not None and expected != proof.command
@@ -506,6 +517,8 @@ async def _record_proof(
         raise WorkError("invalid_proof")
     async with hub.transaction("status") as tx:
         hub.resolve("status", tx.at, "operation_proof")
+        if callback:
+            hub.protect_callback(tx, "status")
         prior = await _load(tx, hub, proof.command)
 
         def require_producer(_: datetime) -> None:
@@ -915,8 +928,8 @@ def _approval(hub: Hub, command: Command | Creation | CancelRequest) -> UUID:
 
 
 def _creation(hub: Hub, tx: Transaction, command: Creation) -> tuple[Profile, Profile, UUID]:
-    profile = hub.resolve("create", tx.at, "create_only", "stable_identity", "no_invitations")
-    status = hub.resolve("status", tx.at, "operation_proof")
+    profile = hub.outbound("create", tx.at, "create_only", "stable_identity", "no_invitations")
+    status = hub.outbound("status", tx.at, "operation_proof")
     if tx.at >= command.expires:
         raise NotPermittedError("expired_command")
     return profile, status, _approval(hub, command)
@@ -987,7 +1000,7 @@ async def _create(hub: Hub, command: Creation, *, recover: bool) -> Effect:
 def _cancel_basis(
     hub: Hub, tx: Transaction, prior: Effect, request: CancelRequest
 ) -> tuple[Profile, UUID]:
-    profile = hub.resolve("cancel", tx.at, "single_operation", "receipt_only")
+    profile = hub.outbound("cancel", tx.at, "single_operation", "receipt_only")
     hub.resolve("status", tx.at, "operation_proof")
     if (
         not prior.stopped

@@ -123,6 +123,7 @@ async def _subscription(
 ) -> bool:
     channel = Channel.model_validate(channel)
     async with hub.transaction("sync") as tx:
+        hub.protect_callback(tx, "sync")
         m = await source_mirror(hub, tx)
         if (
             channel.scope != hub.scope
@@ -180,6 +181,7 @@ async def signal(hub: Hub, message: Signal) -> bool:
     if hub.adapter.authentic(message) is not True:
         return False
     async with hub.transaction("sync") as tx:
+        hub.protect_callback(tx, "sync")
         m = await source_mirror(hub, tx)
         if message.channel not in m.channels or message.channel.expires <= tx.at:
             return False

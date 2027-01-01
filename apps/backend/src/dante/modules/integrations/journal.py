@@ -173,6 +173,23 @@ class Hub:
                 raise NotPermittedError("unresolved_collection")
         return profile
 
+    def outbound(self, verb: Verb, at: datetime, *claims: str) -> Profile:
+        profile = self.resolve(verb, at, *claims)
+        if self.inventory.retirements:
+            self.inventory.check_send(profile, at)
+        return profile
+
+    def protect_callback(self, tx: Transaction, verb: Literal["sync", "status"]) -> None:
+        if not self.inventory.retirements:
+            return
+        profile = self.resolve(verb, tx.at)
+
+        def allowed(at: datetime) -> None:
+            self.inventory.check_callback(profile, at)
+
+        allowed(tx.at)
+        tx.protect(allowed)
+
     def dispatch_guard(self, tx: Transaction, profile: Profile) -> Callable[[], None]:
         """Capture the local checks before the transaction releases its locks.
 
@@ -182,6 +199,16 @@ class Hub:
         """
         if tx.fence != self.fence or tx.connection != self.scope.link.connection:
             raise WorkError("foreign_record")
+
+        # Covers status polls, page fetches and credential renewal at commit
+        # and once more immediately before adapter contact.
+        if self.inventory.retirements:
+
+            def allowed(at: datetime) -> None:
+                self.inventory.check_send(profile, at)
+
+            allowed(tx.at)
+            tx.protect(allowed)
         checks = tuple(tx._checks)
 
         def verify() -> None:

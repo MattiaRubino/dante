@@ -863,7 +863,7 @@ async def test_mixed_receipt_cutover_rechecks_batches_and_fences_old_reader(
     import json
 
     from tooling import transition_review as tr
-    from tooling.receipt_partition import capture
+    from tooling.receipt_partition import capture, census
 
     s = scene
     start = datetime(2026, 1, 1, tzinfo=UTC)
@@ -884,7 +884,11 @@ async def test_mixed_receipt_cutover_rechecks_batches_and_fences_old_reader(
             WHERE occurrence_ref IS NOT NULL AND notice_state='EXPIRED'
         """)
         )
-    original = await capture(s.factory, account, person)
+    original, due = await census(s.factory, account, person)
+    assert len(due) == 4
+    assert sorted(n.dependency.minimum_reader for n in due) == [1, 1, 2, 2]
+    assert str(account) not in repr(due)
+    assert str(person) not in repr(due)
     assert original.count == 280
     assert original.minimum_reader == 2
     async with owner_scene(s.db, monkeypatch) as other:
@@ -906,7 +910,9 @@ async def test_mixed_receipt_cutover_rechecks_batches_and_fences_old_reader(
         "expires_at": 100,
         "previous_reader": 1,
     }
+    commitments: list[dict[str, Any]] = []
     source = {
+        "commitments": commitments,
         "cut": cut,
         "first_incompatible_write": None,
         "expected": deps,
@@ -916,13 +922,17 @@ async def test_mixed_receipt_cutover_rechecks_batches_and_fences_old_reader(
     }
 
     def compare(observed: tr.Partition) -> tr.Review:
+        actual: dict[str, list[dict[str, Any]]] = {
+            family: [dict(row, state="drained", proof=proof) for row in rows]
+            for family, rows in deps.items()
+        }
         target = {
             "cut": cut,
             "first_incompatible_write": None,
-            "actual": {
-                family: [dict(row, state="drained", proof=proof) for row in rows]
-                for family, rows in deps.items()
-            },
+            "actual": actual,
+            "continuations": [
+                dict(row, action="follow_up_only", proof=proof) for row in commitments
+            ],
             "compatibility": [
                 dict(
                     link,
@@ -941,12 +951,26 @@ async def test_mixed_receipt_cutover_rechecks_batches_and_fences_old_reader(
             "recovery_proof": proof,
             "partitions": [dict(observed.model_dump(), verified_at=60, proof=proof)],
         }
+        for index, row in enumerate(actual["active"], start=1):
+            row.update(state="transferred", target=f"{index:064x}", reader=2)
         return tr.review(
-            json.dumps(source).encode(), json.dumps(target).encode(), now=80, cutover=True
+            json.dumps(source).encode(), json.dumps(target).encode(), now=80, receipts=True
         )
 
     assert compare(foreign) == tr.HOLD
-    assert compare(await capture(s.factory, account, person)).response == "forward_only"
+    observed = await capture(s.factory, account, person)
+    assert compare(observed) == tr.HOLD
+    deps["active"] = [n.dependency.model_dump() for n in due]
+    commitments.extend(n.commitment.model_dump() for n in due)
+    assert compare(observed) == tr.Review(response="forward_only", retirement="reader_review")
+    omitted = commitments.pop()
+    last = deps["active"].pop()
+    assert compare(observed) == tr.HOLD
+    commitments.append(dict(omitted, binding="0" * 64))
+    deps["active"].append(last)
+    assert compare(observed) == tr.HOLD
+    commitments[-1] = omitted
+    assert compare(observed).response == "forward_only"
     async with s.factory.begin() as db:
         await db.execute(
             text("""

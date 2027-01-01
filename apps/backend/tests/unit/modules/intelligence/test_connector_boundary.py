@@ -1,7 +1,8 @@
 """Closed calendar inventory and bounded availability, without network I/O."""
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from uuid import uuid7
+from uuid import UUID, uuid7
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -532,3 +533,58 @@ def test_profile_lookup_never_accepts_a_boolean_as_an_identity_revision(field: s
         Inventory((profile,)).resolve(
             grant, scope, profile.verb, profile.recipient, profile.purpose, AT
         )
+
+
+def test_retirement_is_scoped_to_the_exact_profile_direction_and_instant() -> None:
+    from dante.modules.intelligence.application.connector_boundary import VersionWindow
+
+    recipient, purpose = uuid7(), uuid7()
+
+    def profiles(target: UUID) -> tuple[Profile, ...]:
+        return offline_profiles(
+            target,
+            purpose,
+            lifetime_seconds=60,
+            max_pages=3,
+            max_changes=12,
+            max_checks=2,
+            lifecycle=True,
+        )
+
+    original = profiles(recipient)
+    others = profiles(uuid7())
+    zone = ZoneInfo("Europe/Rome")
+    first = datetime(2026, 10, 25, 2, 30, tzinfo=zone, fold=0)
+    second = first.replace(fold=1)
+    for p, other in zip(original, others, strict=True):
+        window = VersionWindow(profile=p, send_until=second)
+        inventory = Inventory((*original, *others), retirements=(window,))
+        inventory.check_send(p, first)
+        inventory.check_send(p, second.astimezone(UTC) - timedelta(microseconds=1))
+        inventory.check_send(other, second)
+        with pytest.raises(MissingCapabilityError, match="retired_request"):
+            inventory.check_send(p, second)
+        with pytest.raises(MissingCapabilityError, match="retired_request"):
+            inventory.check_send(p, second.astimezone(UTC) + MIN)
+        with pytest.raises(MissingCapabilityError):
+            Inventory(others, retirements=(window,))
+        with pytest.raises(MissingCapabilityError):
+            Inventory(original, retirements=(window, window))
+        with pytest.raises(MissingCapabilityError):
+            Inventory(
+                original,
+                retirements=(replace(window, profile=p.model_copy(update={"version": True})),),
+            )
+        with pytest.raises(ValueError, match="missing_timezone"):
+            VersionWindow(profile=p, send_until=first.replace(tzinfo=None))
+        with pytest.raises(ValueError, match="empty_retirement"):
+            VersionWindow(profile=p)
+        if p.verb in {"status", "sync"}:
+            active = Inventory(original, retirements=(replace(window, callback_until=first),))
+            active.check_send(p, first)
+            with pytest.raises(MissingCapabilityError, match="retired_callback"):
+                active.check_callback(p, first)
+            inventory.check_callback(p, second)
+        else:
+            with pytest.raises(ValueError, match="no_callback"):
+                VersionWindow(profile=p, callback_until=first)

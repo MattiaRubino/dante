@@ -5,6 +5,7 @@ import json
 import sys
 import time
 from graphlib import TopologicalSorter
+from hashlib import sha256
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -105,6 +106,7 @@ class Commitment(Record):
     identity: Ref
     phase: Literal["draft", "presented", "confirmed", "possible", "follow_up", "closed"]
     binding: Ref
+    receipt_partition: Ref | None = None
 
 
 class Continuation(Commitment):
@@ -135,6 +137,7 @@ class Interface(Record):
 class Partition(Record):
     partition: Ref
     manifest: Ref
+    pending_digest: Ref | None = None
     count: Annotated[int, Field(ge=0)]
     minimum_reader: Position
 
@@ -199,7 +202,59 @@ def _transfers(rows: list[Outcome]) -> bool:
     return True
 
 
-def _cutover(baseline: Inventory, live: Evidence) -> bool:
+class PendingDigest:
+    """Ordered projection of open notices only. Includes the explicit empty case."""
+
+    def __init__(self, partition: str) -> None:
+        self._digest = sha256(b"pending-notices/v1\0" + bytes.fromhex(partition))
+        self.count = 0
+
+    def add(self, identity: str, binding: str, minimum_reader: int) -> None:
+        self._digest.update(bytes.fromhex(identity))
+        self._digest.update(bytes.fromhex(binding))
+        self._digest.update(f"{minimum_reader}\n".encode("ascii"))
+        self.count += 1
+
+    def value(self) -> str:
+        return self._digest.hexdigest()
+
+
+def _pending(baseline: Inventory, live: Evidence, receipts: bool) -> bool:
+    """Bind the owner inventory to each independently collected PostgreSQL projection."""
+    partitions = {p.partition: p for p in baseline.partitions if p.pending_digest is not None}
+    if receipts and len(partitions) != len(baseline.partitions):
+        return False
+    digests = {key: PendingDigest(key) for key in partitions}
+    outcomes = {r.identity: r for r in live.actual["active"]}
+    actions = {r.identity: r.action for r in live.continuations if r.family == "active"}
+    # Only the original order in each source partition matters. The destination
+    # can list its observations in a different order.
+    for work in baseline.commitments:
+        ref = work.receipt_partition
+        if ref is None:
+            if receipts and work.phase == "follow_up":
+                return False
+            continue
+        if ref not in partitions or work.phase != "follow_up" or work.family != "active":
+            return False
+        row = outcomes[work.identity]
+        if row.minimum_reader > partitions[ref].minimum_reader:
+            return False
+        # The receipt is still pending at the cut. Draining the original write
+        # is not evidence that the separate publication has been discharged.
+        if actions[work.identity] == "follow_up_only":
+            if row.state != "transferred" or row.target in outcomes:
+                return False
+        elif row.state not in {"isolated", "denied"}:
+            return False
+        digests[ref].add(row.identity, work.binding, row.minimum_reader)
+    return all(
+        digests[key].count <= part.count and digests[key].value() == part.pending_digest
+        for key, part in partitions.items()
+    )
+
+
+def _cutover(baseline: Inventory, live: Evidence, receipts: bool) -> bool:
     """Verify coverage without expanding the Cartesian product of endpoints."""
     if not baseline.interfaces or not baseline.partitions or live.writers_drained is None:
         return False
@@ -231,12 +286,13 @@ def _cutover(baseline: Inventory, live: Evidence) -> bool:
         if (
             source is None
             or source.manifest != readback.manifest
+            or source.pending_digest != readback.pending_digest
             or source.count != readback.count
             or source.minimum_reader != readback.minimum_reader
             or not live.writers_drained < readback.verified_at <= baseline.cut.frontier
         ):
             return False
-    return not original
+    return not original and _pending(baseline, live, receipts)
 
 
 def _continuity(baseline: Inventory, live: Evidence) -> bool:
@@ -285,6 +341,7 @@ def _continuity(baseline: Inventory, live: Evidence) -> bool:
             original is None
             or original.phase != observed.phase
             or original.binding != observed.binding
+            or original.receipt_partition != observed.receipt_partition
             or (original.family == "uncertain" and original.phase != "possible")
             or observed.action not in ALLOWED[original.phase]
         ):
@@ -300,7 +357,9 @@ class Review(Record):
 HOLD = Review(response="contain")
 
 
-def review(inventory: bytes, evidence: bytes, *, now: int, cutover: bool = False) -> Review:
+def review(
+    inventory: bytes, evidence: bytes, *, now: int, cutover: bool = False, receipts: bool = False
+) -> Review:
     """Positions share a single ordered owner log. No inference from elapsed inactivity."""
     try:
         baseline = Inventory.model_validate(decode(inventory, LIMITS))
@@ -310,17 +369,20 @@ def review(inventory: bytes, evidence: bytes, *, now: int, cutover: bool = False
         # retirement check if both extracts lose their transition sections.
         strict = (
             cutover
+            or receipts
+            or any(work.receipt_partition is not None for work in baseline.commitments)
             or bool({"interfaces", "partitions"} & baseline.model_fields_set)
             or "partitions" in live.model_fields_set
         )
         if (
             type(cutover) is not bool
+            or type(receipts) is not bool
             or type(now) is not int
             or live.cut != cut
             or not cut.observed_at <= now < cut.expires_at
             or _index(baseline.expected) != _index(live.actual)
             or not _continuity(baseline, live)
-            or (strict and not _cutover(baseline, live))
+            or (strict and not _cutover(baseline, live, receipts))
             or not all(_transfers(rows) for rows in live.actual.values())
         ):
             return HOLD
@@ -383,10 +445,19 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Require a complete format matrix and post-drain partition readback.",
     )
+    parser.add_argument(
+        "--receipts",
+        action="store_true",
+        help="Require PostgreSQL follow-up evidence on every partition, including empty ones. Implies --cutover.",
+    )
     args = parser.parse_args(argv)
     try:
         result = review(
-            _read(args.inventory), _read(args.evidence), now=int(time.time()), cutover=args.cutover
+            _read(args.inventory),
+            _read(args.evidence),
+            now=int(time.time()),
+            cutover=args.cutover,
+            receipts=args.receipts,
         )
     except OSError, ValueError:
         result = HOLD

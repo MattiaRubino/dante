@@ -51,6 +51,7 @@ from dante.modules.intelligence.application.connector_boundary import (
     Inventory,
     MissingCapabilityError,
     NotPermittedError,
+    VersionWindow,
     offline_profiles,
 )
 from dante.modules.intelligence.application.delegation import (
@@ -4753,3 +4754,191 @@ async def test_collection_remapping_never_expands_a_grant(
     split()
     assert (await receive(p.hub, p.proof())).resolved
     assert len(p.sent) == 1
+
+
+def retiring(hub: Hub, *verbs: Verb, callback: bool = False, seconds: int = 0) -> Hub:
+    end = BASE + timedelta(seconds=seconds)
+    deadlines = tuple(
+        VersionWindow(
+            profile=p,
+            send_until=None if callback else end,
+            callback_until=end if callback else None,
+        )
+        for p in hub.inventory.profiles
+        if p.verb in verbs
+    )
+    assert len(deadlines) == len(verbs)
+    return replace(hub, inventory=replace(hub.inventory, retirements=deadlines))
+
+
+@pytest.mark.parametrize("creation", [False, True])
+async def test_retired_writer_keeps_callback_and_original_effect_without_replay(
+    provider: Offline, creation: bool
+) -> None:
+    p = provider
+    p.extend()
+    p.allow_create = True
+    await synchronize(p.hub)
+    command = p.creation if creation else p.command
+    writer: Verb = "create" if creation else "patch"
+    for verb in (writer, "status"):
+        closed = retiring(p.hub, verb)
+        with pytest.raises(MissingCapabilityError, match="retired_request"):
+            await submit(closed, command)
+        with pytest.raises(WorkError, match="missing_attempt"):
+            await inspect_effect(closed, command.ref)
+    assert not p.sent
+    p.timeout = True
+    active = retiring(p.hub, writer, "status", seconds=15)
+    pending = await submit(active, command)
+    assert pending.state == "possible"
+    p.s.at += timedelta(seconds=15)
+    recovered = replace(active)
+    assert await submit(recovered, command) == pending
+    with pytest.raises(MissingCapabilityError, match="retired_request"):
+        await poll(recovered, command.ref)
+    assert await inspect_effect(recovered, command.ref) == pending
+    settled = await receive(recovered, p.proof())
+    assert settled.resolved
+    assert settled.attempt == pending.attempt
+    assert await poll(recovered, command.ref) == settled
+    assert await submit(replace(recovered), command) == settled
+    assert await verified_path(recovered, command.ref) is None
+    assert p.polls == 0
+    assert p.sent == [pending.attempt]
+
+
+async def test_retired_callback_leaves_status_query_available_and_checks_again_at_commit(
+    provider: Offline, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    p = provider
+    await synchronize(p.hub)
+    hub = retiring(p.hub, "status", callback=True, seconds=12)
+    initial = await submit(hub, p.command)
+    write = Transaction.save
+
+    def delay(tx: Transaction, *args: Any, **kwargs: Any) -> None:
+        write(tx, *args, **kwargs)
+        p.s.at = BASE + timedelta(seconds=12)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Transaction, "save", delay)
+        with pytest.raises(MissingCapabilityError, match="retired_callback"):
+            await receive(hub, p.proof())
+    with pytest.raises(MissingCapabilityError, match="retired_callback"):
+        await receive(hub, p.proof())
+    assert await inspect_effect(hub, p.command.ref) == initial
+    confirmed = await poll(hub, p.command.ref)
+    assert confirmed.resolved
+    assert confirmed.attempt == initial.attempt
+    assert p.polls == 1
+    assert p.sent == [initial.attempt]
+
+
+async def test_retired_sync_channel_and_page_request_have_distinct_cutoffs(
+    provider: Offline,
+) -> None:
+    p = provider
+    ch = Channel(scope=p.hub.scope, ref=uuid7(), producer=p.grant.recipient, expires=BASE + 5 * MIN)
+    await subscribe(p.hub, ch)
+    await subscribe(p.hub, ch, confirm=True)
+    no_signal = retiring(p.hub, "sync", callback=True)
+    await synchronize(no_signal)
+    prior = await current(no_signal)
+    assert prior
+    message = Signal(channel=ch, event=uuid7())
+    with pytest.raises(MissingCapabilityError, match="retired_callback"):
+        await signal(no_signal, message)
+    assert await current(no_signal) == prior
+    no_page = retiring(p.hub, "sync")
+    assert await signal(no_page, message)
+    with pytest.raises(MissingCapabilityError, match="retired_request"):
+        await synchronize(no_page)
+    assert len(p.requests) == 1
+    assert await current(no_page) is None
+
+
+async def test_retirement_prevents_cancellation_without_erasing_local_stop(
+    provider: Offline,
+) -> None:
+    from dante.modules.integrations.effects import cancel_pending
+
+    p = provider
+    p.extend()
+    p.allow_cancel = True
+    await synchronize(p.hub)
+    initial = await submit(p.hub, p.command)
+    key = p.command.ref
+    closed = retiring(p.hub, "cancel")
+    await stop(closed, key)
+    with pytest.raises(MissingCapabilityError, match="retired_request"):
+        await cancel_pending(closed, key)
+    current_effect = await inspect_effect(closed, key)
+    assert current_effect.stopped
+    assert current_effect.cancellation is None
+    assert p.sent == [initial.attempt]
+    assert not p.cancellations
+
+
+async def test_retirement_fences_access_rotation_and_the_last_instant_before_contact(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dante.modules.integrations import journal
+    from dante.modules.integrations.renewal import renew_access
+
+    managed = Managed(scene)
+    with pytest.raises(MissingCapabilityError, match="retired_request"):
+        await renew_access(retiring(managed.hub, "busy"), "busy")
+    assert not managed.issued
+    assert await renew_access(managed.hub, "busy") == "ready"
+    p = Offline(scene)
+    observed = []
+    p.before_return = lambda: observed.append(scene.at)
+    hub = retiring(p.hub, "busy", seconds=10)
+    transaction = Hub.transaction
+    elapsed = 0
+
+    @asynccontextmanager
+    async def delay(client: Hub, operation: Verb | None) -> AsyncIterator[Transaction]:
+        nonlocal elapsed
+        async with transaction(client, operation) as tx:
+            yield tx
+        elapsed = 10
+
+    with monkeypatch.context() as patch:
+        patch.setattr(journal, "monotonic", lambda: float(elapsed))
+        patch.setattr(Hub, "transaction", delay)
+        with pytest.raises(MissingCapabilityError, match="retired_request"):
+            await read_busy(hub)
+    assert not observed
+    await read_busy(hub)
+    assert observed == [scene.at]
+
+
+async def test_retirement_during_status_reservation_rolls_back_check_and_keeps_scope(
+    provider: Offline,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    p = provider
+    await synchronize(p.hub)
+    hub = retiring(p.hub, "status", seconds=10)
+    key = p.command.ref
+    before = await submit(hub, p.command)
+    write = Transaction.save
+
+    def delayed(tx: Transaction, *args: Any, **kwargs: Any) -> None:
+        write(tx, *args, **kwargs)
+        p.s.at = BASE + timedelta(seconds=10)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Transaction, "save", delayed)
+        with pytest.raises(MissingCapabilityError, match="retired_request"):
+            await poll(hub, key)
+    assert p.polls == 0
+    assert await inspect_effect(hub, key) == before
+    p.revoke()
+    with pytest.raises(NotPermittedError, match="withdrawn"):
+        await receive(hub, p.proof())
+    p.active = True
+    assert (await receive(replace(hub), p.proof())).resolved
+    assert p.sent == [before.attempt]
