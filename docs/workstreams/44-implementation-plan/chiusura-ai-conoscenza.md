@@ -410,6 +410,8 @@ Per [PK127–133](registro.md#serie-ricostruzione) separare recupero della ricev
 
 ### Come riunire le prove della Tappa 5
 
+Per [AC25](registro.md#verifica-obblighi) eseguire le [due selezioni](../../../tooling/ai-evals/README.md#observed-assertions-and-paired-studies) sullo stesso albero pulito. Ricontrollare osservatore, espressione e funzione inclusi i parametri se cambia la revisione. Separare le prove di calibrazione sintetiche dalle etichette umane. Per C25-05 riaprire un confronto reale solo alle [condizioni del 42](../../architecture/ai/42-high-level-design/consolidamento.md#confronti).
+
 Partire dal [catalogo C25](registro.md#catalogo-asserzioni). Verificare gli obblighi della singola variante prima di unire osservazioni. Per il cambio di versione controllare separatamente il [passaggio dei dati](registro.md#riesame-partizioni) con `--cutover` e la [validità di una proiezione](registro.md#rientro-proiezioni). Un rientro sull’algoritmo precedente non riapre una copia dei dati superata.
 
 Per [A, B, G, H e I](registro.md#percorsi-rimanenti) distinguere i riscontri PostgreSQL, le prove del componente e i riscontri esterni. Per A e B resta necessaria la sequenza continua fra schede reali dopo autorizzazione. Per C25-04/08/09 ricostruire i confronti dalle ripetizioni conservate e usare gli istanti UTC per la scadenza. Conservare separatamente tutte le violazioni, anche quando il verdetto principale resta invariato.

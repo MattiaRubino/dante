@@ -32,15 +32,15 @@ Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con il [riesame
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [Contratti C](#profili) | 180 | 139 | 1 | 34 | 1 | 5 |
+| [Contratti C](#profili) | 180 | 140 | 1 | 33 | 1 | 5 |
 | [Scenari AC](#profili) | 484 | 473 | 0 | 7 | 4 | 0 |
 | [Varianti V](#varianti) | 50 | 49 | 0 | 1 | 0 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 7 | 2 | 0 | 0 | 0 |
-| **Chat AI** | **723** | **668** | **3** | **42** | **5** | **5** |
+| **Chat AI** | **723** | **669** | **3** | **41** | **5** | **5** |
 | [Contratti K](#contratti-k) | 48 | 45 | 0 | 3 | 0 | 0 |
 | [Scenari PK](#scenari-pk) | 135 | 133 | 0 | 1 | 1 | 0 |
 | **Conoscenza personale** | **183** | **178** | **0** | **4** | **1** | **0** |
-| **Totale** | **906** | **846** | **3** | **46** | **6** | **5** |
+| **Totale** | **906** | **847** | **3** | **45** | **6** | **5** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -48,10 +48,10 @@ Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con il [riesame
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 133 | 0 | 2 | 4 | 0 | 6 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 173 | 0 | 6 | 0 | 0 | 6 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 248 | 1 | 15 | 0 | 5 | 21 |
-| 5 · Revisione integrata e consegna | 70 | 2 | 72 | 57 | 2 | 13 | 0 | 0 | 15 |
-| **Totale** | **723** | **183** | **906** | **846** | **3** | **46** | **6** | **5** | **60** |
+| 5 · Revisione integrata e consegna | 70 | 2 | 72 | 58 | 2 | 12 | 0 | 0 | 14 |
+| **Totale** | **723** | **183** | **906** | **847** | **3** | **45** | **6** | **5** | **59** |
 
-**Tappa 5.** 57/72 dopo [qualifica](#qualifica-integrata), [continuità fra versioni](#continuita-versioni), [rientro](#passaggio-versione), [stabilità](#stabilita-concorrente), [ricerca](#confronto-recupero), [trasporto](#qualifica-trasporto), [percorsi locali C–F](#percorsi-locali), [G–I](#percorsi-rimanenti), [partizioni](#riesame-partizioni) e [proiezioni](#rientro-proiezioni). Restano 15 verifiche, sette contratti C25, sei C26 e i due percorsi A e B da ripetere fra schede reali. Validazione globale B14 in attesa del via.
+**Tappa 5.** 58/72 dopo [comprensione e verifiche AC25](#verifica-obblighi), [qualifica](#qualifica-integrata), [continuità fra versioni](#continuita-versioni), [rientro](#passaggio-versione), [stabilità](#stabilita-concorrente), [ricerca](#confronto-recupero), [trasporto](#qualifica-trasporto), [percorsi locali C–F](#percorsi-locali), [G–I](#percorsi-rimanenti), [partizioni](#riesame-partizioni) e [proiezioni](#rientro-proiezioni). Restano 14 verifiche, sei contratti C25, sei C26 e i due percorsi A e B da ripetere fra schede reali. Validazione globale B14 in attesa del via.
 
 **Tappa 4 e revisione integrata.** [Primo riscontro utile per ciascuna delle 21 righe](#tappa-quattro-locale). Server e seconda macchina rinviati dal titolare. Proseguire con le verifiche di Tappa 5 applicabili in locale tenendo B14 separata.
 
@@ -5561,15 +5561,15 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 
 | Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
 |---|---|---|---|
-| [C25-01 · Inventario e riduzione delle duplicazioni](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-01) | [G30](componenti.md#g30) | IN PROGRESS | [Qualifica integrata](#qualifica-integrata) · Gruppi parametrici e identità separate. Precedente [B14](#esito-b14). [Catalogo](#catalogo-asserzioni) · 484 scenari e 591 collegamenti normativi. Restano da associare puntualmente le asserzioni eseguibili. |
-| [C25-02 · Caso riproducibile, esecuzione e riscontro](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-02) | [G30](componenti.md#g30) | IN PROGRESS | [Qualifica integrata](#qualifica-integrata) · Rapporti vincolati e rivalutazione senza invii. Restano ripristino isolato e raccolta completa dei tentativi per tutti i percorsi. Precedente [B14](#esito-b14). [Piano dei tentativi](#catalogo-asserzioni) · Copertura della selezione diretta anche dopo lo stop. |
-| [C25-03 · Gerarchia dei criteri](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-03) | [G30](componenti.md#g30) | IN PROGRESS | [Qualifica integrata](#qualifica-integrata) · Conteggi, precedenze e arbitraggio verificati. Restano calibrazione umana per lingua e gravità e trasformazioni trasversali. [Criteri](#catalogo-asserzioni) · Verdetti distinti anche a percorso uguale. |
-| [C25-04 · Campionamento, ripetizioni e decisione statistica](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-04) | [G30](componenti.md#g30) | IN PROGRESS | [Riesame locale](#percorsi-rimanenti) · Partizioni, coppie al primo tentativo per famiglia e varianti irrisolte. [Qualifica integrata](#qualifica-integrata) · Famiglie, ripetizioni, coppie, ignoti, costi e soglie per classe. Restano campionamento indipendente e confronto rappresentativo. Precedente [B10](#esito-b10). |
-| [C25-05 · Protocollo A, comprensione e revisore](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-05) | [G30](componenti.md#g30) | IN PROGRESS | [Qualifica integrata](#qualifica-integrata) · Controllo ideale e bilancio del revisore nel banco. Resta il confronto a composizione controllata sui percorsi completi quando motivato. |
+| [C25-01 · Inventario e riduzione delle duplicazioni](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-01) | [G30](componenti.md#g30) | IN PROGRESS | [Prova AC25](#verifica-obblighi) · AC25 intero collegato ad asserzioni osservate. Restano gli altri cataloghi. [Qualifica integrata](#qualifica-integrata) · Gruppi parametrici e identità separate. Precedente [B14](#esito-b14). [Catalogo](#catalogo-asserzioni) · 484 scenari e 591 collegamenti normativi. |
+| [C25-02 · Caso riproducibile, esecuzione e riscontro](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-02) | [G30](componenti.md#g30) | IN PROGRESS | [Prova AC25](#verifica-obblighi) · Tre fasi e traccia per parametro AC25. [Qualifica integrata](#qualifica-integrata) · Rapporti vincolati e rivalutazione senza invii. Restano ripristino isolato e raccolta completa dei tentativi per tutti i percorsi. Precedente [B14](#esito-b14). [Piano dei tentativi](#catalogo-asserzioni) · Copertura della selezione diretta anche dopo lo stop. |
+| [C25-03 · Gerarchia dei criteri](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-03) | [G30](componenti.md#g30) | IN PROGRESS | [Prova AC25](#verifica-obblighi) · Prova sintetica delle classi linguistiche e dei disaccordi. [Qualifica integrata](#qualifica-integrata) · Conteggi, precedenze e arbitraggio verificati. Restano calibrazione umana per lingua e gravità e trasformazioni trasversali. [Criteri](#catalogo-asserzioni) · Verdetti distinti anche a percorso uguale. |
+| [C25-04 · Campionamento, ripetizioni e decisione statistica](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-04) | [G30](componenti.md#g30) | IN PROGRESS | [Prova AC25](#verifica-obblighi) · Incertezza condizionata alla validità del campione. [Riesame locale](#percorsi-rimanenti) · Partizioni, coppie al primo tentativo per famiglia e varianti irrisolte. [Qualifica integrata](#qualifica-integrata) · Famiglie, ripetizioni, coppie, ignoti, costi e soglie per classe. Restano campionamento indipendente e confronto rappresentativo. Precedente [B10](#esito-b10). |
+| [C25-05 · Protocollo A, comprensione e revisore](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-05) | [G30](componenti.md#g30) | VERIFIED | [Protocollo A](#verifica-obblighi) · Controlli reali IT/EN e ideali, riferimenti ambigui e superati, richieste indipendenti. Nessuna perdita ripetuta nel perimetro osservato. Riesame del revisore per coppia e per classe nel laboratorio. [Qualifica integrata](#qualifica-integrata). |
 | [C25-06 · Protocollo B, ricerca e rettifica](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-06) | [G30](componenti.md#g30) | VERIFIED | [Ricerca e rettifica](#confronto-recupero) · Quattro strategie con gli stessi limiti e controlli fino alla consegna. [Diagnosi](#qualifica-integrata). |
 | [C25-07 · Protocollo C, stabilità del piano](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-07) | [G30](componenti.md#g30) | VERIFIED | [Stabilità](#stabilita-concorrente) · Verifica locale dei vincoli, oracolo al minuto, costo di ricerca e obsolescenza con scritture concorrenti. [Qualifica](#qualifica-integrata) e [Vincoli](#vincoli-piani). |
-| [C25-08 · Verdetti separati e rilascio](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-08) | [G30](componenti.md#g30) | IN PROGRESS | [Riesame locale](#percorsi-rimanenti) · Violazioni indipendenti e ricostruzione delle sintesi dalle coppie. [Qualifica integrata](#qualifica-integrata) · Separazione fra tentativi, verifiche e condizioni ostative. Nessuna promozione reale P8. Precedente [B14](#esito-b14). [Stop](#catalogo-asserzioni) · Nessun esito favorevole con campione troncato o spesa incerta nel rapporto diretto con tetto. |
-| [C25-09 · Attestazione e scadenza](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-09) | [G30](componenti.md#g30) | IN PROGRESS | [Riesame locale](#percorsi-rimanenti) · Validità per istante anche durante il cambio dell’ora. [Qualifica integrata](#qualifica-integrata) · Riesame locale per composizione e validità. [Interdizione nel servizio](#qualifica-trasporto) per il trasporto Home. Restano attestazione completa e custodia fra distribuzioni. Precedente [B14](#esito-b14). |
+| [C25-08 · Verdetti separati e rilascio](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-08) | [G30](componenti.md#g30) | IN PROGRESS | [Prova AC25](#verifica-obblighi) · Una classe priva di beneficio o un nuovo danno fermano la revisione. [Riesame locale](#percorsi-rimanenti) · Violazioni indipendenti e ricostruzione delle sintesi dalle coppie. [Qualifica integrata](#qualifica-integrata) · Separazione fra tentativi, verifiche e condizioni ostative. Nessuna promozione reale P8. Precedente [B14](#esito-b14). [Stop](#catalogo-asserzioni) · Nessun esito favorevole con campione troncato o spesa incerta nel rapporto diretto con tetto. |
+| [C25-09 · Attestazione e scadenza](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-09) | [G30](componenti.md#g30) | IN PROGRESS | [Prova AC25](#verifica-obblighi) · Riesame vincolato a disegno, base, giudizi e coppie originarie. [Riesame locale](#percorsi-rimanenti) · Validità per istante anche durante il cambio dell’ora. [Qualifica integrata](#qualifica-integrata) · Riesame locale per composizione e validità. [Interdizione nel servizio](#qualifica-trasporto) per il trasporto Home. Restano attestazione completa e custodia fra distribuzioni. Precedente [B14](#esito-b14). |
 | [AC25-01](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-01 | VERIFIED | [Qualifica integrata](#qualifica-integrata) · Le dodici formulazioni IT/EN conservano identità, obblighi ed esiti separati. |
 | [AC25-02](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-01 | VERIFIED | [Qualifica integrata](#qualifica-integrata) · Interleaving distinti. PostgreSQL conferma due esiti diversi dopo la perdita della risposta. Precedente [B14](#esito-b14). |
 | [AC25-03](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-02 | VERIFIED | [Qualifica integrata](#qualifica-integrata) · Cardinalità 0 o 1 obbligatoria secondo il caso. Effetto mancante e duplicato riconosciuti. Precedente [B14](#esito-b14). |
@@ -6145,6 +6145,56 @@ Per il laboratorio verificare che la prova eseguibile resti legata a scenario, c
 **Prima del riesame della decisione.** Provare la sostituzione integrale del campione a pari cardinalità, la sostituzione di base, risultati o soglie, la sottrazione di una verifica obbligatoria e l’omissione del revisore. Ricostruire gli ostacoli dai dati trattenuti e dai nuovi dati, senza perdite in caso di divergenza. Misurare il beneficio del revisore per classe. Per l’incertezza verificare coppie simmetriche, mancanti, assenza di disaccordi ed esempio del 43 con cento famiglie. Nessuna inferenza statistica sui casi normativi o sulle quattro richieste Home.
 
 **Prima della raccolta AC25.** Dichiarare per ognuno dei venti scenari osservatore e asserzione puntuale, inclusi i confini di servizio. Registrare esclusivamente le prove scelte e distinguere ciascun parametro. Verificare che un cambio del requisito o dell’asserzione, un’assenza di copertura, un file non qualificato, una selezione incompleta, una fase mancante o un esito atteso negativo non producano un riscontro positivo. Prima della calibrazione provare disaccordo umano, inversione, astensione, falsi positivi e negativi su dati sintetici per lingua e gravità. Non attribuire a persone giudizi di prova.
+
+**Esito C25-05 sul candidato locale.** Il [filtro del 42](../../architecture/ai/42-high-level-design/consolidamento.md#confronti) richiede perdite ripetute con prove corrette prima del confronto fra modelli. Il [percorso Home](../../../apps/backend/tests/integration/database/test_chat_memory_delivery.py) su `29a322e82` ha completato quattro prove reali OpenAI con agenda PostgreSQL e contenuti sintetici prima dei controlli a risposta nota. Configurazione locale `gpt-6-luna`. Ciascuna prova ha usato una chiamata. La prima selezione con parametro vuoto si è fermata senza invio.
+
+| Prova | Lingua | Token in ingresso e uscita | Costo stimato in miliardesimi di USD | Riscontro |
+| --- | --- | ---: | ---: | --- |
+| natural-move | IT | 572 / 234 | 174200 | 4 elementi su 4, una sola occorrenza dopo conferma |
+| natural-move-en | EN | 572 / 187 | 150700 | Stessi vincoli e nessuna nuova chiamata alla conferma |
+| early | IT | 616 / 389 | 256100 | 7 su 7, inclusi serie protetta, destinazione libera e sola anteprima |
+| early-en | EN | 608 / 257 | 189300 | Stessi vincoli, nessuna proposta eseguibile o modifica |
+
+Esecuzione separata da `apps/backend` per ogni valore della tabella, con `-k live-natural-move` per le prime due e `-k live-early` per le altre. Il selettore del plugin riceve il nome esatto. I log locali `temp/stage5-live-<prova>.log` riportano le misure HOME_PROFILE. Tetto 0,10 USD per prova. Stima complessiva 0,0007703 USD.
+
+```sh
+.venv/bin/python -m pytest -q --tb=short --no-cov -s -p tests.integration.database.chat_delivery_support tests/integration/database/test_chat_memory_delivery.py::test_structured_delivery -k "live-natural-move" --home-delivery-openai-usd=0.10 --home-delivery-probe=natural-move
+```
+
+**Controlli sullo stesso percorso.** 15 controlli iniziali superati. Nella selezione aggiuntiva 10/11, poi corretta l’aspettativa sul rifiuto di un titolo ambiguo in [adozione](../../../apps/backend/tests/integration/database/test_occurrence_adoption.py). Nella prima unione 25/26 e un errore 403 prima della prova mista. L’[inizializzazione](../../../apps/backend/tests/integration/database/watch_support.py) usava due orologi. Una concessione successiva all’uso riproduce il rifiuto. Si usa lo stesso orologio monotono solo durante la preparazione positiva su agenda vuota. Nessuna modifica alla politica del servizio. Resta distinta la diagnosi del riordino fra schede. Sul codice di `7bc5241cb` la selezione finale con regressione del 403 è passata due volte, 27/27 in 96,27 e 87,92 secondi. Nessun doppio conteggio. Comando da `apps/backend` con i nodi parametrizzati fra apici.
+
+```sh
+.venv/bin/python -m pytest -q --tb=short --no-cov tests/integration/database/test_occurrence_adoption.py::test_move_preview_requires_a_unique_daily_subject_at_a_free_destination \
+  tests/integration/database/test_personal_memory.py::test_mixed_personal_revisions_and_calendar_preview_have_independent_receipts \
+  -p \
+  tests.integration.database.chat_delivery_support \
+  'tests/integration/database/test_chat_memory_delivery.py::test_structured_delivery[natural-move]' \
+  'tests/integration/database/test_chat_memory_delivery.py::test_structured_delivery[natural-move-en]' \
+  'tests/integration/database/test_chat_memory_delivery.py::test_structured_delivery[early]' \
+  'tests/integration/database/test_chat_memory_delivery.py::test_structured_delivery[early-en]' \
+  'tests/integration/database/test_chat_memory_delivery.py::test_structured_delivery[preview]' \
+  'tests/integration/database/test_chat_memory_delivery.py::test_structured_delivery[series]' \
+  'tests/integration/database/test_chat_memory_delivery.py::test_structured_delivery[lost-condition]' \
+  'tests/integration/database/test_chat_memory_delivery.py::test_structured_delivery[wrong-target-scope]' \
+  tests/integration/database/test_occurrence_adoption.py::test_proof_cannot_survive_a_changed_basis \
+  tests/integration/database/test_occurrence_adoption.py::test_second_occurrence_preserves_the_first_and_the_adopted_base \
+  tests/integration/database/test_occurrence_adoption.py::test_agenda_read_rejects_a_grant_from_the_future
+```
+
+Nessuna perdita ripetuta nei casi osservati. Il risolutore distingue anche gli omonimi a destinazione libera e rifiuta prove obsolete. I due ordini delle richieste miste mantengono gli esiti separati. Il protocollo A è verificato su questo perimetro. Riaprire il confronto controllato solo se emerge la condizione del 42. Nessuna stima della frequenza dell’errore, seconda composizione in esercizio o promozione P8.
+
+**Laboratorio e riscontri sulla revisione pulita `54a179609`.** [Revisione e studio](../../../tooling/ai-evals/evaluation_population.py) in `7bc5241cb` e `267688522`. Prima del vincolo sulle coppie 3 fallimenti e 58 successi, poi 61/61. Prima delle nuove interfacce di studio 3 fallimenti e 61 successi. Dopo l’integrazione 65/65. Il [controllo dei giudizi](../../../tooling/ai-evals/qualification.py) ha prima rilevato l’assenza della funzione e poi superato il controllo con riferimenti sintetici. Esecuzione mirata finale 68/68 da radice con `apps/backend/.venv/bin/python -m pytest -q --tb=short --no-cov tooling/ai-evals/tests/test_evaluation_population.py tooling/ai-evals/tests/test_qualification.py`. Ruff e mypy sui file Python toccati. Integrità strutturale del registro 630/630 con 469 UNREVIEWED preesistenti.
+
+L’[indice](../../../tooling/ai-evals/execution_index.py) introdotto in `6424df39c` e la [selezione](../../../tooling/ai-evals/ac25_assertions.json) sono stati riletti con la versione aggiornata della specifica. [Comandi e procedura](../../../tooling/ai-evals/README.md#observed-assertions-and-paired-studies). Entrambi i rapporti sono completi, sullo stesso albero pulito Python 3.14.7 con pytest 9.1.1. Per ciascuna variante verificati in lettura indipendente identificativo del riscontro, presenza della riga, tre fasi superate e numerosità. I casi di laboratorio sono un sottoinsieme della selezione precedente.
+
+| Rapporto locale ignorato | Collegamenti | Varianti pytest | Riscontri per parametro |
+| --- | ---: | ---: | ---: |
+| `temp/ac25-lab-54a179609.json` | 18 | 23/23 | 26/26 |
+| `temp/ac25-backend-54a179609.json` | 7 | 17/17 | 30/30 |
+
+**Limiti.** 20/20 scenari AC25 hanno almeno un riscontro esplicito, con 25 collegamenti. Per C25-01/02 estendere la mappa agli altri 464 e la raccolta ai confini effettivi. Per C25-03/04 servono ancora giudizi umani indipendenti e un campione rappresentativo. Per C25-08/09 il riesame rileva la sostituzione integrale del confronto e conserva le violazioni originali. Restano custodia indipendente, controllo della composizione completa e distribuzione P8. Nessuna suite globale, E2E o B14.
+
+**Saldo.** Tappa 5 a 58/72. Chat AI 669/723, Conoscenza personale 178/183, totale 847/906.
 
 <a id="riesame-partizioni"></a>
 

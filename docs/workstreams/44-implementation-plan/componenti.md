@@ -1152,6 +1152,8 @@ Trasporto modello e login esterno esistono. Nessuno dei due dimostra sincronizza
 
 ## 30 · Qualificazione e laboratorio · ADAPT
 
+[Protocollo A e osservatori](registro.md#verifica-obblighi) · Per AC25 usare l’[indice delle asserzioni](../../../tooling/ai-evals/execution_index.py) e confrontare entrambe le selezioni sulla stessa revisione. Nel laboratorio tenere separati i riferimenti umani dalle prove sintetiche del criterio. Per il revisore ricostruire le decisioni da tutte le coppie, inclusi i casi non selezionati.
+
 [Catalogo e tentativi](registro.md#catalogo-asserzioni) · Verificare con [acceptance_catalog](../../../tooling/ai-evals/acceptance_catalog.py) l’identità della condizione e delle dipendenze prima di collegare la prova. Mantenere nel rapporto diretto ogni caso selezionato, anche quando il costo impedisce ulteriori invii.
 
 [Riesame G–I e C25](registro.md#percorsi-rimanenti) · Nel [confronto](../../../tooling/ai-evals/evaluation_population.py) conservare inventario, soglie, ripetizioni e giudizi concorrenti. Ricostruire prima le coppie per famiglia e poi i motivi di blocco. Le prove con modelli veri restano limitate alla configurazione effettiva.
