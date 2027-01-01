@@ -32,6 +32,7 @@ from tests.integration.database.watch_support import scene as scene
 
 from dante.modules.chat.contracts import ChatOutcomeQuery, WatchPart
 from dante.modules.chat.history import outcome
+from dante.modules.intelligence.application.automation import Rules
 from dante.modules.watches import plan_watch, worker
 from dante.modules.watches.authority import Fence, Owner, Profile, WorkError
 from dante.modules.watches.commands import Control, apply
@@ -1289,16 +1290,16 @@ async def test_publication_delivery_reloads_lineage_before_routing(
         rules = RuleBook().publish(
             revision=2,
             rules=rules.rules | {"B", "C"},
-            aliases=(("alternate", "C"),),
+            aliases=(("alternate", "C"), ("earlier", "watch")),
             ingress=rules.ingress,
-            edges=frozenset({("watch", "published", "C")}),
+            edges=frozenset({("watch", "published", "C"), ("C", "published", "B")}),
             maximum=Budget(3, 3, 6, 8, 4, 0, 0, 0, 0),
         )
     with s.admin() as conn:
         conn.execute("""CREATE TABLE dante.test_publication_inbox(
             origin uuid, producer uuid, event uuid, target text,
             PRIMARY KEY(origin,producer,event,target))""")
-        conn.execute("GRANT INSERT ON dante.test_publication_inbox TO dante_runtime")
+        conn.execute("GRANT INSERT, SELECT ON dante.test_publication_inbox TO dante_runtime")
 
     async def deliver(target: str) -> str:
         async with s.factory.begin() as db:
@@ -1337,6 +1338,21 @@ async def test_publication_delivery_reloads_lineage_before_routing(
         with pytest.raises(WorkError, match="stale_generation"):
             await queue.publication_origin(
                 db, policy, replace(s.fence, generation=2), accepted.watch, card
+            )
+    if synthetic:
+        import multiprocessing
+        from concurrent.futures import ProcessPoolExecutor
+
+        with ProcessPoolExecutor(
+            max_workers=1, mp_context=multiprocessing.get_context("spawn")
+        ) as pool:
+            resumed = pool.submit(
+                _resume_publication_chain, s.db.runtime_settings(), s.fence, rules, s.at
+            )
+            assert await asyncio.wait_for(asyncio.wrap_future(resumed), timeout=30) == (
+                "RULE_REENTRY",
+                "RULE_REENTRY",
+                "ELIGIBLE",
             )
     with s.admin() as conn:
         assert conn.execute("SELECT * FROM dante.test_publication_inbox").fetchall() == (
@@ -1674,3 +1690,74 @@ async def test_normalization_change_suspends_both_admission_and_replay(
         assert await preflight(db, s, s.fence) == 1
         assert await db.scalar(select(func.count()).select_from(Revision)) == 1
         assert await db.scalar(select(func.count()).select_from(Check)) == 1
+
+
+def _resume_publication_chain(
+    settings: DatabaseSettings, fence: Fence, pinned: Rules, at: datetime
+) -> tuple[str, ...]:
+    """A fresh process gets no predecessor data from the producer's memory."""
+    from dante.modules.intelligence.application.automation import Budget, Node
+    from dante.modules.watches import authority, queue
+
+    class Issuer:
+        def __init__(self, producer: UUID):
+            self.producer = producer
+
+        def current(self, owner: Owner, epoch: int) -> Fence | None:
+            return fence if (owner, epoch) == (fence.owner, fence.epoch) else None
+
+        def profile(self, f: Fence, watch: UUID | None) -> Profile:
+            return Profile(15, 8, expose=f == fence and watch == self.producer)
+
+    async def clock(_: AsyncSession) -> datetime:
+        return at
+
+    async def resume() -> tuple[str, ...]:
+        runtime = create_database_runtime(settings)
+        try:
+            async with runtime.session_factory.begin() as db:
+                root, parent, event, recipient = (
+                    await db.execute(
+                        text(
+                            "SELECT origin,producer,event,target FROM dante.test_publication_inbox"
+                        )
+                    )
+                ).one()
+                original = await queue.publication_origin(db, Issuer(parent), fence, parent, event)
+                assert original.history.root == root
+                assert original.history.chain[0].ref == parent
+                child = Node(root, event, parent, recipient, "published")
+                history = replace(
+                    original.history,
+                    chain=(*original.history.chain, child),
+                    consumed=Budget(2, 0, 2, 2, 2, 0, 0, 0, 0),
+                )
+                current = replace(pinned, revision=pinned.revision + 1)
+                results = []
+                for target in ("watch", "earlier", "B"):
+                    delivery, resource = uuid7(), uuid7()
+                    decision = queue.review_publication(
+                        queue.PublicationOrigin(delivery, history, original.checked_at),
+                        target,
+                        pinned=pinned,
+                        current=current,
+                    )
+                    results.append(decision.reason)
+                    if target != "B" and decision.recipient is not None:
+                        await db.execute(
+                            text("""INSERT INTO dante.test_publication_inbox
+                            VALUES (:root,:source,:event,:target)"""),
+                            {
+                                "root": root,
+                                "source": resource,
+                                "event": delivery,
+                                "target": decision.recipient,
+                            },
+                        )
+                return tuple(results)
+        finally:
+            await runtime.dispose()
+
+    with pytest.MonkeyPatch.context() as layer:
+        layer.setattr(authority, "now", clock)
+        return asyncio.run(resume())

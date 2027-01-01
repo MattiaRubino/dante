@@ -14215,6 +14215,21 @@ async def test_quarantined_branch_requires_stable_search_generation(
             await check()
         rotate = False
         assert await check() == tip
+        # The old, fully built index is still physically readable. Only the
+        # current source received the withdrawal. Neither checkpoint permits fallback.
+        await _change_origin(s, client, "delete")
+        latest = await _original_checkpoint(s)
+        assert latest != trusted
+        with pytest.raises(MemoryConflictError):
+            await check()
+
+        async def live(epoch: int, branch: UUID, expected: Checkpoint) -> bool:
+            return expected == await _original_checkpoint(s)
+
+        with pytest.raises(MemoryConflictError):
+            await verify_restored_branch(
+                replica.session_factory, s.ctx, client, independent=latest, epoch=8, attest=live
+            )
 
 
 async def test_weekly_source_reads_are_bounded_and_each_derived_clause_is_checked(
@@ -15487,3 +15502,77 @@ async def test_signed_withdrawal_segment_requires_live_coverage_across_commit(
                 limit=1,
             )
         assert reads == 2
+
+
+async def test_rebuild_recomputes_corrected_projection_without_overwriting_owner(
+    scene: Scenario,
+) -> None:
+    s = scene
+    first = activity(s, "Restauro")
+    last = activity(s, "Giocoleria")
+    await _save_time(s, "Per Restauro preferisco 47 minuti", uuid7())
+    await _save_time(s, "Per Giocoleria preferisco 29 minuti", uuid7())
+    pending = await _original_checkpoint(s)
+    now = max(BASE, datetime.now(UTC)) + timedelta(seconds=1)
+    async with s.factory.begin() as db:
+        initial = await rebuild(db, s.ctx, now=now, independent=pending, pending=pending)
+        assert len(initial) == 2
+        unaffected = await db.scalar(select(Rule.field_ref).where(Rule.target_ref == last))
+        assert unaffected in initial
+    await issue(s, edit(first, pending.revision, duration(65)), at=now)
+    current = await _original_checkpoint(s)
+    assert current != pending
+    for head in (pending, current):
+        async with s.factory.begin() as db:
+            with pytest.raises(MemoryConflictError):
+                await rebuild(db, s.ctx, now=now, independent=head, pending=pending)
+    async with s.factory.begin() as db:
+        rebuilt = await rebuild(db, s.ctx, now=now, independent=current, pending=current)
+        assert rebuilt == {unaffected}
+    assert current == await _original_checkpoint(s)
+    assert sorted(
+        f.minutes for entry in (await view(s, at=now)).entries for f in entry.fields if f.minutes
+    ) == [29, 65]
+
+
+async def test_equal_counts_cannot_hide_cross_owner_restore(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.modules.memory.evidence import verify_quarantine
+
+    a = scene
+    async with owner_scene(a.db, monkeypatch) as b:
+        owners = (a.ctx.principal.account_ref, b.ctx.principal.account_ref)
+        before = (await _original_checkpoint(a), await _original_checkpoint(b))
+        assert a.db.name.startswith("dante_test_")
+        with a.admin() as conn:
+
+            def counts() -> dict[UUID, int]:
+                return dict(
+                    conn.execute(
+                        "SELECT account_ref,count(*) FROM dante.chat_conversation WHERE account_ref IN (%s,%s) GROUP BY account_ref",
+                        owners,
+                    ).fetchall()
+                )
+
+            initial = counts()
+            assert initial == dict.fromkeys(owners, 1)
+            swapped = conn.execute(
+                """UPDATE dante.chat_conversation
+                   SET account_ref = CASE account_ref WHEN %s THEN %s ELSE %s END
+                   WHERE account_ref IN (%s,%s)""",
+                (*owners, owners[0], *owners),
+            )
+            assert swapped.rowcount == 2
+            assert counts() == initial
+        for s, trusted in zip((a, b), before, strict=True):
+            actual = await _original_checkpoint(s)
+            assert actual == replace(trusted, manifest=actual.manifest)
+            assert actual.manifest != trusted.manifest
+            async with s.factory.begin() as db:
+                with pytest.raises(MemoryConflictError):
+                    await verify_quarantine(db, s.ctx, trusted)
+                with pytest.raises(MemoryConflictError):
+                    await rebuild(db, s.ctx, now=BASE, independent=trusted)
