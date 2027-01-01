@@ -113,6 +113,8 @@ Storia con due persone omonime, acquisto riferito al passato, successiva vendita
 
 Prima di aprire HNSW o IVFFlat serve un limite misurato dell’esatto. Confrontare nell’identico sottoinsieme ammesso, incluse partizioni piccole o fortemente filtrate. La somiglianza media non sostituisce la copertura della prova necessaria.
 
+Sul candidato, il [confronto di ricerca e rettifica](../../../workstreams/44-implementation-plan/registro.md#confronto-recupero) usa lo stesso tetto in byte e verifica separatamente l’appartenenza di un intero insieme sufficiente prima e dopo l’ultimo controllo di revisione.
+
 <a id="c25-07"></a>
 
 ## C25-07 · Protocollo C, stabilità del piano
@@ -130,6 +132,8 @@ Usare il [controesempio delle finestre](https://github.com/MattiaRubino/dante/bl
 | `MODEL_INVALID` | Errore di costruzione o configurazione. Nessuna conclusione sulla vita della persona. |
 
 Contare soluzioni illegali, falsi impossibili, spostamenti evitabili, persone coinvolte, distanza e numero dei cambi, rispetto delle priorità, tempo alla prima soluzione valida e quota di piani divenuti obsoleti prima del commit. Se la differenza nasce dal pretaglio delle finestre rivedere la formulazione. Se il limite rimane a parità di semantica, H26 indica quando considerare un altro motore.
+
+La [prova di stabilità](../../../workstreams/44-implementation-plan/registro.md#stabilita-concorrente) separa l’ottimo nel problema iniziale dalla validità al momento della scrittura. Le misure si riferiscono alla popolazione di prova definita nel registro.
 
 <a id="c25-08"></a>
 

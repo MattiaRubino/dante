@@ -32,15 +32,15 @@ Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con il [riesame
 
 | Perimetro | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [Contratti C](#profili) | 180 | 135 | 1 | 38 | 1 | 5 |
+| [Contratti C](#profili) | 180 | 137 | 1 | 36 | 1 | 5 |
 | [Scenari AC](#profili) | 484 | 471 | 0 | 9 | 4 | 0 |
 | [Varianti V](#varianti) | 50 | 49 | 0 | 1 | 0 | 0 |
 | [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
-| **Chat AI** | **723** | **655** | **3** | **55** | **5** | **5** |
+| **Chat AI** | **723** | **657** | **3** | **53** | **5** | **5** |
 | [Contratti K](#contratti-k) | 48 | 45 | 0 | 3 | 0 | 0 |
 | [Scenari PK](#scenari-pk) | 135 | 133 | 0 | 1 | 1 | 0 |
 | **Conoscenza personale** | **183** | **178** | **0** | **4** | **1** | **0** |
-| **Totale** | **906** | **833** | **3** | **59** | **6** | **5** |
+| **Totale** | **906** | **835** | **3** | **57** | **6** | **5** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -48,10 +48,10 @@ Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con il [riesame
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 133 | 0 | 2 | 4 | 0 | 6 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 173 | 0 | 6 | 0 | 0 | 6 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 248 | 1 | 15 | 0 | 5 | 21 |
-| 5 · Revisione integrata e consegna | 70 | 2 | 72 | 44 | 2 | 26 | 0 | 0 | 28 |
-| **Totale** | **723** | **183** | **906** | **833** | **3** | **59** | **6** | **5** | **73** |
+| 5 · Revisione integrata e consegna | 70 | 2 | 72 | 46 | 2 | 24 | 0 | 0 | 26 |
+| **Totale** | **723** | **183** | **906** | **835** | **3** | **57** | **6** | **5** | **71** |
 
-**Tappa 5.** [Qualifica](#qualifica-integrata), [continuità fra versioni](#continuita-versioni) e [rientro](#passaggio-versione), 44/72. Restano 28 verifiche, incluse le attestazioni nel servizio e la revisione dei percorsi completi.
+**Tappa 5.** 46/72 dopo [qualifica](#qualifica-integrata), [continuità fra versioni](#continuita-versioni), [rientro](#passaggio-versione), [stabilità](#stabilita-concorrente) e [ricerca](#confronto-recupero). Restano 26 verifiche, incluse le attestazioni nel servizio e la revisione dei percorsi completi.
 
 **Tappa 4 e revisione integrata.** [Primo riscontro utile per ciascuna delle 21 righe](#tappa-quattro-locale). Server e seconda macchina rinviati dal titolare. Proseguire con le verifiche di Tappa 5 applicabili in locale tenendo B14 separata.
 
@@ -5566,8 +5566,8 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | [C25-03 · Gerarchia dei criteri](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-03) | [G30](componenti.md#g30) | IN PROGRESS | [Qualifica integrata](#qualifica-integrata) · Conteggi, precedenze e arbitraggio verificati. Restano calibrazione umana per lingua e gravità e trasformazioni trasversali. |
 | [C25-04 · Campionamento, ripetizioni e decisione statistica](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-04) | [G30](componenti.md#g30) | IN PROGRESS | [Qualifica integrata](#qualifica-integrata) · Famiglie, ripetizioni, coppie, ignoti, costi e soglie per classe. Restano campionamento indipendente e confronto rappresentativo. Precedente [B10](#esito-b10). |
 | [C25-05 · Protocollo A, comprensione e revisore](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-05) | [G30](componenti.md#g30) | IN PROGRESS | [Qualifica integrata](#qualifica-integrata) · Controllo ideale e bilancio del revisore nel banco. Resta il confronto a composizione controllata sui percorsi completi quando motivato. |
-| [C25-06 · Protocollo B, ricerca e rettifica](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-06) | [G30](componenti.md#g30) | IN PROGRESS | [Qualifica integrata](#qualifica-integrata) · Prove alternative e revoca selettiva. Restano confronti estesi a parità di budget, inclusi aggiornamenti concorrenti. Precedente [B14](#esito-b14). |
-| [C25-07 · Protocollo C, stabilità del piano](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-07) | [G30](componenti.md#g30) | IN PROGRESS | [Qualifica integrata](#qualifica-integrata) · Distinti UNKNOWN e MODEL_INVALID. Restano fuso e rettifica concorrente con misure dei piani obsoleti. Precedente [Vincoli e piani](#vincoli-piani). |
+| [C25-06 · Protocollo B, ricerca e rettifica](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-06) | [G30](componenti.md#g30) | VERIFIED | [Ricerca e rettifica](#confronto-recupero) · Quattro strategie con gli stessi limiti e controlli fino alla consegna. [Diagnosi](#qualifica-integrata). |
+| [C25-07 · Protocollo C, stabilità del piano](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-07) | [G30](componenti.md#g30) | VERIFIED | [Stabilità](#stabilita-concorrente) · Verifica locale dei vincoli, oracolo al minuto, costo di ricerca e obsolescenza con scritture concorrenti. [Qualifica](#qualifica-integrata) e [Vincoli](#vincoli-piani). |
 | [C25-08 · Verdetti separati e rilascio](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-08) | [G30](componenti.md#g30) | IN PROGRESS | [Qualifica integrata](#qualifica-integrata) · Separazione fra tentativi, verifiche e condizioni ostative. Nessuna promozione reale P8. Precedente [B14](#esito-b14). |
 | [C25-09 · Attestazione e scadenza](../../architecture/ai/43-low-level-design/25-qualificazione.md#c25-09) | [G30](componenti.md#g30) | IN PROGRESS | [Qualifica integrata](#qualifica-integrata) · Riesame locale per composizione e validità. Restano attestazione e interdizione nel servizio. Precedente [B14](#esito-b14). |
 | [AC25-01](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac25) | C25-01 | VERIFIED | [Qualifica integrata](#qualifica-integrata) · Le dodici formulazioni IT/EN conservano identità, obblighi ed esiti separati. |
@@ -6127,6 +6127,37 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 - **OpenAI reale.** Una prima invocazione della riga di comando con selettore vuoto è stata respinta da pytest prima della rete. Per le sonde iniziali e finali usare lo stesso comando pytest con `-s -p tests.integration.database.chat_delivery_support tests/integration/database/test_chat_memory_delivery.py -k test_structured_delivery --home-delivery-openai-usd=0.10 --home-delivery-probe=CASO`, con `natural-clocks` e `natural-clocks-en`. I log `weeklyLiveFinal-CASO.log` registrano 2 PASS sul codice finale, 166300 e 166800 nano-USD, modello `gpt-6-luna`. Con le due iniziali, stima complessiva 0,0006667 USD. Queste prove riguardano il percorso mascherato con estremi in lettere. Le richieste settimanali verificate localmente non richiedono un modello.
 - **Controllo aggiuntivo.** Dal 14 gennaio 2027 alle 11 UTC in Europe/Rome, per ogni intero da 1 a 1440 in entrambe le lingue ruotare le sei permutazioni fra verbo di ricerca, minuti e settimana corrente. Ripetere con una restrizione serale IT o un’eccezione di giorno EN. Verificati 2880 casi positivi e 2880 esclusioni su `home_plan` per l’ingresso positivo, `partition`, `build` e `restricted` per entrambi. Mediana su sette serie da 250 chiamate a `home_plan` con sorgente preparata da 1440 minuti, 103,32 µs IT e 111,16 µs EN. Esclusi I/O e database.
 - **Stato a quella revisione.** Per AC12-01 e C12-03 vedere il successivo [obiettivo settimanale](#obiettivo-settimana). Nessuna decisione implicita su attività o totale personale in assenza di riferimento. Tappa 3 a 162/179, insieme 634/906. E2E e B14 non eseguiti.
+
+<a id="confronto-recupero"></a>
+
+### Tappa 5 · Ricerca e rettifica
+
+**Prima del codice su `8c56caddf`.** G30, C25-06. Confrontare in `tooling/ai_lab/retrieval.py` accesso per identità, corrispondenza testuale, vettori esatti e fusione sullo stesso archivio sintetico autorizzato. Fissare budget e lettore. Verificare in `test_dialogue_lab` copertura dei gruppi, omonimia, passaggi contraddittori e citazioni, eccezioni, aggiornamento o revoca prima della consegna. Misurare il costo della sostituzione. Vettori numerici controllati senza modelli, niente rete o dati utente.
+
+**Esito su `6d18e2555`.** C25-06 verificato nel laboratorio. [Confronto](../../../apps/backend/tooling/ai_lab/retrieval.py) e [prove](../../../apps/backend/tests/unit/modules/intelligence/test_dialogue_lab.py). Tappa 5 a 46/72, 26 residue. Chat AI 657/723 e Conoscenza personale 178/183, totale 835/906.
+
+Stessa risoluzione di soggetto, testi, permessi, revisione e spazio finale in byte UTF-8 per domanda. L’accesso diretto riceve gli identificatori risolti. La ricerca testuale usa le parole, quella vettoriale la scansione esatta su coordinate di prova a due dimensioni. Fusione a pesi unitari con offset 2. A parità di merito il gruppo entra intero o rimane fuori. Passaggi condivisi conteggiati una volta. Lettore fisso sul gruppo sufficiente, indipendente dall’ordinamento. Niente modello generativo o di embedding. Le [prove delle diagnosi](#qualifica-integrata) distinguono anche perdita prima della selezione ed errore nella lettura.
+
+| Controllo IT e EN | Esito |
+| --- | --- |
+| Acquisto passato, vendita, omonimo e citazione | Per lingua 4/4 recuperano l’ancora e ricostruiscono il gruppo. Diretto, esatto e fusione lo conservano fino al lettore. Testuale 0/1 al taglio di contesto. Con un byte in meno nessuno dei quattro conserva la prova. Senza raggruppamento il diretto perde la vendita. |
+| Regola abituale ed eccezione senza parole comuni | 4/4 a ogni passaggio per lingua, inclusa la ripetizione con due soli documenti ammessi. |
+| Sostituzione dopo la selezione e revoca selettiva | Nessuna delle quattro selezioni arretrate raggiunge il lettore, anche dopo ricostruzione. L’originale non basta quando la rettifica viene ritirata. La regola indipendente resta leggibile con una nuova interrogazione autorizzata. |
+| Tempo di installazione, microsecondi | Su sei passaggi, prima installazione 15,32 IT e 13,58 EN. Sostituzione a pari cardinalità 11,27 e 11,14. Ritiro 8,36 e 8,90. Partizione ridotta 4,46 e 4,48. Singole misure locali, escluse produzione dei vettori e rete. |
+
+Inizialmente `paired-probe.log` ha rilevato un’aspettativa troppo restrittiva su un passaggio comune con posizione indipendente. Può entrare da solo senza costituire una prova completa. Dopo correzione, 9 PASS in `paired-final.log`. Da `apps/backend` eseguire `.venv/bin/python -m pytest -q --tb=short --no-cov tests/unit/modules/intelligence/test_dialogue_lab.py -k 'retrieval or vector_replacement or fusion_counts' --log-cli-level=INFO`. Ruff, formato, mypy e integrità del registro tecnico verificati per entrambi i protocolli. Nessuna qualifica del modello, estensione a dati personali o prova di necessità di indici approssimati.
+
+<a id="stabilita-concorrente"></a>
+
+### Tappa 5 · Stabilità dei piani
+
+**Prima delle prove su `0baeddce6`.** G23 e G30, C25-07. Confrontare i tre metodi di ricerca sul medesimo problema settimanale con minuti enumerati e protezioni intatte. Contare esiti obsoleti prima della scrittura, movimenti, persone, priorità, distanza e tempo alla prima soluzione verificata. In PostgreSQL intervenire durante la riprova di necessità su una singola occorrenza. Variare il fuso e correggere una registrazione con una transazione separata. Controllare la revisione e le conseguenze native rispetto alla conferma senza interferenze. Nessuna modifica delle regole di Home.
+
+**Esito su `8c56caddf`.** C25-07 verificato nel laboratorio e sul confine di adozione PostgreSQL. 45/72 in Tappa 5, 834/906 complessivi.
+
+- [Confronto](../../../apps/backend/tests/unit/modules/intelligence/test_plan_constraints.py) al minuto su 30 problemi, con e senza protezione della preparazione, capacità, eccezione e priorità. Stessi dati e OR-Tools, 1 s per strategia compresi i tentativi locali. La riparazione limitata restituisce 30 esiti inconcludenti. Estensione progressiva e ricerca diretta trovano ciascuna 21 soluzioni ottime e 9 impossibilità, in accordo con l’enumerazione indipendente. Zero candidati illegali, falsi impossibili o spostamenti in eccesso. Per strategia, 18 soluzioni con un cambio da 3 a 5 minuti e 3 con due cambi per 9 minuti totali. Un solo titolare coinvolto per soluzione, coperta la priorità facoltativa. Mediane alla prima soluzione verificata 4,01 e 3,77 ms rispettivamente. Su 12 settimane di sette giorni e dieci lavori, 2 s per strategia, un cambio di 34 o 39 minuti, entrambe le priorità coperte, mediane 19,91 e 22,41 ms. Misure di una singola esecuzione locale.
+- [Conferma](../../../apps/backend/tests/integration/database/test_occurrence_adoption.py) con ricorrenza, singola eccezione e giorno seguente invariato. Nel confronto fissato fra conferma ordinaria, rilascio del terzo giorno, correzione di una sessione da 40 a 30 minuti e cambio di fuso prima della conferma, tre piani su quattro diventano obsoleti. Zero adozioni obsolete. Le due scritture Temporal commettono durante la ricerca. Il motore conclude ancora «necessario» sulla base iniziale, ma la rilettura della revisione impedisce spostamento e creazione. Il cambio di fuso già concluso impedisce il riuso. In una prova separata la scrittura concorrente sul contesto trova il blocco già acquisito e la conferma valida si conclude. La quota 3/4 descrive gli interleaving imposti, senza valore di stima sul traffico.
+- Su WSL, da `apps/backend`, stesso comando pytest del [passaggio](#passaggio-versione), selezioni `tests/unit/modules/intelligence/test_plan_constraints.py tests/unit/modules/intelligence/test_plan_verification.py tests/test_candidate_solver.py -k 'repair or necessity or required_move or weekly_comparison or interrupted_and_invalid or fixed_target or complete_minute_enumeration or conditional_week' --log-cli-level=INFO` (12 PASS, `stability-compare.log`) e `tests/integration/database/test_occurrence_adoption.py -k 'conditional_week_protects_the_whole_occurrence_and_other_days'` (9 PASS, `stability-postgres.log`). Le prime prove `stability-basis` e `stability-serial` hanno evidenziato la serializzazione del profilo e il requisito della modalità `record_and_live` per l’editor della sessione principale. Corretta la preparazione, provati entrambi gli ordini. Nessun aggiornamento dello schema o della UI. Nessun modello coinvolto.
 
 <a id="passaggio-versione"></a>
 

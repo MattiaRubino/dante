@@ -825,6 +825,8 @@ Ottimizzazione con opzioni, controllo indipendente e confronto di stabilità e c
 
 ## 23 · Piani e comandi di dominio · REFACTOR
 
+Per la [stabilità dei piani](registro.md#stabilita-concorrente), distinguere la riprova del motore dal controllo finale della revisione e del fuso.
+
 [Confronto per famiglia](registro.md#letture-comparabili) · G19. `intelligence/application/adaptation_review.py` controlla ogni coppia e distingue le esclusioni. [Indice](registro.md#indice-riconciliazione) · `memory/identity_decisions.py` rilegge mandato, popolazione e indice. `memory/source_identity.py` separa attribuzione ed episodio comune. [Attenzione](registro.md#ripresa-attenzione) · G20/G25/G28. `watches/attention_recovery.py` confronta registri e cursori isolati. `attention_budget.py` condivide l’identità dell’esito. `suggestions.py` raggruppa le riletture. `opportunities.py` distingue gli scarti per riga dai conflitti fra occasioni.
 
 [Provenienza](registro.md#origini-scoperta) · G19/G28. `attention.DiscoveryBasis` verifica le ascendenze. `watches/opportunities.py` confronta le dichiarazioni dopo l’applicazione del metodo e prima dell’arbitraggio. [Recupero](registro.md#ripresa-piano) · G20/G25. `watches/receipts.py` lega l’identità della ricevuta agli intervalli. `watches/recovery.py` controlla la copia isolata delle due famiglie.
@@ -1123,6 +1125,8 @@ Trasporto modello e login esterno esistono. Nessuno dei due dimostra sincronizza
 <a id="g30"></a>
 
 ## 30 · Qualificazione e laboratorio · ADAPT
+
+Per i protocolli B e C confrontare le [strategie di ricerca](registro.md#confronto-recupero) e i [piani](registro.md#stabilita-concorrente) a parità di limiti sul medesimo problema.
 
 [Passaggio di versione](registro.md#passaggio-versione) · Il gateway accetta solo osservazioni inerti prima del confronto fra profili. Costo, permessi, copertura e trasferimenti incerti restano distinti.
 
