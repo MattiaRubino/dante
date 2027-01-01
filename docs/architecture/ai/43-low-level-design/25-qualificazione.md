@@ -4,6 +4,8 @@
 
 **22 dicembre 2026 · Specifica.** Piano di evidenze da applicare in futuro. Non attiva esecuzioni, raccolta di chat, traffico parallelo o chiamate di qualifica. Vale lo [standard del progetto](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/docs/development/testing-standard.md#L11-L24) per tutto ciò che entrerà nel codice.
 
+**Applicazione sul candidato.** Il [laboratorio locale](../../../../tooling/ai-evals/README.md#recorded-evaluations-and-qualification) distingue un tentativo nuovo dalla rivalutazione di una risposta conservata. La [matrice delle verifiche](../../../workstreams/44-implementation-plan/registro.md#qualifica-integrata) indica osservatori, controesempi, comandi e limiti. Le prove sintetiche del valutatore non autorizzano la promozione di un modello.
+
 <a id="c25-01"></a>
 
 ## C25-01 · Inventario e riduzione delle duplicazioni

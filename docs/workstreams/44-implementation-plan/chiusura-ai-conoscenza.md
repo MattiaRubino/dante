@@ -408,6 +408,12 @@ Per le [prove di consegna e di misura](registro.md#ritiro-finestre) distinguere 
 
 Per [PK127–133](registro.md#serie-ricostruzione) separare recupero della ricevuta, ricalcolo richiesto e salvataggio personale. Ripetere la lettura dopo salto, spostamento, sostituzione del segmento e perdita dell’ultima fonte. Verificare anche la disponibilità condivisa di eventi e routine prima dello spostamento. Il caso di derivazione persistente di PK123 rimane separato.
 
+### Come riunire le prove della Tappa 5
+
+Per la [qualifica integrata](registro.md#qualifica-integrata) usare la stessa composizione per riscontri tecnici e risultati di confronto. Definire prima storie indipendenti, varianti, classi obbligatorie e finestre ritardate. Una parafrasi conserva la propria asserzione. Una traduzione non aggiunge una storia indipendente. Per riesaminare una risposta già registrata seguire il [laboratorio](../../../tooling/ai-evals/README.md#recorded-evaluations-and-qualification). Per una nuova esecuzione reale occorrono il perimetro e il budget ammessi. Un rapporto rivalutato non misura una nuova versione del modello.
+
+Per C26-02/03 seguire il significato originario fino a rientro, ripresa e ultima lettura permessa. Verificare chi può leggere, riscrivere o avviare una conseguenza e cosa succede se un vecchio lettore perde una condizione. Registrare separatamente il diniego prima del trasferimento, il seguito già dovuto e la compatibilità fra versioni. Il riesame non avvia la validazione globale.
+
 <a id="prove-congiunte-tappa-4"></a>
 
 ### Come riunire le prove della Tappa 4

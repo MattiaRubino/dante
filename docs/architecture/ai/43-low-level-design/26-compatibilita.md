@@ -4,6 +4,8 @@
 
 **22 dicembre 2026 · Specifica.** Contratti di compatibilità per introdurre una nuova combinazione senza cambiare il significato delle operazioni accettate. Le sigle V1 e V2 seguenti sono esempi locali. Sono distinte dalle versioni effettive della configurazione del candidato.
 
+**Applicazione sul candidato.** Nella [selezione di Home](../../../../apps/backend/src/dante/modules/intelligence/home_gateway.py) verificare l’appartenenza ai profili ammessi prima di usare i campi di una destinazione. Gli obblighi con finestra richiedono osservazione continua sull’intero intervallo trascorso, confrontando gli istanti in UTC. [Prove locali e limiti](../../../workstreams/44-implementation-plan/registro.md#qualifica-integrata) per regione, versione, rientro e finestre ritardate.
+
 <a id="c26-01"></a>
 
 ## C26-01 · Manifesto della composizione effettiva

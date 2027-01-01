@@ -1018,6 +1018,8 @@ Identità del turno locale, proposta e ricevuta testuale sul turno. Cancellazion
 
 **Perimetro** — `platform/observability/, bootstrap/lifespan.py, I/contracts/{resource,evidence}.py, I/ports/{runtime_evidence,resource_control}.py, infra/uat/, compose, tooling/uat.sh`
 
+**C26-07.** Il [controllo per obbligo e finestra](../../../apps/backend/src/dante/modules/intelligence/application/gateway.py) precede il confronto dei profili di Home. [Prova di copertura temporale](registro.md#qualifica-integrata) con ora ripetuta. Distribuzione progressiva ancora aperta.
+
 Tracce e protezioni di piattaforma, limiti locali, lock e riserve. Nessun inventario unico delle risorse disponibili per incarico e controllo.
 
 **Intervento** — Ammissione equa tra processi, risorse riservate ai controlli e ultimo avvio utile. Distinguere fasi e denominatori per clausola, ritardo e consumo. Esportazione a elenco chiuso.
@@ -1109,6 +1111,8 @@ Trasporto modello e login esterno esistono. Nessuno dei due dimostra sincronizza
 [H21](../../architecture/ai/43-low-level-design/profili-operativi.md#h21) · [H22](../../architecture/ai/43-low-level-design/profili-operativi.md#h22) · [H23](../../architecture/ai/43-low-level-design/profili-operativi.md#h23) · [H25](../../architecture/ai/43-low-level-design/profili-operativi.md#h25) · [H26](../../architecture/ai/43-low-level-design/profili-operativi.md#h26) · [B04](blocchi.md#b04) · [B10](blocchi.md#b10) · [B14](blocchi.md#b14)
 
 **Perimetro** — `tooling/ai-evals/, apps/backend/tooling/ai_lab/, config/intelligence/lab/, tests, docs/development/test-case-registry.json`
+
+[Qualifica integrata](registro.md#qualifica-integrata) con [varianti e rivalutazione](../../../tooling/ai-evals/qualification.py), [campioni e decisioni](../../../tooling/ai-evals/evaluation_population.py) e [ricerca](../../../apps/backend/tooling/ai_lab/retrieval.py). I risultati raccolti possono fermare una valutazione. Non abilitano una destinazione.
 
 Fixture sintetiche, mock, routing, strumenti di costo, corpus e prove di confine. Qualificazione storica limitata alle rispettive versioni.
 
