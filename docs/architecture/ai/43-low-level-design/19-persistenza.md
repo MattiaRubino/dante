@@ -151,6 +151,8 @@ Chiave minima di una cache privata composta da ambito autorizzativo, soggetto, c
 
 **Impostazioni dei suggerimenti.** Sul [cambio del tema](../../../../apps/backend/src/dante/modules/watches/suggestions.py) acquisire sotto il blocco del titolare la riga del tema e quelle di tutte le origini con una sola lettura per account, persona, tipo e insieme di chiavi. Includere anche le origini da disattivare. Controllare ancora la versione richiesta prima di preparare le modifiche, poi completare la scrittura di tutte le righe prima di convalidare l’abilitazione. [Confronto delle letture](../../../workstreams/44-implementation-plan/registro.md#tempo-superfici-private).
 
+**Primo evento e stime del piano.** Per le [collocazioni correnti](../../../../apps/backend/src/dante/modules/temporal/availability_sources.py) il [legame iniziale](../../../database/dictionary/tables/event_recurring_seed.json) è unico per evento originario e per sorgente. Rendere esplicita al pianificatore la cardinalità massima di uno a ciascuno dei due passaggi autorizzati. Lasciare nel risultato gli eventi senza legame e quelli storici in attesa di riparazione. Questo limite non si applica al numero di collocazioni per occorrenza. [Piani e confronti](../../../workstreams/44-implementation-plan/registro.md#carico-servizi-locali) anche dopo l’aggiornamento delle statistiche.
+
 <a id="c19-07"></a>
 
 ## C19-07 · Proiezioni e ricostruzione verificabile

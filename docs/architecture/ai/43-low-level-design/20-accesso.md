@@ -71,6 +71,8 @@ Un diniego su e2 già necessario al momento dell’ammissione impedisce e1 se e2
 
 **Avvisi privati e proposte.** Se la concessione dipende dagli orologi del servizio e della base, [verificarli insieme](../../../../apps/backend/src/dante/modules/watches/authority.py) anche dopo le attese. Per elenco e contatore ripetere una verifica comune per epoca, poi verificare la visibilità di ogni scheda con il permesso specifico. Per le [ricevute degli spostamenti](../../../../apps/backend/src/dante/modules/chat/move_receipt.py) controllare la sessione dopo il conteggio e le scritture di consegna e apertura. Una sessione scaduta non autorizza quel passaggio e non annulla lo spostamento già confermato.
 
+**Agenda con snapshot fisso.** Nel [lettore protetto](../../../../apps/backend/src/dante/modules/temporal/availability.py) la riga dell’agenda non intercetta da sola le modifiche a identità e accesso. Dopo l’ammissione, in REPEATABLE READ e SERIALIZABLE usare anche il [blocco dell’account](../../../database/dictionary/routines/acquire_account_security_lock.json) e, per la richiesta interattiva, quello della sessione corrispondente. Una modifica successiva allo snapshot richiede l’annullamento della transazione e una nuova valutazione nei limiti del [protocollo temporale](protezione-temporale.md). In READ COMMITTED conservare la rivalidazione a ogni passaggio e la possibilità di revoca prima della consegna. L’incarico autonomo conserva la propria prova di autorizzazione. [Casi di concorrenza sul candidato](../../../workstreams/44-implementation-plan/registro.md#carico-servizi-locali).
+
 <a id="c20-03"></a>
 
 ## C20-03 · Classificazione e propagazione ai derivati
