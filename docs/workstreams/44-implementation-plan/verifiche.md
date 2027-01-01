@@ -53,6 +53,8 @@ Applicare lo [standard di copertura](../../development/testing-standard.md#rule-
 
 Per i casi temporali ripetere dove pertinente in fusi diversi e ai confini DST. Per i casi conversazionali verificare le forme IT/EN con citazione, rettifica e frase riportata. Una sessione simulata non dimostra l’esito su database reale. Le prove esterne su provider, UAT, ripristino o hardware richiedono il rispettivo ambiente autorizzato.
 
+**Prove di sviluppo successive per C–F.** Per ripetere i [percorsi locali](registro.md#percorsi-locali) usare la stessa base migrata, due lavoratori distinti, gli ordini inversi di cancellazione e pubblicazione, entrambe le origini della durata e il limite civile dell’eccezione. Per il piano verificare il contenuto della nuova conferma a bersaglio fermo e le due collocazioni originarie. Per il costo tenere fissi tentativo e invocazione fra i canali e ricontrollare il saldo dopo il ritorno della prova superata. Le righe storiche sotto conservano il perimetro del primo B14. La riunione finale A–I attende ancora il via.
+
 <a id="percorsi-b14"></a>
 
 ### B14 · Riscontri sulla revisione precedente `4728a8d87`

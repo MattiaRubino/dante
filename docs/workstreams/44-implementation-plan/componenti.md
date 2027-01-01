@@ -509,6 +509,8 @@ Per la [lettura congiunta](registro.md#letture-perimetro), `integrations/availab
 
 ## 11 · Derivati, ricerca delle prove e indice · NEW
 
+[Percorsi locali](registro.md#percorsi-locali) · D · Dopo la ricostruzione verificare separatamente il valore e la sua fonte. Un sostegno con radice ritirata non spiega la rettifica.
+
 G11 conserva l’origine delle decisioni obbligate o automatiche anche quando cambia lo stimatore. [Verifica fra versioni](registro.md#continuita-versioni).
 
 [H08](../../architecture/ai/43-low-level-design/profili-operativi.md#h08) · [H09](../../architecture/ai/43-low-level-design/profili-operativi.md#h09) · [H10](../../architecture/ai/43-low-level-design/profili-operativi.md#h10) · [H19](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [H24](../../architecture/ai/43-low-level-design/profili-operativi.md#h24) · [B09](blocchi.md#b09)
@@ -566,6 +568,8 @@ La logica della chat seleziona ruoli concreti, istanzia ModelAccessRuntime e usa
 <a id="g14"></a>
 
 ## 14 · Configurazione e destinazioni · ADAPT
+
+[Percorsi locali](registro.md#percorsi-locali) · F · Verificare che due canali concorrenti riconcilino una sola prova sul tentativo originario, anche dopo il ritiro della chat.
 
 [Composizione Home](../../../apps/backend/src/dante/modules/intelligence/home_gateway.py). I ruoli e il limite di proiezione derivano dalla composizione qualificata. Il catalogo corrente deve corrispondere sia all’ammissione sia all’invio. [Ritiro totale o parziale](registro.md#continuita-versioni).
 
@@ -753,6 +757,8 @@ Scelta numerata e fatti di esecuzione non provano libertà o presentazione di tu
 
 ## 20 · Incarichi, pubblicazione e continuazione · NEW
 
+[Percorsi locali](registro.md#percorsi-locali) · C · Ricontrollare la stessa griglia con due lavoratori, un ritardo e una variazione del termine prima dell’arresto.
+
 [Storici e periodi](registro.md#basi-piani) · H05 conserva il proprio contratto di campionamento. Per le verifiche di C14-01/02 il motore G28 accetta una sequenza certificata e un confine civile esplicito. [Ripresa locale](registro.md#fonti-settimana) · Il lettore iniettato attesta la sequenza. PostgreSQL conserva il prefisso verificato di ciascun flusso. Restano esterni il calendario di esecuzione e il collegamento a fonti remote.
 
 [H05](../../architecture/ai/43-low-level-design/profili-operativi.md#h05) · [H14](../../architecture/ai/43-low-level-design/profili-operativi.md#h14) · [H16](../../architecture/ai/43-low-level-design/profili-operativi.md#h16) · [H19](../../architecture/ai/43-low-level-design/profili-operativi.md#h19) · [H24](../../architecture/ai/43-low-level-design/profili-operativi.md#h24) · [B05](blocchi.md#b05) · [B07](blocchi.md#b07)
@@ -826,6 +832,8 @@ Ottimizzazione con opzioni, controllo indipendente e confronto di stabilità e c
 <a id="g23"></a>
 
 ## 23 · Piani e comandi di dominio · REFACTOR
+
+[Percorsi locali](registro.md#percorsi-locali) · E · Accettare la nuova alternativa solo con la vista corrente. Ricontrollare il giorno liberato, le altre occorrenze e la ricevuta.
 
 Per la [stabilità dei piani](registro.md#stabilita-concorrente), distinguere la riprova del motore dal controllo finale della revisione e del fuso.
 
@@ -937,6 +945,8 @@ Ticket, Bundle, conferma su ramo e revisione, transazione serializzabile, passi 
 
 ## 24 · Storia PostgreSQL e mappature · KEEP
 
+[Percorsi locali](registro.md#percorsi-locali) · C26-02 · Per il rientro provare ogni formato raggiungibile, inclusa la conservazione dei vincoli alla riscrittura.
+
 [Passaggio di versione](registro.md#passaggio-versione) · Pregresso 217 e passaggio a 253 con effetto nativo, ricevuta V1, ritiro e indice ricostruito.
 
 [Lettore delle occorrenze](../../../apps/backend/src/dante/modules/chat/occurrence_move.py) e [piani settimanali](../../../apps/backend/src/dante/modules/chat/week.py). Confronto semantico separato dai byte che identificano la conferma. [Matrice locale](registro.md#continuita-versioni).
@@ -960,6 +970,8 @@ Quattro revisioni in catena con grant mirati. Cursori, turni, tentativi e prefer
 <a id="g25"></a>
 
 ## 25 · Ricevute autonome, epoche e barriera · NEW
+
+[Percorsi locali](registro.md#percorsi-locali) · C26-03 · Conservare il riferimento originario dei lavori. Per le uscite possibili resta solo la riconciliazione.
 
 [Passaggio di versione](registro.md#passaggio-versione) · V30 e V50 separano autorità sulla pubblicazione, assegnazione e fatto economico tardivo.
 
@@ -1029,6 +1041,8 @@ Identità del turno locale, proposta e ricevuta testuale sul turno. Cancellazion
 <a id="g26"></a>
 
 ## 26 · Capacità, diagnosi e infrastruttura · REFACTOR
+
+[Percorsi locali](registro.md#percorsi-locali) · C26-07 · Riesame locale per assegnazione indivisibile, intervalli coperti e arresto anche durante la selezione.
 
 [Passaggio di versione](registro.md#passaggio-versione) · Il [controllo di rientro](transizione.md#controllo-rientro) confronta inventario e riscontro per oggetto. Nessuna decisione ricavata dal silenzio del servizio.
 
@@ -1127,6 +1141,8 @@ Trasporto modello e login esterno esistono. Nessuno dei due dimostra sincronizza
 <a id="g30"></a>
 
 ## 30 · Qualificazione e laboratorio · ADAPT
+
+[Percorsi locali](registro.md#percorsi-locali) · Distinguere il riscontro PostgreSQL su C–F dalla ricomposizione globale A–I.
 
 Per i protocolli B e C confrontare le [strategie di ricerca](registro.md#confronto-recupero) e i [piani](registro.md#stabilita-concorrente) a parità di limiti sul medesimo problema.
 

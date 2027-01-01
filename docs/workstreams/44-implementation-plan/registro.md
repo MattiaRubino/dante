@@ -35,12 +35,12 @@ Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con il [riesame
 | [Contratti C](#profili) | 180 | 137 | 1 | 36 | 1 | 5 |
 | [Scenari AC](#profili) | 484 | 473 | 0 | 7 | 4 | 0 |
 | [Varianti V](#varianti) | 50 | 49 | 0 | 1 | 0 | 0 |
-| [Percorsi A–I](#percorsi) | 9 | 0 | 2 | 7 | 0 | 0 |
-| **Chat AI** | **723** | **659** | **3** | **51** | **5** | **5** |
+| [Percorsi A–I](#percorsi) | 9 | 4 | 0 | 5 | 0 | 0 |
+| **Chat AI** | **723** | **663** | **1** | **49** | **5** | **5** |
 | [Contratti K](#contratti-k) | 48 | 45 | 0 | 3 | 0 | 0 |
 | [Scenari PK](#scenari-pk) | 135 | 133 | 0 | 1 | 1 | 0 |
 | **Conoscenza personale** | **183** | **178** | **0** | **4** | **1** | **0** |
-| **Totale** | **906** | **837** | **3** | **55** | **6** | **5** |
+| **Totale** | **906** | **841** | **1** | **53** | **6** | **5** |
 
 | Tappa principale | AI | K + PK | Totale | VERIFIED | IMPLEMENTED | IN PROGRESS | TODO | BLOCKED | Da verificare |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -48,10 +48,10 @@ Censimento iniziale sul candidato locale `dff48dac7`, aggiornato con il [riesame
 | 2 · Agenda, sessioni e letture | 91 | 48 | 139 | 133 | 0 | 2 | 4 | 0 | 6 |
 | 3 · Fonti, apprendimento e proposte | 109 | 70 | 179 | 173 | 0 | 6 | 0 | 0 | 6 |
 | 4 · Sicurezza, esecuzione e ripristino | 248 | 21 | 269 | 248 | 1 | 15 | 0 | 5 | 21 |
-| 5 · Revisione integrata e consegna | 70 | 2 | 72 | 48 | 2 | 22 | 0 | 0 | 24 |
-| **Totale** | **723** | **183** | **906** | **837** | **3** | **55** | **6** | **5** | **69** |
+| 5 · Revisione integrata e consegna | 70 | 2 | 72 | 52 | 0 | 20 | 0 | 0 | 20 |
+| **Totale** | **723** | **183** | **906** | **841** | **1** | **53** | **6** | **5** | **65** |
 
-**Tappa 5.** 48/72 dopo [qualifica](#qualifica-integrata), [continuità fra versioni](#continuita-versioni), [rientro](#passaggio-versione), [stabilità](#stabilita-concorrente), [ricerca](#confronto-recupero) e [trasporto](#qualifica-trasporto). Restano 24 verifiche, incluse le attestazioni dell’intera composizione e la revisione dei percorsi completi.
+**Tappa 5.** 52/72 dopo [qualifica](#qualifica-integrata), [continuità fra versioni](#continuita-versioni), [rientro](#passaggio-versione), [stabilità](#stabilita-concorrente), [ricerca](#confronto-recupero), [trasporto](#qualifica-trasporto) e [percorsi locali C–F](#percorsi-locali). Restano 20 verifiche, sette contratti C25, otto C26 e cinque percorsi A, B, G, H, I. Validazione globale B14 in attesa del via.
 
 **Tappa 4 e revisione integrata.** [Primo riscontro utile per ciascuna delle 21 righe](#tappa-quattro-locale). Server e seconda macchina rinviati dal titolare. Proseguire con le verifiche di Tappa 5 applicabili in locale tenendo B14 separata.
 
@@ -5600,12 +5600,12 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 | Contratto o caso | Gruppi o contratti collegati | Stato | Blocco, evidenza o residuo |
 |---|---|---|---|
 | [C26-01 · Manifesto della composizione effettiva](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-01) | [G30](componenti.md#g30) | IN PROGRESS | [B14](#esito-b14) · `test_route_config` e sonda sui quattro documenti. Attestazione della composizione distribuita esclusa. [Availability 10 e ricevute storiche](#orari-lettere) [Titolo](#titolo-vincolato) [Durate e parti](#durate-e-parti) |
-| [C26-02 · Matrice produttore, consumatore e significato](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-02) | [G24](componenti.md#g24) | IN PROGRESS | [B05](#esito-b05) · Lettori storici, formato e generazione verificati localmente. Distribuzione e dismissione escluse in [B14](transizione.md#uscita-b14). [Continuità](#continuita-versioni) · Matrice locale dei lettori. |
-| [C26-03 · Incidenza della modifica sui lavori avviati](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-03) | [G25](componenti.md#g25) | IN PROGRESS | [B14](#esito-b14) · V48 e V50. Nessun nuovo effetto per cambio generazione o schema. Sostituzione del binario esclusa. [Continuità](#continuita-versioni) · Ripresa, intento e sostituzione del destinatario. |
+| [C26-02 · Matrice produttore, consumatore e significato](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-02) | [G24](componenti.md#g24) | IN PROGRESS | [B05](#esito-b05) · Lettori storici, formato e generazione verificati localmente. Distribuzione e dismissione escluse in [B14](transizione.md#uscita-b14). [Continuità](#continuita-versioni) · Matrice locale dei lettori. [Controllo locale](#percorsi-locali) · Coppie per formato e conservazione alla riscrittura. Manca il censimento di esercizio. |
+| [C26-03 · Incidenza della modifica sui lavori avviati](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-03) | [G25](componenti.md#g25) | IN PROGRESS | [B14](#esito-b14) · V48 e V50. Nessun nuovo effetto per cambio generazione o schema. Sostituzione del binario esclusa. [Continuità](#continuita-versioni) · Ripresa, intento e sostituzione del destinatario. [Controllo locale](#percorsi-locali) · Vincolo sul seguito per fase e riferimento originario. Manca il trasferimento in esercizio. |
 | [C26-04 · Evoluzione dei dati e rientro](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-04) | [G24](componenti.md#g24) | IN PROGRESS | [B14](#esito-b14) · 217 → 219 con dati, stesso titolare e ritiro. Nessun ritorno a binari precedenti autorizzato. [Continuità](#continuita-versioni) · Rettifiche e partizioni. [Passaggio](#passaggio-versione) · Controllo locale della soglia di rientro. |
 | [C26-05 · Proiezioni, memoria e modelli derivati](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-05) | [G11](componenti.md#g11) | IN PROGRESS | [B14](#esito-b14) · `test_choice_evidence` e reindicizzazione privata. Generazioni distribuite escluse. [Continuità](#continuita-versioni) · Copia arretrata e decisioni obbligate. |
 | [C26-06 · Versioni esterne e destinatari](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-06) | [G14](componenti.md#g14) · [G29](componenti.md#g29) | IN PROGRESS | [B13](#esito-b13) · Profilo e versione esatti. Nessun passaggio automatico di destinatario. Compatibilità fra distribuzioni esclusa in [B14](#esito-b14). [Continuità](#continuita-versioni) · Sorgenti e composizione ritirata. |
-| [C26-07 · Distribuzione progressiva](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-07) | [G26](componenti.md#g26) | IN PROGRESS | [Qualifica integrata](#qualifica-integrata) · Rifiuto per finestra mancante nella valutazione di Home. [Passaggio](#passaggio-versione) · Osservazione inerte e spesa separata. Restano assegnazione stabile e arresto in esercizio. |
+| [C26-07 · Distribuzione progressiva](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-07) | [G26](componenti.md#g26) | IN PROGRESS | [Qualifica integrata](#qualifica-integrata) · Rifiuto per finestra mancante nella valutazione di Home. [Passaggio](#passaggio-versione) · Osservazione inerte e spesa separata. [Controllo locale](#percorsi-locali) · Assegnazione stabile e stop nel riesame di Home. Restano controllo e isolamento in esercizio. |
 | [C26-08 · Dismissione verificabile](../../architecture/ai/43-low-level-design/26-compatibilita.md#c26-08) | [G25](componenti.md#g25) | IN PROGRESS | [B14](#esito-b14) · [Registro di uscita](transizione.md#uscita-b14). Nessuna dismissione senza censimento operativo. [Passaggio](#passaggio-versione) · Inventario e ritiro su due estratti sintetici. |
 | [AC26-01](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-01 | VERIFIED | [Qualifica integrata](#qualifica-integrata) · Rifiuto di chiavi duplicate e versioni booleane negli artefatti su file e confezionati, anche nelle definizioni annidate. Precedente [B14](#esito-b14). |
 | [AC26-02](../../architecture/ai/43-low-level-design/23-26-accettazione.md#ac26) | C26-01 | VERIFIED | [Qualifica integrata](#qualifica-integrata) · Cambio di sola regione con identico nome. Nuova identità, nessuna misura privata o ripresa col profilo precedente. |
@@ -5695,10 +5695,10 @@ I blocchi per profilo sono le sedi di riesame della [matrice](copertura.md). Il 
 |---|---|---|
 | A · Conversazione | IN PROGRESS | [B14 · A](verifiche.md#percorsi-b14) · Ramo e ritiro. Manca la sequenza integrale fra schede. |
 | B · Ricevuta persa | IN PROGRESS | [B14 · B](verifiche.md#percorsi-b14) · Cambio di fuso provato separatamente dal browser. |
-| C · Avviso unico | IMPLEMENTED | [B14 · C](verifiche.md#percorsi-b14) · Monitoraggio privato PostgreSQL con orologio controllato e ordini distinti. |
-| D · Memoria | IN PROGRESS | [B14 · D](verifiche.md#percorsi-b14) · Ritiro e ricostruzione da unire sui sostegni misti. |
-| E · Piano | IN PROGRESS | [B14 · E](verifiche.md#percorsi-b14) · Necessità sintetica distinta dalla conferma nativa. |
-| F · Costo | IMPLEMENTED | [B14 · F](verifiche.md#percorsi-b14) · Importi sintetici, transazioni PostgreSQL e turno ritirato. |
+| C · Avviso unico | VERIFIED | [Prova locale C](#percorsi-locali) · Una griglia con due lavoratori, ritardo e due ordini di stop. [Riesame finale](verifiche.md#percorsi-b14) rinviato. |
+| D · Memoria | VERIFIED | [Prova locale D](#percorsi-locali) · Rettifica e scadenza con origini distinte. Sorvegliare il precedente esito intermittente. [Riesame finale](verifiche.md#percorsi-b14) rinviato. |
+| E · Piano | VERIFIED | [Prova locale E](#percorsi-locali) · Conferma della nuova alternativa a orario originale invariato e blocco su sessione iniziata. [Riesame finale](verifiche.md#percorsi-b14) rinviato. |
+| F · Costo | VERIFIED | [Prova locale F](#percorsi-locali) · Riconciliazione concorrente e rettifica dopo cancellazione con emittente di prova. [Riesame finale](verifiche.md#percorsi-b14) rinviato. |
 | G · Recupero | IN PROGRESS | [B14 · G](verifiche.md#percorsi-b14) · Isolamento della copia locale. Ripristino fisico escluso. |
 | H · Dati e destinatario | IN PROGRESS | [B14 · H](verifiche.md#percorsi-b14) · Isolamento e ricontrollo. Cache distribuite escluse. |
 | I · Qualità e risorse | IN PROGRESS | [B14 · I](verifiche.md#percorsi-b14) · Sostituti senza rete. Confronti reali esclusi. |
@@ -6127,6 +6127,37 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 - **OpenAI reale.** Una prima invocazione della riga di comando con selettore vuoto è stata respinta da pytest prima della rete. Per le sonde iniziali e finali usare lo stesso comando pytest con `-s -p tests.integration.database.chat_delivery_support tests/integration/database/test_chat_memory_delivery.py -k test_structured_delivery --home-delivery-openai-usd=0.10 --home-delivery-probe=CASO`, con `natural-clocks` e `natural-clocks-en`. I log `weeklyLiveFinal-CASO.log` registrano 2 PASS sul codice finale, 166300 e 166800 nano-USD, modello `gpt-6-luna`. Con le due iniziali, stima complessiva 0,0006667 USD. Queste prove riguardano il percorso mascherato con estremi in lettere. Le richieste settimanali verificate localmente non richiedono un modello.
 - **Controllo aggiuntivo.** Dal 14 gennaio 2027 alle 11 UTC in Europe/Rome, per ogni intero da 1 a 1440 in entrambe le lingue ruotare le sei permutazioni fra verbo di ricerca, minuti e settimana corrente. Ripetere con una restrizione serale IT o un’eccezione di giorno EN. Verificati 2880 casi positivi e 2880 esclusioni su `home_plan` per l’ingresso positivo, `partition`, `build` e `restricted` per entrambi. Mediana su sette serie da 250 chiamate a `home_plan` con sorgente preparata da 1440 minuti, 103,32 µs IT e 111,16 µs EN. Esclusi I/O e database.
 - **Stato a quella revisione.** Per AC12-01 e C12-03 vedere il successivo [obiettivo settimanale](#obiettivo-settimana). Nessuna decisione implicita su attività o totale personale in assenza di riferimento. Tappa 3 a 162/179, insieme 634/906. E2E e B14 non eseguiti.
+
+<a id="percorsi-locali"></a>
+
+### Tappa 5 · Percorsi locali e responsabilità
+
+**Prima delle prove su `8f1dd506d`.** G14, G20, G23–25 e G30. Per C esercitare su una sola storia griglia a sette posizioni, ritardo, cambio termine, concorrenza e ordini opposti di stop e deposito. Per F collegare l’ammissione e l’esito incerto al ritiro e alla doppia consegna della stessa prova da canali distinti, poi correggere la prova conservando identità e saldo. Per E verificare una soluzione a bersaglio fermo e lo stato nativo della serie, con modifiche concorrenti ed esecuzione già iniziata. Casi proprietari su PostgreSQL temporaneo, senza invii o attivazione della validazione globale. Le singole verifiche non autorizzano B14.
+
+Per D combinare la regola di base, il limite settimanale locale, la rettifica di un campo, un orario personale e due origini. Variare la radice della seconda prova, l’ordine fra oblio e ritiro e la ricostruzione dell’indice. Tenere distinti valore salvato e disponibilità della spiegazione.
+
+**Prima del codice G26 su `8f1dd506d`.** Per C26-07 e AC26-18 vincolare la selezione di prova di Home all’assegnazione indivisibile per incarichi correlati e alla stessa coppia di profili. Rifiutare ogni inversione o perdita di controllo durante la selezione. Distinguere interruzione, gruppo limitato e confronto sufficiente per esaminare l’estensione. Nessuna assegnazione nel traffico reale o autorizzazione di invio.
+
+**Prima del codice G24–25 su `8f1dd506d`.** C26-02/03. Il controllo di rientro confronta i singoli oggetti ma accetta inventari di scrittori e lettori senza provare le coppie. Con entrambi presenti esigere la matrice delle versioni raggiungibili per formato e il seguito consentito dei lavori, su due estratti dello stesso taglio. Provare omissione, scambio a cardinalità invariata e tentativo di riavviare un effetto incerto o concluso. Nessuna dismissione effettiva.
+
+**Esito sul codice `e13962d1b6291494809995ede71177365720c38f`.** Quattro percorsi osservati sulla stessa base di sviluppo. Tappa 5 a 52/72, Chat AI 663/723, Conoscenza personale 178/183, totale 841/906. Restano venti righe della tappa. Le prove locali non sostituiscono la ripetizione A–I sul candidato finale.
+
+| Caso | Percorso eseguito | Esito e confine |
+|---|---|---|
+| C | [test_two_workers_preserve_one_grid_across_revision_gap_and_stop](../../../apps/backend/tests/integration/database/test_private_watch.py) | Due identità competono sulla stessa griglia di sette posizioni. Il ritardo alla terza rimane visibile, la revisione sostituisce la sesta presa e non sposta la griglia. Al settimo controllo lo stop prima del deposito lascia zero schede. Nell’ordine inverso resta una sola pubblicazione. |
+| D | [test_mixed_roots_and_weekly_correction_across_index_rebuild](../../../apps/backend/tests/integration/database/test_personal_memory.py) | Da 45 a 30 minuti. Mattina fino al limite locale escluso e sera al limite. Una seconda radice indipendente resta esplicativa solo per la durata. Puntatore aggiuntivo costruito nella prova, dichiarazioni adottate in chat. Verificati ritiro nei due ordini, modifica e oblio dell’orario senza chat, oblio della preferenza, ricostruzione e reindicizzazione concorrente. |
+| E | [test_conditional_week_protects_the_whole_occurrence_and_other_days](../../../apps/backend/tests/integration/database/test_occurrence_adoption.py) | Bloccata la vecchia conferma con giorno liberato o sessione avviata. La nuova vista accettata aggiunge solo 90 minuti nel terzo giorno. Entrambe le occorrenze intatte, nessuna ricevuta di spostamento. L’intervallo nativo resta intero. Per la preparazione separabile resta il [solver](#stabilita-concorrente). |
+| F | [test_lost_reply_and_two_settlement_channels_survive_chat_erasure](../../../apps/backend/tests/integration/database/test_home_chat.py) | IT/EN. Trasporto con timeout ed emittente sintetici. L’ammissione, il tentativo e il ritiro usano PostgreSQL. Il rischio permane fino alla prova finale. Callback e interrogazione competono sulla stessa prova e sulla rettifica. Due fatti contabili, saldo senza differenza, un solo tentativo, nessuna ricostruzione del testo. |
+
+**Controlli aggiuntivi.** C26-02/03 restano aperti. Il [riesame](../../../apps/backend/tooling/transition_review.py) verifica gli archi dichiarati senza prodotto cartesiano, la riscrittura e il seguito delle sei fasi. [Prove](../../../apps/backend/tests/unit/tooling/test_transition_review.py) su omissioni, scambi, versioni multiple, invio incerto e seguito separato. Per C26-07 il [gruppo limitato](../../../apps/backend/src/dante/modules/intelligence/application/rollout.py) viene valutato in [Home](../../../apps/backend/src/dante/modules/intelligence/home_gateway.py) solo nel riesame. [test_limited_trial_pins_shared_work_and_rechecks_stop](../../../apps/backend/tests/unit/modules/intelligence/test_gateway.py) controlla assegnazione immutabile, classe, lingua, ordine, finestre anche future, costo, revoca ed esito del confronto. Il controllo degli estratti reali, il passaggio fra processi e lo stop distribuito restano da provare.
+
+**Riproduzione.** WSL Ubuntu 24.04, Python 3.14, PostgreSQL 18.6 temporaneo per C–F. Da `apps/backend` eseguire `.venv/bin/python -m pytest -q --tb=short --no-cov` con le selezioni sotto. Log locali in `temp/`.
+
+- `tests/integration/database/test_home_chat.py tests/integration/database/test_private_watch.py tests/integration/database/test_occurrence_adoption.py tests/integration/database/test_durable_work.py tests/integration/database/test_personal_memory.py -k 'lost_reply_and_two_settlement or two_workers_preserve_one_grid or seven_due_positions or stopping_generation_never_stops or competing_deadlines or conditional_week_protects_the_whole_occurrence or worker_and_day_change_do_not_duplicate or shadow_balance_reconciles_legacy or mixed_roots_and_weekly_correction or lost_source_drops_explanation or two_confirmations_and_a_copy or personal_time_correction_and_erasure_without_origin or rebuild_recomputes_corrected_projection or direct_declaration_adopts_both_layers_once or partial_edits_and_masks_preserve_origins'` · 36 PASS, `joint-postgres-cdef.log`.
+- `tests/unit/tooling/test_transition_review.py tests/unit/modules/intelligence/test_gateway.py -k 'limited_trial or profile_review or parallel_review or profile_change_is_vetoed or inactive_conformance or profile_upgrade or transport_review or transition_review'` · 89 PASS, `joint-control-final.log`.
+- Ruff, formato e mypy sui dieci percorsi di controllo, integrità strutturale e nomi dei test PASS. 630 registrati su 630 rilevati, 469 ancora senza riesame sul totale del repository. Nessuna chiamata a pagamento. E2E e B14 globale NOT_RUN.
+
+**Diagnosi.** In F corretta la preparazione della prova su import, revisione corrente e identità nativa. In D la cronologia aveva due dichiarazioni da 30 minuti. Il sostegno ora si lega alla generazione più recente. In `joint-memory-final.log` una combinazione non ha mostrato la fascia mattutina prima del ritiro. Causa non accertata. Aggiunti controlli sull’adozione iniziale e sulle due fasce persistite. Nessuna asserzione rimossa. Dopo la modifica 9 PASS in `joint-memory-checked.log`, 16 in `joint-memory-regression.log` e sequenza completa sopra, senza ricorrenza. G11 deve riesaminare questo caso se si ripresenta e alla ripetizione integrale. I conteggi non sommano le ripetizioni.
 
 <a id="qualifica-trasporto"></a>
 

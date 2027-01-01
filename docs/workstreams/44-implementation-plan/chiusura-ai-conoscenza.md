@@ -410,6 +410,8 @@ Per [PK127–133](registro.md#serie-ricostruzione) separare recupero della ricev
 
 ### Come riunire le prove della Tappa 5
 
+Per [C–F](registro.md#percorsi-locali) mantenere separati i riscontri di sviluppo e la ripetizione finale A–I dopo il via del titolare. Per C26-02/03 esigere anche [coppie fra versioni e seguito dei lavori](transizione.md#controllo-rientro) quando sono censiti entrambi i lati. Per C26-07 confrontare prima dell’estensione le coppie per classe, lingua e finestra dichiarate prima della prova. Mantenere inalterata l’assegnazione per lavori collegati. Ripetere la verifica dei divieti alla fine della selezione.
+
 Per la [qualifica integrata](registro.md#qualifica-integrata) usare la stessa composizione per riscontri tecnici e risultati di confronto. Definire prima storie indipendenti, varianti, classi obbligatorie e finestre ritardate. Una parafrasi conserva la propria asserzione. Una traduzione non aggiunge una storia indipendente. Per riesaminare una risposta già registrata seguire il [laboratorio](../../../tooling/ai-evals/README.md#recorded-evaluations-and-qualification). Per una nuova esecuzione reale occorrono il perimetro e il budget ammessi. Un rapporto rivalutato non misura una nuova versione del modello.
 
 Per [C25-06](registro.md#confronto-recupero) variare la fonte prima della consegna e valutare sempre il gruppo completo. Per [C25-07](registro.md#stabilita-concorrente) ripetere insieme enumerazione, ricerca a budget identico e prove su due transazioni. Tenere separati esito della ricerca e validità della conferma.
