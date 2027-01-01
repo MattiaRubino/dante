@@ -412,7 +412,7 @@ Per [PK127–133](registro.md#serie-ricostruzione) separare recupero della ricev
 
 Dalla radice eseguire `apps/backend/.venv/bin/python tooling/ai-evals/execution_index.py inventory` per ricontare gli scenari indicizzati, le coppie scenario–contratto e i collegamenti alle asserzioni. Il comando legge le fonti e i manifesti senza lanciare pytest. Le prove eseguite e le relative revisioni sono documentate nel [registro](registro.md#riscontri-regia). Conservare la distinzione tra scenario indicizzato, scenario verificato e contratto concluso.
 
-Per [C25-01 e C25-02](registro.md#prove-ripetibili) leggere il [piano](../../../tooling/ai-evals/scenario_plan.py) in entrambe le direzioni, dal requisito alla prova e dal parametro alle conseguenze. Se cambia una revisione, ricontrollare condizioni, rischio ed esclusioni prima di aggiornare l’impronta. Per le [ripetizioni mirate](../../../tooling/ai-evals/README.md#offline-scenario-plans-and-repetitions) dichiarare ambito, numero e seme prima dell’esecuzione. Conservare anche i tentativi incompleti. Il secondo giudizio richiede lo stesso campione. Una differenza nell’ordine dei parametri rende inconcludente il confronto d’ordine della variante interessata. Per C25-03/04 verificare separatamente gli effetti delle trasformazioni e l’istante di disponibilità delle prove. Per C25-08/09 conservare anche i controlli falliti e confrontare il pacchetto con il riferimento indipendente del responsabile.
+Per [C25-01 e C25-02](registro.md#prove-ripetibili) leggere il [piano](../../../tooling/ai-evals/scenario_plan.py) in entrambe le direzioni, dal requisito alla prova e dal parametro alle conseguenze. Se cambia una revisione, ricontrollare condizioni, rischio ed esclusioni prima di aggiornare l’impronta. Per le [ripetizioni mirate](../../../tooling/ai-evals/README.md#offline-scenario-plans-and-repetitions) dichiarare ambito, numero e seme prima dell’esecuzione. Conservare anche i tentativi incompleti. Il secondo giudizio richiede lo stesso campione. Una differenza nell’ordine dei parametri rende inconcludente il confronto d’ordine della variante interessata. Per C25-03/04 conservare [assegnazioni e voti](registro.md#giudizi-ciechi) separatamente dal riferimento del titolare. Verificare anche gli effetti delle trasformazioni e l’istante di disponibilità delle prove. Per C25-08/09 conservare anche i controlli falliti e confrontare il pacchetto con il riferimento indipendente del responsabile.
 
 Per [AC06–10 e AC20](registro.md#riscontri-regia) usare il gruppo backend. AC08 seleziona il ramo mensile della prova di calendario, AC09 il ritiro durante la preparazione e AC10 le due risposte locali IT/EN. Per AC09 e AC10 verificare nel rapporto anche `deferred` e `catalog_complete`. Se cambia un rinvio del 44 o il requisito del 43, riesaminare l’ambito prima di aggiornare l’indice.
 
@@ -422,9 +422,9 @@ Per [AC21, AC22, AC24](registro.md#riscontri-ac23-ac24) e [AC26](registro.md#ris
 
 Per [AC25](registro.md#verifica-obblighi) eseguire le [due selezioni](../../../tooling/ai-evals/README.md#observed-assertions-and-paired-studies) sullo stesso albero pulito. Ricontrollare osservatore, espressione e funzione inclusi i parametri se cambia la revisione. Separare le prove di calibrazione sintetiche dalle etichette umane. Per C25-05 riaprire un confronto reale solo alle [condizioni del 42](../../architecture/ai/42-high-level-design/consolidamento.md#confronti).
 
-Partire dal [catalogo C25](registro.md#catalogo-asserzioni). Verificare gli obblighi della singola variante prima di unire osservazioni. Per il cambio di versione controllare separatamente il [passaggio dei dati](registro.md#riesame-partizioni) con `--cutover` e la [validità di una proiezione](registro.md#rientro-proiezioni). Un rientro sull’algoritmo precedente non riapre una copia dei dati superata.
+Partire dal [catalogo C25](registro.md#catalogo-asserzioni). Verificare gli obblighi della singola variante prima di unire osservazioni. Per il cambio di versione controllare separatamente il [passaggio dei dati](registro.md#riesame-partizioni) con `--cutover`, il [riscontro delle copie](registro.md#riscontro-copie) con il riferimento custodito dal titolare e la [validità di una proiezione](registro.md#rientro-proiezioni). Un rientro sull’algoritmo precedente non riapre una copia dei dati superata.
 
-Per [A, B, G, H e I](registro.md#percorsi-rimanenti) distinguere i riscontri PostgreSQL, le prove del componente e i riscontri esterni. Per A e B resta necessaria la sequenza continua fra schede reali dopo autorizzazione. Per C25-04/08/09 ricostruire i confronti dalle ripetizioni conservate e usare gli istanti UTC per la scadenza. Conservare separatamente tutte le violazioni, anche quando il verdetto principale resta invariato.
+Per [A, B, G, H e I](registro.md#percorsi-rimanenti) distinguere i riscontri PostgreSQL, le prove del componente e i riscontri esterni. Per A e B conservare la [sequenza continua fra schede reali](registro.md#schede-concorrenti) eseguita con autorizzazione limitata. Prima della decisione finale verificare le [condizioni residue](registro.md#residui-tappa-cinque). Per C25-04/08/09 ricostruire i confronti dalle ripetizioni conservate e usare gli istanti UTC per la scadenza. Conservare separatamente tutte le violazioni, anche quando il verdetto principale resta invariato.
 
 Per [C–F](registro.md#percorsi-locali) mantenere separati i riscontri di sviluppo e la ripetizione finale A–I dopo il via del titolare. Per C26-02/03 esigere anche [coppie fra versioni e seguito dei lavori](transizione.md#controllo-rientro) quando sono censiti entrambi i lati. Per C26-07 confrontare prima dell’estensione le coppie per classe, lingua e finestra dichiarate prima della prova. Mantenere inalterata l’assegnazione per lavori collegati. Ripetere la verifica dei divieti alla fine della selezione.
 
@@ -571,6 +571,13 @@ contracts = Counter(key for f in ai.glob("*.md") for key in
 assert contracts == Counter(q for q,(k,_,_) in by_id.items() if k in ("C","AC"))
 assert {q for q in by_id if q.startswith("V")} == {f"V{i:02}" for i in range(1,51)}
 assert set("ABCDEFGHI") <= by_id.keys()
+
+# Match every open stage-five item once, including any subsequently reopened path.
+scope = text.split('<a id="residui-tappa-cinque"></a>', 1)[1].split('\n<a id="', 1)[0]
+residual = [line.split("|")[1].strip() for line in scope.splitlines()
+            if line.startswith("| ") and not line.startswith(("| ID |", "| ---"))]
+assert sorted(residual) == sorted(key for key, (_, n, state) in by_id.items()
+                                  if n == 5 and state != "VERIFIED")
 
 # Each stage-four residual has one entry condition, including partial deferrals.
 scope = text.split('<a id="tappa-quattro-locale"></a>', 1)[1].split('\n<a id="', 1)[0]

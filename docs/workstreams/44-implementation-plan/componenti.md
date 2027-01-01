@@ -336,7 +336,7 @@ WorkContract con UUIDv7, scadenza, relazione e sola lettura. Effetto limitato a 
 
 ## 04 · HTTP, cronologia e client · ADAPT
 
-[Continuità A e B](registro.md#percorsi-rimanenti) · Verificare il ramo riaperto e la citazione prima di inviare. Il ritiro interrompe la rilettura. Il tentativo incerto conserva identità e fuso originari. Il riscontro oltre finestra precede la rilettura del testo autorizzato.
+[Continuità A e B](registro.md#percorsi-rimanenti) e [due schede reali](registro.md#schede-concorrenti) · Verificare il ramo riaperto e la citazione prima di inviare. Il ritiro interrompe la rilettura. Il tentativo incerto conserva identità e fuso originari. Il riscontro oltre finestra precede la rilettura del testo autorizzato.
 
 [H05](../../architecture/ai/43-low-level-design/profili-operativi.md#h05) · [H07](../../architecture/ai/43-low-level-design/profili-operativi.md#h07) · [H08](../../architecture/ai/43-low-level-design/profili-operativi.md#h08) · [H23](../../architecture/ai/43-low-level-design/profili-operativi.md#h23) · [B02](blocchi.md#b02)
 
@@ -951,7 +951,7 @@ Ticket, Bundle, conferma su ramo e revisione, transazione serializzabile, passi 
 
 ## 24 · Storia PostgreSQL e mappature · KEEP
 
-Il [censimento per partizione](registro.md#censimento-seguito) legge in un’unica transazione le ricevute e le azioni successive ancora dovute. Il confronto usa anche la versione minima di lettura.
+Il [censimento per partizione](registro.md#censimento-seguito) legge in un’unica transazione le ricevute e le azioni successive ancora dovute. Il confronto usa anche la versione minima di lettura. Il [riscontro diretto](registro.md#riscontro-copie) verifica tutte le partizioni dichiarate, anche vuote, con una lettura ripetibile per base.
 
 [Commutazione](registro.md#riesame-partizioni) · Per C26-04 conservare la frontiera e verificare ricevute e assenze con la [lettura per partizione](../../../apps/backend/tooling/receipt_partition.py). Distinguere il recupero del seguito dalla ripetizione del comando.
 
@@ -981,7 +981,7 @@ Quattro revisioni in catena con grant mirati. Cursori, turni, tentativi e prefer
 
 ## 25 · Ricevute autonome, epoche e barriera · NEW
 
-Per il cambio di versione verificare [gli avvisi dovuti](registro.md#censimento-seguito) anche se l’effetto principale è già concluso. Il [riesame delle ricevute](transizione.md#controllo-rientro) richiede `--receipts`.
+Per il cambio di versione verificare [gli avvisi dovuti](registro.md#censimento-seguito) anche se l’effetto principale è già concluso. Il [riesame delle ricevute](transizione.md#controllo-rientro) richiede `--receipts`. Per [controllare le omissioni comuni](registro.md#riscontro-copie) fornire anche `--retained-identity` indipendente.
 
 [Recupero G](registro.md#percorsi-rimanenti) · Impedire la ripresa della copia senza la prova del ritiro, anche se il destinatario autorizzato ha già risolto l’esposizione. Ricontrollare il lettore della prenotazione.
 
@@ -1159,6 +1159,8 @@ Trasporto modello e login esterno esistono. Nessuno dei due dimostra sincronizza
 <a id="g30"></a>
 
 ## 30 · Qualificazione e laboratorio · ADAPT
+
+La [raccolta anonima](../../../tooling/ai-evals/blind_calibration.py) separa l’assegnazione privata dalla coppia mostrata, ricompone le due posizioni della risposta e consegna i giudizi a [`calibrate`](../../../tooling/ai-evals/qualification.py). [Prova offline](registro.md#giudizi-ciechi). La provenienza dei voti umani resta responsabilità del titolare.
 
 L’[indice di esecuzione](registro.md#riscontri-ac26) distingue i cataloghi, vincola le identità delle varianti e ricontrolla tutti i gruppi per revisione. Per [AC06–10 e AC20](registro.md#riscontri-regia) confronta anche le esclusioni con i rinvii approvati, separando la copertura eseguibile dal giudizio sul requisito. Per [AC05 e AC11–19](registro.md#riscontri-decisioni) registra, anche nelle esecuzioni comuni, l’identità del tentativo, l’ordine relativo effettivo e i tempi delle tre fasi. Per [AC21–24](registro.md#riscontri-ac23-ac24) tiene separati i riscontri comuni e quelli dei rami condizionali. La verifica locale richiede rapporti provenienti da un esecutore fidato.
 
