@@ -37,11 +37,22 @@ In [evaluation_population.py](evaluation_population.py), give translations and c
 
 ### Observed assertions and paired studies
 
-[AC25](ac25_assertions.json) and [AC26](ac26_assertions.json) are separate reviewed selections. AC25 remains the default. Each observer pins a requirement revision, an expression, the digest of the entire decorated test function and the sorted fingerprints of its pytest node IDs. Inspect parameter changes individually before revising those fingerprints. Replacing a parameter at constant count is a different selection. Review the rule, parameter set, source and observer together when any of these change. A successful selection cannot qualify another scenario by analogy.
+The reviewed catalogs are [AC21](ac21_assertions.json) for capacity, [AC22](ac22_assertions.json) for accounting, [AC23](ac23_assertions.json) for diagnostics, [AC24](ac24_assertions.json) for recovery, [AC25](ac25_assertions.json) for evaluation and [AC26](ac26_assertions.json) for compatibility. AC25 remains the default. Each observer pins a requirement revision, an expression, the digest of the entire decorated test function and the sorted fingerprints of its pytest node IDs. Inspect parameter changes individually before revising those fingerprints. Replacing a parameter at constant count is a different selection. Review the rule, parameter set, source and observer together when any of these change. A successful selection cannot qualify another scenario by analogy.
 
-From a clean checkout use the backend Python environment and new, ignored output paths. The lab and backend commands select only the declared pytest functions. They use coverage.py in memory for the call phase, independently per parameter. They make no provider calls.
+An observer normally applies to every parameter of its target. When two branches require different outcomes, `applies_to` names the exact nonempty subset of parameter fingerprints for that assertion. The union must cover the whole target. Unconditional assertions still apply to every branch. For a test that calls a local helper directly, `helper` scopes the expression to that function and the revision binds both sources in order. A unittest method uses `ClassName::test_method` and an explicit assertion call on `self`.
+
+From a clean checkout use the backend Python environment and new, ignored output paths. The lab, observability and backend commands select only the declared pytest functions. The observability selection builds alert definitions offline. The recovery tests use disposable PostgreSQL instances and perform physical recovery inside the fixture. They use coverage.py in memory for the call phase, independently per parameter. They make no provider calls.
 
 ```sh
+# Run only the catalog being reviewed. AC21, AC22 and AC24 each use one backend report.
+catalog=AC24
+(cd apps/backend && .venv/bin/python ../../tooling/ai-evals/execution_index.py backend "../../temp/$catalog.json" --catalog "$catalog")
+apps/backend/.venv/bin/python tooling/ai-evals/execution_index.py review "temp/$catalog.json" --catalog "$catalog"
+# AC23 requires both reports from the same checkout.
+apps/backend/.venv/bin/python tooling/ai-evals/execution_index.py observability temp/ac23-alerts.json --catalog AC23
+(cd apps/backend && .venv/bin/python ../../tooling/ai-evals/execution_index.py backend ../../temp/ac23-backend.json --catalog AC23)
+apps/backend/.venv/bin/python tooling/ai-evals/execution_index.py review temp/ac23-alerts.json temp/ac23-backend.json --catalog AC23
+# AC25 uses two reports.
 apps/backend/.venv/bin/python tooling/ai-evals/execution_index.py lab temp/ac25-lab.json
 (cd apps/backend && .venv/bin/python ../../tooling/ai-evals/execution_index.py backend ../../temp/ac25-backend.json)
 apps/backend/.venv/bin/python tooling/ai-evals/execution_index.py review temp/ac25-lab.json temp/ac25-backend.json
@@ -50,7 +61,7 @@ apps/backend/.venv/bin/python tooling/ai-evals/execution_index.py review temp/ac
 apps/backend/.venv/bin/python tooling/ai-evals/execution_index.py review temp/ac26-backend.json --catalog AC26
 ```
 
-`review` reconstructs all required observations for the selected catalog on the clean checkout. It checks the current Python and pytest versions, inventories, phases and exact witness set per parameter. Use local reports from a trusted runner, up to 8 MiB each. Review checks consistency only. It cannot authenticate the runner or establish production readiness. A run must reach the declared assertion and pass setup, call and teardown for each parameter. The parameter ID is hashed. The raw prompt, response and traceback stay out of these files. The line trace records execution only. The reviewer remains responsible for choosing an assertion that discriminates the required behavior.
+`review` reconstructs all required observations for the selected catalog on the clean checkout. It checks the current Python and pytest versions, inventories, phases and exact witness set per parameter. Use local reports from a trusted runner, up to 8 MiB each. Review checks consistency only. It cannot authenticate the runner or establish production readiness. A run must reach every applicable assertion and pass setup, call and teardown for each parameter. A successful review establishes the observed links only. It never advances an operational requirement or overrides the evidence limits recorded in the workstream. The parameter ID is hashed. The raw prompt, response and traceback stay out of these files. The line trace records execution only. The reviewer remains responsible for choosing an assertion that discriminates the required behavior.
 
 Supply the baseline composition explicitly to `compare`. Retain the registered design, original pairs, required checks, judge revisions, limits and optional review records independently in `StudyRecord`. Bind the record and any last eligible composition to `Attestation`. A historical fallback reference cannot start new work. The gate reconstructs the original and checks new evidence against it. Each reviewed class must benefit after including skipped cases. Latency and cost cover both passes. A fresh calculation cannot erase an original violation.
 

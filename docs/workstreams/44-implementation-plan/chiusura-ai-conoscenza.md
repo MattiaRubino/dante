@@ -410,7 +410,7 @@ Per [PK127–133](registro.md#serie-ricostruzione) separare recupero della ricev
 
 ### Come riunire le prove della Tappa 5
 
-Per [AC26](registro.md#riscontri-ac26) eseguire il solo gruppo backend con PostgreSQL locale. Per ciascun catalogo usare `review` con tutti i rapporti della stessa revisione pulita prima di aggiornare il registro. Se cambiano le varianti, verificare prima le differenze nelle prove e nei parametri. Il numero di scenari collegati non misura la prontezza della distribuzione.
+Per [AC21, AC22, AC24](registro.md#riscontri-ac23-ac24) e [AC26](registro.md#riscontri-ac26) eseguire il solo gruppo backend con PostgreSQL locale. Per AC23 riunire backend e osservabilità. In caso di esiti condizionali dichiarare le varianti di ciascun ramo, conservare le asserzioni comuni su tutte le varianti e controllare che ogni parametro abbia un riscontro. Per il ripristino fisico verificare anche la revisione della funzione chiamata dalla prova. Per ciascun catalogo usare `review` con tutti i rapporti della stessa revisione pulita prima di aggiornare il registro. Se cambiano le varianti, verificare prima le differenze nelle prove e nei parametri. Il numero di scenari collegati non misura la prontezza della distribuzione.
 
 Per [AC25](registro.md#verifica-obblighi) eseguire le [due selezioni](../../../tooling/ai-evals/README.md#observed-assertions-and-paired-studies) sullo stesso albero pulito. Ricontrollare osservatore, espressione e funzione inclusi i parametri se cambia la revisione. Separare le prove di calibrazione sintetiche dalle etichette umane. Per C25-05 riaprire un confronto reale solo alle [condizioni del 42](../../architecture/ai/42-high-level-design/consolidamento.md#confronti).
 
