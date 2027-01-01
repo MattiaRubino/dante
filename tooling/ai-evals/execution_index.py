@@ -28,6 +28,8 @@ MANIFESTS = {
     "AC06": Path(__file__).with_name("ac06_assertions.json"),
     "AC07": Path(__file__).with_name("ac07_assertions.json"),
     "AC08": Path(__file__).with_name("ac08_assertions.json"),
+    "AC09": Path(__file__).with_name("ac09_assertions.json"),
+    "AC10": Path(__file__).with_name("ac10_assertions.json"),
     "AC11": Path(__file__).with_name("ac11_assertions.json"),
     "AC12": Path(__file__).with_name("ac12_assertions.json"),
     "AC13": Path(__file__).with_name("ac13_assertions.json"),
@@ -294,6 +296,42 @@ def resolve(
     return tuple(result)
 
 
+# Owner-approved exclusions only. A change to the requirement or its disposition
+# must stop collection until the corresponding catalog has been reviewed again.
+DEFERRED = {
+    "AC09-12": (
+        "8c41f77b4ad1f6b12c7b90577789c26a04fdaac7aea5c30fd7a4c1cd40a95176",
+        "ammissione-turno",
+    ),
+    "AC10-17": ("7b4cbf7e33cebc745609ab29d60e8ed2aa9946639cb799d96d6643969b1ff14a", "letture-h10"),
+    "AC10-18": ("a03ab17809e55b111ac81d52a8759a49cd422d71cf57eb7dd72c5c6f1c6b8830", "letture-h10"),
+    "AC10-19": ("0b532d2be64e8792a92666d9ec15dbd7fafcadfb8026706b590fc23f1660f52f", "letture-h10"),
+}
+
+
+def deferred(prefix: str) -> dict[str, str]:
+    return {key: rev for key, (rev, _) in DEFERRED.items() if key.startswith(prefix + "-")}
+
+
+def _scope(prefix: str, cases: dict[str, Scenario]) -> set[tuple[str, str]]:
+    selected = {k: c for k, c in cases.items() if k.startswith(prefix + "-")}
+    pending = deferred(prefix)
+    if {k for k, c in selected.items() if c.status == "TODO"} != pending.keys():
+        raise ValueError(f"unreviewed deferrals in {prefix}")
+    for key, rev in pending.items():
+        case = selected[key]
+        if case.revision != rev or DEFERRED[key][1] not in case.evidence:
+            raise ValueError(f"unreviewed deferral for {key}")
+    return {(key, k) for key, c in selected.items() if key not in pending for k in c.contracts}
+
+
+def _scope_header(prefix: str) -> dict[str, object]:
+    pending = deferred(prefix)
+    if not pending:
+        return {}
+    return {"deferred": pending, "catalog_complete": False}
+
+
 def inventory(prefix: str = "AC25") -> tuple[Witness, ...]:
     return inventories((prefix,))[prefix]
 
@@ -308,12 +346,7 @@ def inventories(
     batch: list[Link] = []
     for prefix in prefixes:
         links = declarations(prefix, selectors=selectors)
-        expected = {
-            (c.identity, k)
-            for c in cases.values()
-            if c.identity.startswith(prefix + "-")
-            for k in c.contracts
-        }
+        expected = _scope(prefix, cases)
         if not expected or {(l.scenario, l.contract) for l in links} != expected:
             raise ValueError(f"incomplete {prefix} inventory")
         batch.extend(links)
@@ -429,6 +462,7 @@ class Observation:
                 }
             )
         return {
+            **(_scope_header(self.selection[0].link.catalog) if self.selection else {}),
             "run": self.run,
             "sequence_sha256": _sequence(self.run, records),
             "complete": ok,
@@ -539,6 +573,7 @@ def review_reports(
                 "group": group,
                 "run": run,
                 "sequence_sha256": _sequence(run, attempts),
+                **_scope_header(catalog),
                 "catalog": catalog,
                 "dirty": False,
                 "revision": commit,
@@ -597,6 +632,12 @@ def main() -> int:
             ok = False
         if not ok or before != revision() or inventory(args.catalog) != witnesses:
             return 1
+        pending = deferred(args.catalog)
+        if pending:
+            count = len({w.link.scenario for w in witnesses})
+            print(
+                f"{args.catalog} {count}/{count + len(pending)} observed, deferred {', '.join(pending)}"
+            )
         print(f"{args.catalog}: {len(witnesses)} observed links on {before[0]}")
         return 0
     if len(args.paths) != len(prefixes) or len({p.resolve() for p in args.paths}) != len(prefixes):

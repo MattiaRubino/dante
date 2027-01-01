@@ -6142,6 +6142,10 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 
 **Prima di AC20.** Verificare [i 20 scenari di accesso](../../architecture/ai/43-low-level-design/19-22-accettazione.md) con i proprietari dei controlli, PostgreSQL isolato, HTTP in processo e adattatori locali. Osservare sia i rami che ammettono l’operazione sia gli arresti, il risultato privato minimo, la consegna incerta, le risposte ritardate e la distinzione tra lettura e arresto. Per AC20-18 distinguere la nuova prova del servizio dalle [prove precedenti del client](#isolamento-sessioni).
 
+**AC08 e AC20 su `0d345eef5`.** Dopo il primo controllo del laboratorio (80 PASS, 1 FAIL per un percorso relativo incompleto nel nuovo controllo del selettore, `temp/regia-access.log`), 81 PASS in `temp/regia-access-fixed.log`. Sul commit pulito 76 PASS in 183,31 s, 249 e 190 riscontri accettati nei due riesami. Le tre letture di presentazione sono passate anche in gruppo. Nessuna modifica alle autorizzazioni.
+
+**Prima di AC09 e AC10 su `0d345eef5`.** Proteggere nel laboratorio i quattro rinvii già approvati, [chat temporanea](#ammissione-turno) e [ingresso documenti](#letture-h10). Verificarne identità, versione, stato e riferimento nel registro. Rifiutare sia omissioni non deliberate sia rapporti che nascondono rinvii. Osservare tutti gli altri casi dei capitoli [09](../../architecture/ai/43-low-level-design/09-accettazione.md) e [10](../../architecture/ai/43-low-level-design/10-14-accettazione.md). Rafforzare nel [proprietario PostgreSQL](../../../apps/backend/tests/integration/database/test_personal_memory.py) il confronto fra accordo e disaccordo di condizioni contemporanee e l’assenza di mutazioni dopo conflitto di chiave. D1 resta invariata. Per i casi parziali mantenere distinti i limiti relativi alle fonti esterne e alla custodia indipendente. Prove circoscritte al motore e agli ingressi attivi.
+
 <a id="riscontri-decisioni"></a>
 
 ### Tappa 5 · Asserzioni sulle decisioni e sui loro effetti

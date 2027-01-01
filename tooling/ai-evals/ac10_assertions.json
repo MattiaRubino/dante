@@ -1,0 +1,1838 @@
+{
+  "selectors": {
+    "apps/backend/tests/integration/database/test_chat_memory_delivery.py::test_dialogue_after_personal_write_replays_without_another_dispatch": [
+      "simulated-reply-en",
+      "simulated-reply-it"
+    ]
+  },
+  "links": [
+    {
+      "scenario": "AC10-01",
+      "revision": "a42ba1a58497b77e8031d79ca307819cc1ff55545532beb572b0197ae10b9476",
+      "contract": "C10-01",
+      "observer": "Active branch and local day must disambiguate before reuse",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_program_selection_rechecks_active_branch_and_local_day",
+      "function_sha256": "f82ba80d7a84ac573774e0470a539bc3aa3f84a5bacc7956bb5e67fb58a6c34c",
+      "expression": "await lookup(q) == match",
+      "variants": 1,
+      "parameters": [
+        "af11468f85c6b0cdff16d73ee938e712b6c36486856e2bf6d5b8c8ad95961386"
+      ]
+    },
+    {
+      "scenario": "AC10-01",
+      "revision": "a42ba1a58497b77e8031d79ca307819cc1ff55545532beb572b0197ae10b9476",
+      "contract": "C10-01",
+      "observer": "Active branch and local day must disambiguate before reuse",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_program_selection_rechecks_active_branch_and_local_day",
+      "function_sha256": "f82ba80d7a84ac573774e0470a539bc3aa3f84a5bacc7956bb5e67fb58a6c34c",
+      "expression": "await lookup(replace(q, days=None)) == match",
+      "variants": 1,
+      "parameters": [
+        "af11468f85c6b0cdff16d73ee938e712b6c36486856e2bf6d5b8c8ad95961386"
+      ]
+    },
+    {
+      "scenario": "AC10-01",
+      "revision": "a42ba1a58497b77e8031d79ca307819cc1ff55545532beb572b0197ae10b9476",
+      "contract": "C10-01",
+      "observer": "Active branch and local day must disambiguate before reuse",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_program_selection_rechecks_active_branch_and_local_day",
+      "function_sha256": "f82ba80d7a84ac573774e0470a539bc3aa3f84a5bacc7956bb5e67fb58a6c34c",
+      "expression": "await lookup(replace(q, choices=tuple(reversed(q.choices)))) == match",
+      "variants": 1,
+      "parameters": [
+        "af11468f85c6b0cdff16d73ee938e712b6c36486856e2bf6d5b8c8ad95961386"
+      ]
+    },
+    {
+      "scenario": "AC10-01",
+      "revision": "a42ba1a58497b77e8031d79ca307819cc1ff55545532beb572b0197ae10b9476",
+      "contract": "C10-01",
+      "observer": "Active branch and local day must disambiguate before reuse",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_program_selection_rechecks_active_branch_and_local_day",
+      "function_sha256": "f82ba80d7a84ac573774e0470a539bc3aa3f84a5bacc7956bb5e67fb58a6c34c",
+      "expression": "await lookup(replace(q, days=frozenset({monday - DAY}))) == ProgramMatch(other.program, other.method)",
+      "variants": 1,
+      "parameters": [
+        "af11468f85c6b0cdff16d73ee938e712b6c36486856e2bf6d5b8c8ad95961386"
+      ]
+    },
+    {
+      "scenario": "AC10-01",
+      "revision": "a42ba1a58497b77e8031d79ca307819cc1ff55545532beb572b0197ae10b9476",
+      "contract": "C10-01",
+      "observer": "Active branch and local day must disambiguate before reuse",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_program_selection_rechecks_active_branch_and_local_day",
+      "function_sha256": "f82ba80d7a84ac573774e0470a539bc3aa3f84a5bacc7956bb5e67fb58a6c34c",
+      "expression": "isinstance(await lookup(replace(q, days=None)), Clarify)",
+      "variants": 1,
+      "parameters": [
+        "af11468f85c6b0cdff16d73ee938e712b6c36486856e2bf6d5b8c8ad95961386"
+      ]
+    },
+    {
+      "scenario": "AC10-01",
+      "revision": "a42ba1a58497b77e8031d79ca307819cc1ff55545532beb572b0197ae10b9476",
+      "contract": "C10-01",
+      "observer": "Active branch and local day must disambiguate before reuse",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_program_selection_rechecks_active_branch_and_local_day",
+      "function_sha256": "f82ba80d7a84ac573774e0470a539bc3aa3f84a5bacc7956bb5e67fb58a6c34c",
+      "expression": "isinstance(await lookup(replace(q, choices=(chosen, replace(other, turn=tip)))), Clarify)",
+      "variants": 1,
+      "parameters": [
+        "af11468f85c6b0cdff16d73ee938e712b6c36486856e2bf6d5b8c8ad95961386"
+      ]
+    },
+    {
+      "scenario": "AC10-01",
+      "revision": "a42ba1a58497b77e8031d79ca307819cc1ff55545532beb572b0197ae10b9476",
+      "contract": "C10-01",
+      "observer": "Active branch and local day must disambiguate before reuse",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_program_selection_rechecks_active_branch_and_local_day",
+      "function_sha256": "f82ba80d7a84ac573774e0470a539bc3aa3f84a5bacc7956bb5e67fb58a6c34c",
+      "expression": "await lookup(replace(q, choices=(chosen, replace(chosen, method=uuid7())))) is None",
+      "variants": 1,
+      "parameters": [
+        "af11468f85c6b0cdff16d73ee938e712b6c36486856e2bf6d5b8c8ad95961386"
+      ]
+    },
+    {
+      "scenario": "AC10-01",
+      "revision": "a42ba1a58497b77e8031d79ca307819cc1ff55545532beb572b0197ae10b9476",
+      "contract": "C10-01",
+      "observer": "Active branch and local day must disambiguate before reuse",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_program_selection_rechecks_active_branch_and_local_day",
+      "function_sha256": "f82ba80d7a84ac573774e0470a539bc3aa3f84a5bacc7956bb5e67fb58a6c34c",
+      "expression": "await lookup(bad) is None",
+      "variants": 1,
+      "parameters": [
+        "af11468f85c6b0cdff16d73ee938e712b6c36486856e2bf6d5b8c8ad95961386"
+      ]
+    },
+    {
+      "scenario": "AC10-01",
+      "revision": "a42ba1a58497b77e8031d79ca307819cc1ff55545532beb572b0197ae10b9476",
+      "contract": "C10-01",
+      "observer": "Active branch and local day must disambiguate before reuse",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_program_selection_rechecks_active_branch_and_local_day",
+      "function_sha256": "f82ba80d7a84ac573774e0470a539bc3aa3f84a5bacc7956bb5e67fb58a6c34c",
+      "expression": "await lookup(q) is None",
+      "variants": 1,
+      "parameters": [
+        "af11468f85c6b0cdff16d73ee938e712b6c36486856e2bf6d5b8c8ad95961386"
+      ]
+    },
+    {
+      "scenario": "AC10-01",
+      "revision": "a42ba1a58497b77e8031d79ca307819cc1ff55545532beb572b0197ae10b9476",
+      "contract": "C10-01",
+      "observer": "Active branch and local day must disambiguate before reuse",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_program_selection_rechecks_active_branch_and_local_day",
+      "function_sha256": "f82ba80d7a84ac573774e0470a539bc3aa3f84a5bacc7956bb5e67fb58a6c34c",
+      "expression": "await lookup(replace(q, head=sibling, revision=revision + 1)) == ProgramMatch(other.program, other.method)",
+      "variants": 1,
+      "parameters": [
+        "af11468f85c6b0cdff16d73ee938e712b6c36486856e2bf6d5b8c8ad95961386"
+      ]
+    },
+    {
+      "scenario": "AC10-02",
+      "revision": "c933c3a5ae429bfa6d95f33b283c53ebd044ee6bc3e6ec1dba157e1cb21e687e",
+      "contract": "C10-01",
+      "observer": "Adoption selects the applicable edition irrespective of publication order",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_adopted_edition_is_independent_of_publication_order_and_snapshot",
+      "function_sha256": "c857016016982ec3c8b079cff38a6744ce02440c9b216828a86f5683007ac4bf",
+      "expression": "result.complete",
+      "variants": 3,
+      "parameters": [
+        "14073c0c0b10b338e36a3381f59c2c11e51814508afa1967e1521b9ff41d20e2",
+        "3426679e16c76a20df94f973b381da3263ffd141e1386f7d6e2cdddb82c68b7e",
+        "6fbc22960ef9ad08bb00296268120052b93428d340611cc6173d3f59a96b2cb2"
+      ]
+    },
+    {
+      "scenario": "AC10-02",
+      "revision": "c933c3a5ae429bfa6d95f33b283c53ebd044ee6bc3e6ec1dba157e1cb21e687e",
+      "contract": "C10-01",
+      "observer": "Adoption selects the applicable edition irrespective of publication order",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_adopted_edition_is_independent_of_publication_order_and_snapshot",
+      "function_sha256": "c857016016982ec3c8b079cff38a6744ce02440c9b216828a86f5683007ac4bf",
+      "expression": "result.support == {exception.root}",
+      "variants": 3,
+      "parameters": [
+        "14073c0c0b10b338e36a3381f59c2c11e51814508afa1967e1521b9ff41d20e2",
+        "3426679e16c76a20df94f973b381da3263ffd141e1386f7d6e2cdddb82c68b7e",
+        "6fbc22960ef9ad08bb00296268120052b93428d340611cc6173d3f59a96b2cb2"
+      ]
+    },
+    {
+      "scenario": "AC10-02",
+      "revision": "c933c3a5ae429bfa6d95f33b283c53ebd044ee6bc3e6ec1dba157e1cb21e687e",
+      "contract": "C10-01",
+      "observer": "Adoption selects the applicable edition irrespective of publication order",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_adopted_edition_is_independent_of_publication_order_and_snapshot",
+      "function_sha256": "c857016016982ec3c8b079cff38a6744ce02440c9b216828a86f5683007ac4bf",
+      "expression": "result.required == {clause.ref, exception.ref}",
+      "variants": 3,
+      "parameters": [
+        "14073c0c0b10b338e36a3381f59c2c11e51814508afa1967e1521b9ff41d20e2",
+        "3426679e16c76a20df94f973b381da3263ffd141e1386f7d6e2cdddb82c68b7e",
+        "6fbc22960ef9ad08bb00296268120052b93428d340611cc6173d3f59a96b2cb2"
+      ]
+    },
+    {
+      "scenario": "AC10-02",
+      "revision": "c933c3a5ae429bfa6d95f33b283c53ebd044ee6bc3e6ec1dba157e1cb21e687e",
+      "contract": "C10-01",
+      "observer": "Adoption selects the applicable edition irrespective of publication order",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_adopted_edition_is_independent_of_publication_order_and_snapshot",
+      "function_sha256": "c857016016982ec3c8b079cff38a6744ce02440c9b216828a86f5683007ac4bf",
+      "expression": "result.sources == (source,)",
+      "variants": 3,
+      "parameters": [
+        "14073c0c0b10b338e36a3381f59c2c11e51814508afa1967e1521b9ff41d20e2",
+        "3426679e16c76a20df94f973b381da3263ffd141e1386f7d6e2cdddb82c68b7e",
+        "6fbc22960ef9ad08bb00296268120052b93428d340611cc6173d3f59a96b2cb2"
+      ]
+    },
+    {
+      "scenario": "AC10-02",
+      "revision": "c933c3a5ae429bfa6d95f33b283c53ebd044ee6bc3e6ec1dba157e1cb21e687e",
+      "contract": "C10-01",
+      "observer": "Adoption selects the applicable edition irrespective of publication order",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_adopted_edition_is_independent_of_publication_order_and_snapshot",
+      "function_sha256": "c857016016982ec3c8b079cff38a6744ce02440c9b216828a86f5683007ac4bf",
+      "expression": "result.count() == 1",
+      "variants": 3,
+      "parameters": [
+        "14073c0c0b10b338e36a3381f59c2c11e51814508afa1967e1521b9ff41d20e2",
+        "3426679e16c76a20df94f973b381da3263ffd141e1386f7d6e2cdddb82c68b7e",
+        "6fbc22960ef9ad08bb00296268120052b93428d340611cc6173d3f59a96b2cb2"
+      ]
+    },
+    {
+      "scenario": "AC10-02",
+      "revision": "c933c3a5ae429bfa6d95f33b283c53ebd044ee6bc3e6ec1dba157e1cb21e687e",
+      "contract": "C10-01",
+      "observer": "Adoption selects the applicable edition irrespective of publication order",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_adopted_edition_is_independent_of_publication_order_and_snapshot",
+      "function_sha256": "c857016016982ec3c8b079cff38a6744ce02440c9b216828a86f5683007ac4bf",
+      "expression": "not result.complete",
+      "variants": 3,
+      "parameters": [
+        "14073c0c0b10b338e36a3381f59c2c11e51814508afa1967e1521b9ff41d20e2",
+        "3426679e16c76a20df94f973b381da3263ffd141e1386f7d6e2cdddb82c68b7e",
+        "6fbc22960ef9ad08bb00296268120052b93428d340611cc6173d3f59a96b2cb2"
+      ]
+    },
+    {
+      "scenario": "AC10-02",
+      "revision": "c933c3a5ae429bfa6d95f33b283c53ebd044ee6bc3e6ec1dba157e1cb21e687e",
+      "contract": "C10-01",
+      "observer": "Adoption selects the applicable edition irrespective of publication order",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_adopted_edition_is_independent_of_publication_order_and_snapshot",
+      "function_sha256": "c857016016982ec3c8b079cff38a6744ce02440c9b216828a86f5683007ac4bf",
+      "expression": "result.count() is None",
+      "variants": 3,
+      "parameters": [
+        "14073c0c0b10b338e36a3381f59c2c11e51814508afa1967e1521b9ff41d20e2",
+        "3426679e16c76a20df94f973b381da3263ffd141e1386f7d6e2cdddb82c68b7e",
+        "6fbc22960ef9ad08bb00296268120052b93428d340611cc6173d3f59a96b2cb2"
+      ]
+    },
+    {
+      "scenario": "AC10-02",
+      "revision": "c933c3a5ae429bfa6d95f33b283c53ebd044ee6bc3e6ec1dba157e1cb21e687e",
+      "contract": "C10-01",
+      "observer": "Adoption selects the applicable edition irrespective of publication order",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_adopted_edition_is_independent_of_publication_order_and_snapshot",
+      "function_sha256": "c857016016982ec3c8b079cff38a6744ce02440c9b216828a86f5683007ac4bf",
+      "expression": "Gap.CHALLENGE in result.unresolved",
+      "variants": 3,
+      "parameters": [
+        "14073c0c0b10b338e36a3381f59c2c11e51814508afa1967e1521b9ff41d20e2",
+        "3426679e16c76a20df94f973b381da3263ffd141e1386f7d6e2cdddb82c68b7e",
+        "6fbc22960ef9ad08bb00296268120052b93428d340611cc6173d3f59a96b2cb2"
+      ]
+    },
+    {
+      "scenario": "AC10-03",
+      "revision": "811c929da6e9e7130676880e0e2e8219be781a87d7dd70c85e8903a5d333e3cd",
+      "contract": "C10-02",
+      "observer": "Partial calendars never certify availability",
+      "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+      "function": "test_calendar_conflict_needs_an_independent_owner_witness",
+      "function_sha256": "5976d926535d1753aa1b22c59b1b287209d6a4fba9039ebd1a5e7935a93eca27",
+      "expression": "result.free is None",
+      "variants": 1,
+      "parameters": [
+        "2da570d5dd18f8e09f2f1beff8d80a5240f0b53abf7419e474dd953028f19fd5"
+      ]
+    },
+    {
+      "scenario": "AC10-03",
+      "revision": "811c929da6e9e7130676880e0e2e8219be781a87d7dd70c85e8903a5d333e3cd",
+      "contract": "C10-02",
+      "observer": "Partial calendars never certify availability",
+      "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+      "function": "test_calendar_conflict_needs_an_independent_owner_witness",
+      "function_sha256": "5976d926535d1753aa1b22c59b1b287209d6a4fba9039ebd1a5e7935a93eca27",
+      "expression": "result.observed is None",
+      "variants": 1,
+      "parameters": [
+        "2da570d5dd18f8e09f2f1beff8d80a5240f0b53abf7419e474dd953028f19fd5"
+      ]
+    },
+    {
+      "scenario": "AC10-03",
+      "revision": "811c929da6e9e7130676880e0e2e8219be781a87d7dd70c85e8903a5d333e3cd",
+      "contract": "C10-02",
+      "observer": "Partial calendars never certify availability",
+      "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+      "function": "test_calendar_conflict_needs_an_independent_owner_witness",
+      "function_sha256": "5976d926535d1753aa1b22c59b1b287209d6a4fba9039ebd1a5e7935a93eca27",
+      "expression": "not a.sent",
+      "variants": 1,
+      "parameters": [
+        "2da570d5dd18f8e09f2f1beff8d80a5240f0b53abf7419e474dd953028f19fd5"
+      ]
+    },
+    {
+      "scenario": "AC10-03",
+      "revision": "811c929da6e9e7130676880e0e2e8219be781a87d7dd70c85e8903a5d333e3cd",
+      "contract": "C10-02",
+      "observer": "Partial calendars never certify availability",
+      "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+      "function": "test_calendar_conflict_needs_an_independent_owner_witness",
+      "function_sha256": "5976d926535d1753aa1b22c59b1b287209d6a4fba9039ebd1a5e7935a93eca27",
+      "expression": "not b.sent",
+      "variants": 1,
+      "parameters": [
+        "2da570d5dd18f8e09f2f1beff8d80a5240f0b53abf7419e474dd953028f19fd5"
+      ]
+    },
+    {
+      "scenario": "AC10-03",
+      "revision": "811c929da6e9e7130676880e0e2e8219be781a87d7dd70c85e8903a5d333e3cd",
+      "contract": "C10-02",
+      "observer": "Missing source and incoherent cuts cannot close a count",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_missing_calendar_and_noncoherent_snapshots_never_close_an_aggregate",
+      "function_sha256": "aada6636dc8d8ff4f4a0a7a8cfb800fc85b9f8b3b31588f7fdf6f4d1630a916a",
+      "expression": "not evaluate(need, (first,)).complete",
+      "variants": 1,
+      "parameters": [
+        "7fdccdf75538bb69284cf9b27c3be0fe840fb5ae46282d7c729622a639d56420"
+      ]
+    },
+    {
+      "scenario": "AC10-03",
+      "revision": "811c929da6e9e7130676880e0e2e8219be781a87d7dd70c85e8903a5d333e3cd",
+      "contract": "C10-02",
+      "observer": "Missing source and incoherent cuts cannot close a count",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_missing_calendar_and_noncoherent_snapshots_never_close_an_aggregate",
+      "function_sha256": "aada6636dc8d8ff4f4a0a7a8cfb800fc85b9f8b3b31588f7fdf6f4d1630a916a",
+      "expression": "not evaluate(need, (first, second)).complete",
+      "variants": 1,
+      "parameters": [
+        "7fdccdf75538bb69284cf9b27c3be0fe840fb5ae46282d7c729622a639d56420"
+      ]
+    },
+    {
+      "scenario": "AC10-04",
+      "revision": "de4419e12a0fa597d08b73ec3b84b285ef3f991cb4467be9f66467c9ac8d5687",
+      "contract": "C10-02",
+      "observer": "Only an independently decisive occupied interval suffices",
+      "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+      "function": "test_calendar_conflict_needs_an_independent_owner_witness",
+      "function_sha256": "5976d926535d1753aa1b22c59b1b287209d6a4fba9039ebd1a5e7935a93eca27",
+      "expression": "result.free is False",
+      "variants": 1,
+      "parameters": [
+        "2da570d5dd18f8e09f2f1beff8d80a5240f0b53abf7419e474dd953028f19fd5"
+      ]
+    },
+    {
+      "scenario": "AC10-04",
+      "revision": "de4419e12a0fa597d08b73ec3b84b285ef3f991cb4467be9f66467c9ac8d5687",
+      "contract": "C10-02",
+      "observer": "Only an independently decisive occupied interval suffices",
+      "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+      "function": "test_calendar_conflict_needs_an_independent_owner_witness",
+      "function_sha256": "5976d926535d1753aa1b22c59b1b287209d6a4fba9039ebd1a5e7935a93eca27",
+      "expression": "result.observed == BASE",
+      "variants": 1,
+      "parameters": [
+        "2da570d5dd18f8e09f2f1beff8d80a5240f0b53abf7419e474dd953028f19fd5"
+      ]
+    },
+    {
+      "scenario": "AC10-04",
+      "revision": "de4419e12a0fa597d08b73ec3b84b285ef3f991cb4467be9f66467c9ac8d5687",
+      "contract": "C10-02",
+      "observer": "Only an independently decisive occupied interval suffices",
+      "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+      "function": "test_calendar_conflict_needs_an_independent_owner_witness",
+      "function_sha256": "5976d926535d1753aa1b22c59b1b287209d6a4fba9039ebd1a5e7935a93eca27",
+      "expression": "result.state is ContextReadinessState.READY",
+      "variants": 1,
+      "parameters": [
+        "2da570d5dd18f8e09f2f1beff8d80a5240f0b53abf7419e474dd953028f19fd5"
+      ]
+    },
+    {
+      "scenario": "AC10-04",
+      "revision": "de4419e12a0fa597d08b73ec3b84b285ef3f991cb4467be9f66467c9ac8d5687",
+      "contract": "C10-02",
+      "observer": "Only an independently decisive occupied interval suffices",
+      "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+      "function": "test_calendar_conflict_needs_an_independent_owner_witness",
+      "function_sha256": "5976d926535d1753aa1b22c59b1b287209d6a4fba9039ebd1a5e7935a93eca27",
+      "expression": "result.free is None",
+      "variants": 1,
+      "parameters": [
+        "2da570d5dd18f8e09f2f1beff8d80a5240f0b53abf7419e474dd953028f19fd5"
+      ]
+    },
+    {
+      "scenario": "AC10-04",
+      "revision": "de4419e12a0fa597d08b73ec3b84b285ef3f991cb4467be9f66467c9ac8d5687",
+      "contract": "C10-02",
+      "observer": "Only an independently decisive occupied interval suffices",
+      "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+      "function": "test_calendar_conflict_needs_an_independent_owner_witness",
+      "function_sha256": "5976d926535d1753aa1b22c59b1b287209d6a4fba9039ebd1a5e7935a93eca27",
+      "expression": "result.observed is None",
+      "variants": 1,
+      "parameters": [
+        "2da570d5dd18f8e09f2f1beff8d80a5240f0b53abf7419e474dd953028f19fd5"
+      ]
+    },
+    {
+      "scenario": "AC10-05",
+      "revision": "9d87dd6f69412b259fbc818c5bac60a145fd9a8fbcf4c8fed782c748c2f498dc",
+      "contract": "C10-02",
+      "observer": "Missing authority never exposes an excluded calendar",
+      "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+      "function": "test_joint_slot_read_rechecks_all_admissions_and_hides_missing_sources",
+      "function_sha256": "2eed37bfdeb4b724f188d22892123664ba0b5e70d33c8f99280612489174f276",
+      "expression": "unknown.free is None",
+      "variants": 1,
+      "parameters": [
+        "5fba5aebcd0569477720c0d18cb5bf4a9865753e093223f010f0fc730d3324b3"
+      ]
+    },
+    {
+      "scenario": "AC10-05",
+      "revision": "9d87dd6f69412b259fbc818c5bac60a145fd9a8fbcf4c8fed782c748c2f498dc",
+      "contract": "C10-02",
+      "observer": "Missing authority never exposes an excluded calendar",
+      "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+      "function": "test_joint_slot_read_rechecks_all_admissions_and_hides_missing_sources",
+      "function_sha256": "2eed37bfdeb4b724f188d22892123664ba0b5e70d33c8f99280612489174f276",
+      "expression": "unknown.observed is None",
+      "variants": 1,
+      "parameters": [
+        "5fba5aebcd0569477720c0d18cb5bf4a9865753e093223f010f0fc730d3324b3"
+      ]
+    },
+    {
+      "scenario": "AC10-05",
+      "revision": "9d87dd6f69412b259fbc818c5bac60a145fd9a8fbcf4c8fed782c748c2f498dc",
+      "contract": "C10-02",
+      "observer": "Missing authority never exposes an excluded calendar",
+      "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+      "function": "test_joint_slot_read_rechecks_all_admissions_and_hides_missing_sources",
+      "function_sha256": "2eed37bfdeb4b724f188d22892123664ba0b5e70d33c8f99280612489174f276",
+      "expression": "unknown.state is ContextReadinessState.INSUFFICIENT",
+      "variants": 1,
+      "parameters": [
+        "5fba5aebcd0569477720c0d18cb5bf4a9865753e093223f010f0fc730d3324b3"
+      ]
+    },
+    {
+      "scenario": "AC10-05",
+      "revision": "9d87dd6f69412b259fbc818c5bac60a145fd9a8fbcf4c8fed782c748c2f498dc",
+      "contract": "C10-02",
+      "observer": "Missing authority never exposes an excluded calendar",
+      "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+      "function": "test_joint_slot_read_rechecks_all_admissions_and_hides_missing_sources",
+      "function_sha256": "2eed37bfdeb4b724f188d22892123664ba0b5e70d33c8f99280612489174f276",
+      "expression": "await observe_slot(plan, hubs, lambda: None) == unknown",
+      "variants": 1,
+      "parameters": [
+        "5fba5aebcd0569477720c0d18cb5bf4a9865753e093223f010f0fc730d3324b3"
+      ]
+    },
+    {
+      "scenario": "AC10-05",
+      "revision": "9d87dd6f69412b259fbc818c5bac60a145fd9a8fbcf4c8fed782c748c2f498dc",
+      "contract": "C10-02",
+      "observer": "Missing authority never exposes an excluded calendar",
+      "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+      "function": "test_joint_slot_read_rechecks_all_admissions_and_hides_missing_sources",
+      "function_sha256": "2eed37bfdeb4b724f188d22892123664ba0b5e70d33c8f99280612489174f276",
+      "expression": "await observe_slot(plan, (a.hub,), lambda: plan) == unknown",
+      "variants": 1,
+      "parameters": [
+        "5fba5aebcd0569477720c0d18cb5bf4a9865753e093223f010f0fc730d3324b3"
+      ]
+    },
+    {
+      "scenario": "AC10-05",
+      "revision": "9d87dd6f69412b259fbc818c5bac60a145fd9a8fbcf4c8fed782c748c2f498dc",
+      "contract": "C10-02",
+      "observer": "Missing authority never exposes an excluded calendar",
+      "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+      "function": "test_joint_slot_read_rechecks_all_admissions_and_hides_missing_sources",
+      "function_sha256": "2eed37bfdeb4b724f188d22892123664ba0b5e70d33c8f99280612489174f276",
+      "expression": "await observe_slot(plan, (a.hub, a.hub), lambda: plan) == unknown",
+      "variants": 1,
+      "parameters": [
+        "5fba5aebcd0569477720c0d18cb5bf4a9865753e093223f010f0fc730d3324b3"
+      ]
+    },
+    {
+      "scenario": "AC10-05",
+      "revision": "9d87dd6f69412b259fbc818c5bac60a145fd9a8fbcf4c8fed782c748c2f498dc",
+      "contract": "C10-02",
+      "observer": "Missing authority never exposes an excluded calendar",
+      "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+      "function": "test_joint_slot_read_rechecks_all_admissions_and_hides_missing_sources",
+      "function_sha256": "2eed37bfdeb4b724f188d22892123664ba0b5e70d33c8f99280612489174f276",
+      "expression": "await observe_slot(plan, (a.hub, replace(b.hub, inventory=Inventory())), lambda: plan) == unknown",
+      "variants": 1,
+      "parameters": [
+        "5fba5aebcd0569477720c0d18cb5bf4a9865753e093223f010f0fc730d3324b3"
+      ]
+    },
+    {
+      "scenario": "AC10-05",
+      "revision": "9d87dd6f69412b259fbc818c5bac60a145fd9a8fbcf4c8fed782c748c2f498dc",
+      "contract": "C10-02",
+      "observer": "Missing authority never exposes an excluded calendar",
+      "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+      "function": "test_joint_slot_read_rechecks_all_admissions_and_hides_missing_sources",
+      "function_sha256": "2eed37bfdeb4b724f188d22892123664ba0b5e70d33c8f99280612489174f276",
+      "expression": "str(b.grant.scope.collection) not in repr(unknown)",
+      "variants": 1,
+      "parameters": [
+        "5fba5aebcd0569477720c0d18cb5bf4a9865753e093223f010f0fc730d3324b3"
+      ]
+    },
+    {
+      "scenario": "AC10-05",
+      "revision": "9d87dd6f69412b259fbc818c5bac60a145fd9a8fbcf4c8fed782c748c2f498dc",
+      "contract": "C10-02",
+      "observer": "Missing authority never exposes an excluded calendar",
+      "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+      "function": "test_joint_slot_read_rechecks_all_admissions_and_hides_missing_sources",
+      "function_sha256": "2eed37bfdeb4b724f188d22892123664ba0b5e70d33c8f99280612489174f276",
+      "expression": "not second_calls",
+      "variants": 1,
+      "parameters": [
+        "5fba5aebcd0569477720c0d18cb5bf4a9865753e093223f010f0fc730d3324b3"
+      ]
+    },
+    {
+      "scenario": "AC10-05",
+      "revision": "9d87dd6f69412b259fbc818c5bac60a145fd9a8fbcf4c8fed782c748c2f498dc",
+      "contract": "C10-02",
+      "observer": "Missing authority never exposes an excluded calendar",
+      "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+      "function": "test_joint_slot_read_rechecks_all_admissions_and_hides_missing_sources",
+      "function_sha256": "2eed37bfdeb4b724f188d22892123664ba0b5e70d33c8f99280612489174f276",
+      "expression": "not a.sent",
+      "variants": 1,
+      "parameters": [
+        "5fba5aebcd0569477720c0d18cb5bf4a9865753e093223f010f0fc730d3324b3"
+      ]
+    },
+    {
+      "scenario": "AC10-05",
+      "revision": "9d87dd6f69412b259fbc818c5bac60a145fd9a8fbcf4c8fed782c748c2f498dc",
+      "contract": "C10-02",
+      "observer": "Missing authority never exposes an excluded calendar",
+      "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+      "function": "test_joint_slot_read_rechecks_all_admissions_and_hides_missing_sources",
+      "function_sha256": "2eed37bfdeb4b724f188d22892123664ba0b5e70d33c8f99280612489174f276",
+      "expression": "not b.sent",
+      "variants": 1,
+      "parameters": [
+        "5fba5aebcd0569477720c0d18cb5bf4a9865753e093223f010f0fc730d3324b3"
+      ]
+    },
+    {
+      "scenario": "AC10-05",
+      "revision": "9d87dd6f69412b259fbc818c5bac60a145fd9a8fbcf4c8fed782c748c2f498dc",
+      "contract": "C10-02",
+      "observer": "No total from an unauthorized source",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_unreadable_source_wrong_owner_and_approximate_reader_do_not_prove_absence",
+      "function_sha256": "aa2f7542e44a8462ebe33a04bb919023897592024e2602e4a18192f47acfdc39",
+      "expression": "not result.complete",
+      "variants": 1,
+      "parameters": [
+        "1e1c588866dc79ab5ac55d9a188dc48d3452a80ac5a0f2f41f702d199d5cc8a9"
+      ]
+    },
+    {
+      "scenario": "AC10-05",
+      "revision": "9d87dd6f69412b259fbc818c5bac60a145fd9a8fbcf4c8fed782c748c2f498dc",
+      "contract": "C10-02",
+      "observer": "No total from an unauthorized source",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_unreadable_source_wrong_owner_and_approximate_reader_do_not_prove_absence",
+      "function_sha256": "aa2f7542e44a8462ebe33a04bb919023897592024e2602e4a18192f47acfdc39",
+      "expression": "result.count() is None",
+      "variants": 1,
+      "parameters": [
+        "1e1c588866dc79ab5ac55d9a188dc48d3452a80ac5a0f2f41f702d199d5cc8a9"
+      ]
+    },
+    {
+      "scenario": "AC10-05",
+      "revision": "9d87dd6f69412b259fbc818c5bac60a145fd9a8fbcf4c8fed782c748c2f498dc",
+      "contract": "C10-02",
+      "observer": "No total from an unauthorized source",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_unreadable_source_wrong_owner_and_approximate_reader_do_not_prove_absence",
+      "function_sha256": "aa2f7542e44a8462ebe33a04bb919023897592024e2602e4a18192f47acfdc39",
+      "expression": "not result.support",
+      "variants": 1,
+      "parameters": [
+        "1e1c588866dc79ab5ac55d9a188dc48d3452a80ac5a0f2f41f702d199d5cc8a9"
+      ]
+    },
+    {
+      "scenario": "AC10-06",
+      "revision": "c6c17e2b1f16bcdcaaeab8e9fac97d5a794f9ec8e2c1ada6f85c219ddea82f60",
+      "contract": "C10-02",
+      "observer": "Three examples cannot certify a complete downgraded search",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_repeated_origin_is_one_example_even_after_downgrade",
+      "function_sha256": "c21c9e36a6b040e2b29ab433e16bba736abaa10d8712786c811dc6d47ce7909f",
+      "expression": "result.support == {a.root, b.root, c.root}",
+      "variants": 1,
+      "parameters": [
+        "a83edd5699c8eaf703028dc570cb63b8d01f116de371fdeb7c7193b16a809538"
+      ]
+    },
+    {
+      "scenario": "AC10-06",
+      "revision": "c6c17e2b1f16bcdcaaeab8e9fac97d5a794f9ec8e2c1ada6f85c219ddea82f60",
+      "contract": "C10-02",
+      "observer": "Three examples cannot certify a complete downgraded search",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_repeated_origin_is_one_example_even_after_downgrade",
+      "function_sha256": "c21c9e36a6b040e2b29ab433e16bba736abaa10d8712786c811dc6d47ce7909f",
+      "expression": "not result.complete",
+      "variants": 1,
+      "parameters": [
+        "a83edd5699c8eaf703028dc570cb63b8d01f116de371fdeb7c7193b16a809538"
+      ]
+    },
+    {
+      "scenario": "AC10-06",
+      "revision": "c6c17e2b1f16bcdcaaeab8e9fac97d5a794f9ec8e2c1ada6f85c219ddea82f60",
+      "contract": "C10-02",
+      "observer": "Three examples cannot certify a complete downgraded search",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_repeated_origin_is_one_example_even_after_downgrade",
+      "function_sha256": "c21c9e36a6b040e2b29ab433e16bba736abaa10d8712786c811dc6d47ce7909f",
+      "expression": "result.count() is None",
+      "variants": 1,
+      "parameters": [
+        "a83edd5699c8eaf703028dc570cb63b8d01f116de371fdeb7c7193b16a809538"
+      ]
+    },
+    {
+      "scenario": "AC10-07",
+      "revision": "76ad4dec7c11e5145cf2031156627a637e73f0c213d6b069f5348284389ec0ff",
+      "contract": "C10-02",
+      "observer": "Empty page is followed and failed continuation releases no sample",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_failed_continuation_after_empty_page_keeps_source_closed_to_use",
+      "function_sha256": "c362d5b4d0a865fbd22b295ce1304ea9f18c492b76da8b8c1d5169bc5e1c880b",
+      "expression": "visited == [None, 'second']",
+      "variants": 3,
+      "parameters": [
+        "25a9b6e4cab58ea7f8a65faaef31239875f54c0f3facd70c5cede81f250ab7cd",
+        "63861c7f0cd071225fa99112b4c44d829c311bbe35fb7bfb716fcbe798f7ffb2",
+        "ac7421261fa978f41c62fc5feca350df784b92cbaa535230b503dec918883aca"
+      ]
+    },
+    {
+      "scenario": "AC10-07",
+      "revision": "76ad4dec7c11e5145cf2031156627a637e73f0c213d6b069f5348284389ec0ff",
+      "contract": "C10-02",
+      "observer": "Empty page is followed and failed continuation releases no sample",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_failed_continuation_after_empty_page_keeps_source_closed_to_use",
+      "function_sha256": "c362d5b4d0a865fbd22b295ce1304ea9f18c492b76da8b8c1d5169bc5e1c880b",
+      "expression": "result.reading.source.gaps == {{'timeout': Gap.UNAVAILABLE, 'duplicate': Gap.CONFLICT, 'cycle': Gap.CYCLE}[reason]}",
+      "variants": 3,
+      "parameters": [
+        "25a9b6e4cab58ea7f8a65faaef31239875f54c0f3facd70c5cede81f250ab7cd",
+        "63861c7f0cd071225fa99112b4c44d829c311bbe35fb7bfb716fcbe798f7ffb2",
+        "ac7421261fa978f41c62fc5feca350df784b92cbaa535230b503dec918883aca"
+      ]
+    },
+    {
+      "scenario": "AC10-07",
+      "revision": "76ad4dec7c11e5145cf2031156627a637e73f0c213d6b069f5348284389ec0ff",
+      "contract": "C10-02",
+      "observer": "Empty page is followed and failed continuation releases no sample",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_failed_continuation_after_empty_page_keeps_source_closed_to_use",
+      "function_sha256": "c362d5b4d0a865fbd22b295ce1304ea9f18c492b76da8b8c1d5169bc5e1c880b",
+      "expression": "not result.reading.facts",
+      "variants": 3,
+      "parameters": [
+        "25a9b6e4cab58ea7f8a65faaef31239875f54c0f3facd70c5cede81f250ab7cd",
+        "63861c7f0cd071225fa99112b4c44d829c311bbe35fb7bfb716fcbe798f7ffb2",
+        "ac7421261fa978f41c62fc5feca350df784b92cbaa535230b503dec918883aca"
+      ]
+    },
+    {
+      "scenario": "AC10-07",
+      "revision": "76ad4dec7c11e5145cf2031156627a637e73f0c213d6b069f5348284389ec0ff",
+      "contract": "C10-02",
+      "observer": "Empty page is followed and failed continuation releases no sample",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_failed_continuation_after_empty_page_keeps_source_closed_to_use",
+      "function_sha256": "c362d5b4d0a865fbd22b295ce1304ea9f18c492b76da8b8c1d5169bc5e1c880b",
+      "expression": "not result.independent",
+      "variants": 3,
+      "parameters": [
+        "25a9b6e4cab58ea7f8a65faaef31239875f54c0f3facd70c5cede81f250ab7cd",
+        "63861c7f0cd071225fa99112b4c44d829c311bbe35fb7bfb716fcbe798f7ffb2",
+        "ac7421261fa978f41c62fc5feca350df784b92cbaa535230b503dec918883aca"
+      ]
+    },
+    {
+      "scenario": "AC10-08",
+      "revision": "a749f3fb04a5fab8a0001e23e73bd1e09dd04a86f6b2f56467b567aa35cc4d45",
+      "contract": "C10-02",
+      "observer": "Even coherent evidence needs separate count permission",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_missing_calendar_and_noncoherent_snapshots_never_close_an_aggregate",
+      "function_sha256": "aada6636dc8d8ff4f4a0a7a8cfb800fc85b9f8b3b31588f7fdf6f4d1630a916a",
+      "expression": "closed.complete",
+      "variants": 1,
+      "parameters": [
+        "7fdccdf75538bb69284cf9b27c3be0fe840fb5ae46282d7c729622a639d56420"
+      ]
+    },
+    {
+      "scenario": "AC10-08",
+      "revision": "a749f3fb04a5fab8a0001e23e73bd1e09dd04a86f6b2f56467b567aa35cc4d45",
+      "contract": "C10-02",
+      "observer": "Even coherent evidence needs separate count permission",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_missing_calendar_and_noncoherent_snapshots_never_close_an_aggregate",
+      "function_sha256": "aada6636dc8d8ff4f4a0a7a8cfb800fc85b9f8b3b31588f7fdf6f4d1630a916a",
+      "expression": "closed.count() is None",
+      "variants": 1,
+      "parameters": [
+        "7fdccdf75538bb69284cf9b27c3be0fe840fb5ae46282d7c729622a639d56420"
+      ]
+    },
+    {
+      "scenario": "AC10-08",
+      "revision": "a749f3fb04a5fab8a0001e23e73bd1e09dd04a86f6b2f56467b567aa35cc4d45",
+      "contract": "C10-02",
+      "observer": "Local aggregate stays out of the verified outgoing dialogue",
+      "path": "apps/backend/tests/integration/database/test_chat_memory_delivery.py",
+      "function": "test_dialogue_after_personal_write_replays_without_another_dispatch",
+      "function_sha256": "9db9042b03c13def6e5068234a2f651c1b456569e7b7612c25db65686cdf6fba",
+      "expression": "'2026-10' in total",
+      "variants": 2,
+      "parameters": [
+        "56066b30ab59880de203c520c0543c1d8ddbbaa5164049ed8532c888bd455638",
+        "98c12ca25b119446309e6a22d2abdfe20abdadaa9db98ad2dd8de78fe78d7392"
+      ]
+    },
+    {
+      "scenario": "AC10-08",
+      "revision": "a749f3fb04a5fab8a0001e23e73bd1e09dd04a86f6b2f56467b567aa35cc4d45",
+      "contract": "C10-02",
+      "observer": "Local aggregate stays out of the verified outgoing dialogue",
+      "path": "apps/backend/tests/integration/database/test_chat_memory_delivery.py",
+      "function": "test_dialogue_after_personal_write_replays_without_another_dispatch",
+      "function_sha256": "9db9042b03c13def6e5068234a2f651c1b456569e7b7612c25db65686cdf6fba",
+      "expression": "'167 min' in total",
+      "variants": 2,
+      "parameters": [
+        "56066b30ab59880de203c520c0543c1d8ddbbaa5164049ed8532c888bd455638",
+        "98c12ca25b119446309e6a22d2abdfe20abdadaa9db98ad2dd8de78fe78d7392"
+      ]
+    },
+    {
+      "scenario": "AC10-08",
+      "revision": "a749f3fb04a5fab8a0001e23e73bd1e09dd04a86f6b2f56467b567aa35cc4d45",
+      "contract": "C10-02",
+      "observer": "Local aggregate stays out of the verified outgoing dialogue",
+      "path": "apps/backend/tests/integration/database/test_chat_memory_delivery.py",
+      "function": "test_dialogue_after_personal_write_replays_without_another_dispatch",
+      "function_sha256": "9db9042b03c13def6e5068234a2f651c1b456569e7b7612c25db65686cdf6fba",
+      "expression": "'2 sessioni' in total",
+      "variants": 2,
+      "parameters": [
+        "56066b30ab59880de203c520c0543c1d8ddbbaa5164049ed8532c888bd455638",
+        "98c12ca25b119446309e6a22d2abdfe20abdadaa9db98ad2dd8de78fe78d7392"
+      ]
+    },
+    {
+      "scenario": "AC10-08",
+      "revision": "a749f3fb04a5fab8a0001e23e73bd1e09dd04a86f6b2f56467b567aa35cc4d45",
+      "contract": "C10-02",
+      "observer": "Local aggregate stays out of the verified outgoing dialogue",
+      "path": "apps/backend/tests/integration/database/test_chat_memory_delivery.py",
+      "function": "test_dialogue_after_personal_write_replays_without_another_dispatch",
+      "function_sha256": "9db9042b03c13def6e5068234a2f651c1b456569e7b7612c25db65686cdf6fba",
+      "expression": "[m.content for m in packet.messages if m.role == 'user'] == [query]",
+      "variants": 2,
+      "parameters": [
+        "56066b30ab59880de203c520c0543c1d8ddbbaa5164049ed8532c888bd455638",
+        "98c12ca25b119446309e6a22d2abdfe20abdadaa9db98ad2dd8de78fe78d7392"
+      ]
+    },
+    {
+      "scenario": "AC10-08",
+      "revision": "a749f3fb04a5fab8a0001e23e73bd1e09dd04a86f6b2f56467b567aa35cc4d45",
+      "contract": "C10-02",
+      "observer": "Local aggregate stays out of the verified outgoing dialogue",
+      "path": "apps/backend/tests/integration/database/test_chat_memory_delivery.py",
+      "function": "test_dialogue_after_personal_write_replays_without_another_dispatch",
+      "function_sha256": "9db9042b03c13def6e5068234a2f651c1b456569e7b7612c25db65686cdf6fba",
+      "expression": "'pranzo' not in str(packet).lower()",
+      "variants": 2,
+      "parameters": [
+        "56066b30ab59880de203c520c0543c1d8ddbbaa5164049ed8532c888bd455638",
+        "98c12ca25b119446309e6a22d2abdfe20abdadaa9db98ad2dd8de78fe78d7392"
+      ]
+    },
+    {
+      "scenario": "AC10-09",
+      "revision": "c3dd1ef53f4332b1b58801fd37e55c4c11c870d6ca2d8b38898ad915ddb4bc4f",
+      "contract": "C10-03",
+      "observer": "Refuse changed search constraints",
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "function": "test_search_rejects_changed_terms_constraints_or_authority_before_ranking",
+      "function_sha256": "f9b5b0f106da1dd052f1a520e51e315e3428203ad17bb06cf96717f0f614247b",
+      "expression": "await retrieval.candidates(db, cut, query, 24) == [ids[0]]",
+      "variants": 1,
+      "parameters": [
+        "346fdc2a5defaeda4c4e605b024c465dd0966acdee5906d122957f20e8373e1a"
+      ]
+    },
+    {
+      "scenario": "AC10-09",
+      "revision": "c3dd1ef53f4332b1b58801fd37e55c4c11c870d6ca2d8b38898ad915ddb4bc4f",
+      "contract": "C10-03",
+      "observer": "Exact identifiers before truncation",
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "function": "test_exact_identifiers_rank_before_truncating_the_authorized_branch",
+      "function_sha256": "f0e3c997cb419ff7e02a1d91d879b1b03ba051aa2a8dea25d09f84a215bc5004",
+      "expression": "len(set(refs)) == 12",
+      "variants": 1,
+      "parameters": [
+        "1942c914155070d8f824c8dd7a09bbfeba4944aad4de24a51821ae4179a1c225"
+      ]
+    },
+    {
+      "scenario": "AC10-09",
+      "revision": "c3dd1ef53f4332b1b58801fd37e55c4c11c870d6ca2d8b38898ad915ddb4bc4f",
+      "contract": "C10-03",
+      "observer": "Exact identifiers before truncation",
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "function": "test_exact_identifiers_rank_before_truncating_the_authorized_branch",
+      "function_sha256": "f0e3c997cb419ff7e02a1d91d879b1b03ba051aa2a8dea25d09f84a215bc5004",
+      "expression": "refs[:2] == [ids[2], ids[i]]",
+      "variants": 1,
+      "parameters": [
+        "1942c914155070d8f824c8dd7a09bbfeba4944aad4de24a51821ae4179a1c225"
+      ]
+    },
+    {
+      "scenario": "AC10-09",
+      "revision": "c3dd1ef53f4332b1b58801fd37e55c4c11c870d6ca2d8b38898ad915ddb4bc4f",
+      "contract": "C10-03",
+      "observer": "Exact identifiers before truncation",
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "function": "test_exact_identifiers_rank_before_truncating_the_authorized_branch",
+      "function_sha256": "f0e3c997cb419ff7e02a1d91d879b1b03ba051aa2a8dea25d09f84a215bc5004",
+      "expression": "set(refs) <= set(ids[:24])",
+      "variants": 1,
+      "parameters": [
+        "1942c914155070d8f824c8dd7a09bbfeba4944aad4de24a51821ae4179a1c225"
+      ]
+    },
+    {
+      "scenario": "AC10-09",
+      "revision": "c3dd1ef53f4332b1b58801fd37e55c4c11c870d6ca2d8b38898ad915ddb4bc4f",
+      "contract": "C10-03",
+      "observer": "Exact identifiers before truncation",
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "function": "test_exact_identifiers_rank_before_truncating_the_authorized_branch",
+      "function_sha256": "f0e3c997cb419ff7e02a1d91d879b1b03ba051aa2a8dea25d09f84a215bc5004",
+      "expression": "await candidates(db, cut, 'ZX-84 NX-93', 24) == [ids[2]]",
+      "variants": 1,
+      "parameters": [
+        "1942c914155070d8f824c8dd7a09bbfeba4944aad4de24a51821ae4179a1c225"
+      ]
+    },
+    {
+      "scenario": "AC10-09",
+      "revision": "c3dd1ef53f4332b1b58801fd37e55c4c11c870d6ca2d8b38898ad915ddb4bc4f",
+      "contract": "C10-03",
+      "observer": "Exact identifiers before truncation",
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "function": "test_exact_identifiers_rank_before_truncating_the_authorized_branch",
+      "function_sha256": "f0e3c997cb419ff7e02a1d91d879b1b03ba051aa2a8dea25d09f84a215bc5004",
+      "expression": "await candidates(db, cut, 'ZX-84', 24) == ids[23:11:-1]",
+      "variants": 1,
+      "parameters": [
+        "1942c914155070d8f824c8dd7a09bbfeba4944aad4de24a51821ae4179a1c225"
+      ]
+    },
+    {
+      "scenario": "AC10-10",
+      "revision": "fe2077b6fd5a8d1f10bc9226718eb4883027a03a687cc780dba883178bad3cf8",
+      "contract": "C10-03",
+      "observer": "Repeated origins cannot displace corrections",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py",
+      "function": "test_ranking_deduplicates_before_cutoff_and_keeps_corrections",
+      "function_sha256": "36a55366c900c69fad45916ad8de803fc6b4b942844dec951d27b622531ef043",
+      "expression": "set(baseline.refs) == {first, second, third}",
+      "variants": 2,
+      "parameters": [
+        "5a861dbbc6320cd72105c04bfbbe5267da9c9d1924c2366852917c8a472195d3",
+        "7858bbec2600ff22ba73be09b2bb421a08839f4a59a82d4410af3dcf2303e2a8"
+      ]
+    },
+    {
+      "scenario": "AC10-10",
+      "revision": "fe2077b6fd5a8d1f10bc9226718eb4883027a03a687cc780dba883178bad3cf8",
+      "contract": "C10-03",
+      "observer": "Repeated origins cannot displace corrections",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py",
+      "function": "test_ranking_deduplicates_before_cutoff_and_keeps_corrections",
+      "function_sha256": "36a55366c900c69fad45916ad8de803fc6b4b942844dec951d27b622531ef043",
+      "expression": "third in baseline.required",
+      "variants": 2,
+      "parameters": [
+        "5a861dbbc6320cd72105c04bfbbe5267da9c9d1924c2366852917c8a472195d3",
+        "7858bbec2600ff22ba73be09b2bb421a08839f4a59a82d4410af3dcf2303e2a8"
+      ]
+    },
+    {
+      "scenario": "AC10-10",
+      "revision": "fe2077b6fd5a8d1f10bc9226718eb4883027a03a687cc780dba883178bad3cf8",
+      "contract": "C10-03",
+      "observer": "Repeated origins cannot displace corrections",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py",
+      "function": "test_ranking_deduplicates_before_cutoff_and_keeps_corrections",
+      "function_sha256": "36a55366c900c69fad45916ad8de803fc6b4b942844dec951d27b622531ef043",
+      "expression": "select((first,) * times + (second, third)) == baseline",
+      "variants": 2,
+      "parameters": [
+        "5a861dbbc6320cd72105c04bfbbe5267da9c9d1924c2366852917c8a472195d3",
+        "7858bbec2600ff22ba73be09b2bb421a08839f4a59a82d4410af3dcf2303e2a8"
+      ]
+    },
+    {
+      "scenario": "AC10-10",
+      "revision": "fe2077b6fd5a8d1f10bc9226718eb4883027a03a687cc780dba883178bad3cf8",
+      "contract": "C10-03",
+      "observer": "Repeated origins cannot displace corrections",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py",
+      "function": "test_ranking_deduplicates_before_cutoff_and_keeps_corrections",
+      "function_sha256": "36a55366c900c69fad45916ad8de803fc6b4b942844dec951d27b622531ef043",
+      "expression": "select((excluded,) * times + (first, second, third)) == baseline",
+      "variants": 2,
+      "parameters": [
+        "5a861dbbc6320cd72105c04bfbbe5267da9c9d1924c2366852917c8a472195d3",
+        "7858bbec2600ff22ba73be09b2bb421a08839f4a59a82d4410af3dcf2303e2a8"
+      ]
+    },
+    {
+      "scenario": "AC10-10",
+      "revision": "fe2077b6fd5a8d1f10bc9226718eb4883027a03a687cc780dba883178bad3cf8",
+      "contract": "C10-03",
+      "observer": "Repeated origins cannot displace corrections",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py",
+      "function": "test_ranking_deduplicates_before_cutoff_and_keeps_corrections",
+      "function_sha256": "36a55366c900c69fad45916ad8de803fc6b4b942844dec951d27b622531ef043",
+      "expression": "correction.ref in resolved.required",
+      "variants": 2,
+      "parameters": [
+        "5a861dbbc6320cd72105c04bfbbe5267da9c9d1924c2366852917c8a472195d3",
+        "7858bbec2600ff22ba73be09b2bb421a08839f4a59a82d4410af3dcf2303e2a8"
+      ]
+    },
+    {
+      "scenario": "AC10-10",
+      "revision": "fe2077b6fd5a8d1f10bc9226718eb4883027a03a687cc780dba883178bad3cf8",
+      "contract": "C10-03",
+      "observer": "Repeated origins cannot displace corrections",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py",
+      "function": "test_ranking_deduplicates_before_cutoff_and_keeps_corrections",
+      "function_sha256": "36a55366c900c69fad45916ad8de803fc6b4b942844dec951d27b622531ef043",
+      "expression": "third in resolved.required",
+      "variants": 2,
+      "parameters": [
+        "5a861dbbc6320cd72105c04bfbbe5267da9c9d1924c2366852917c8a472195d3",
+        "7858bbec2600ff22ba73be09b2bb421a08839f4a59a82d4410af3dcf2303e2a8"
+      ]
+    },
+    {
+      "scenario": "AC10-10",
+      "revision": "fe2077b6fd5a8d1f10bc9226718eb4883027a03a687cc780dba883178bad3cf8",
+      "contract": "C10-03",
+      "observer": "Repeated origins cannot displace corrections",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py",
+      "function": "test_ranking_deduplicates_before_cutoff_and_keeps_corrections",
+      "function_sha256": "36a55366c900c69fad45916ad8de803fc6b4b942844dec951d27b622531ef043",
+      "expression": "not short.pairs",
+      "variants": 2,
+      "parameters": [
+        "5a861dbbc6320cd72105c04bfbbe5267da9c9d1924c2366852917c8a472195d3",
+        "7858bbec2600ff22ba73be09b2bb421a08839f4a59a82d4410af3dcf2303e2a8"
+      ]
+    },
+    {
+      "scenario": "AC10-11",
+      "revision": "e32995f62eaa23ee9f801621d54c82d6cbfd010fbf24fd9fc45556bcf4ef7ffa",
+      "contract": "C10-03",
+      "observer": "Foreign and sibling material excluded before disclosure",
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "function": "test_homonyms_are_scoped_before_ranking_and_unsent_turns_fence_delivery",
+      "function_sha256": "40737586406d8af3540869a0a3bcfce629a100bdc2be09813c170c1efd771c41",
+      "expression": "not (await library(db, other, ChatQuery(within=key, query='fotocamera'))).items",
+      "variants": 1,
+      "parameters": [
+        "6bbcaca177ecd97a831e8f975a29885583a99ef126c7a8be4370b05e5fa4dc10"
+      ]
+    },
+    {
+      "scenario": "AC10-11",
+      "revision": "e32995f62eaa23ee9f801621d54c82d6cbfd010fbf24fd9fc45556bcf4ef7ffa",
+      "contract": "C10-03",
+      "observer": "Foreign and sibling material excluded before disclosure",
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "function": "test_homonyms_are_scoped_before_ranking_and_unsent_turns_fence_delivery",
+      "function_sha256": "40737586406d8af3540869a0a3bcfce629a100bdc2be09813c170c1efd771c41",
+      "expression": "set(await candidates(db, cut, 'fotocamera', 24)) == {ids[1], ids[2]}",
+      "variants": 1,
+      "parameters": [
+        "6bbcaca177ecd97a831e8f975a29885583a99ef126c7a8be4370b05e5fa4dc10"
+      ]
+    },
+    {
+      "scenario": "AC10-11",
+      "revision": "e32995f62eaa23ee9f801621d54c82d6cbfd010fbf24fd9fc45556bcf4ef7ffa",
+      "contract": "C10-03",
+      "observer": "Foreign and sibling material excluded before disclosure",
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "function": "test_homonyms_are_scoped_before_ranking_and_unsent_turns_fence_delivery",
+      "function_sha256": "40737586406d8af3540869a0a3bcfce629a100bdc2be09813c170c1efd771c41",
+      "expression": "hits == [ids[1]]",
+      "variants": 1,
+      "parameters": [
+        "6bbcaca177ecd97a831e8f975a29885583a99ef126c7a8be4370b05e5fa4dc10"
+      ]
+    },
+    {
+      "scenario": "AC10-11",
+      "revision": "e32995f62eaa23ee9f801621d54c82d6cbfd010fbf24fd9fc45556bcf4ef7ffa",
+      "contract": "C10-03",
+      "observer": "Foreign and sibling material excluded before disclosure",
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "function": "test_homonyms_are_scoped_before_ranking_and_unsent_turns_fence_delivery",
+      "function_sha256": "40737586406d8af3540869a0a3bcfce629a100bdc2be09813c170c1efd771c41",
+      "expression": "ids[2] not in plan.selection.refs",
+      "variants": 1,
+      "parameters": [
+        "6bbcaca177ecd97a831e8f975a29885583a99ef126c7a8be4370b05e5fa4dc10"
+      ]
+    },
+    {
+      "scenario": "AC10-11",
+      "revision": "e32995f62eaa23ee9f801621d54c82d6cbfd010fbf24fd9fc45556bcf4ef7ffa",
+      "contract": "C10-03",
+      "observer": "Foreign and sibling material excluded before disclosure",
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "function": "test_homonyms_are_scoped_before_ranking_and_unsent_turns_fence_delivery",
+      "function_sha256": "40737586406d8af3540869a0a3bcfce629a100bdc2be09813c170c1efd771c41",
+      "expression": "plan.bundle.count() is None",
+      "variants": 1,
+      "parameters": [
+        "6bbcaca177ecd97a831e8f975a29885583a99ef126c7a8be4370b05e5fa4dc10"
+      ]
+    },
+    {
+      "scenario": "AC10-11",
+      "revision": "e32995f62eaa23ee9f801621d54c82d6cbfd010fbf24fd9fc45556bcf4ef7ffa",
+      "contract": "C10-03",
+      "observer": "Foreign and sibling material excluded before disclosure",
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "function": "test_homonyms_are_scoped_before_ranking_and_unsent_turns_fence_delivery",
+      "function_sha256": "40737586406d8af3540869a0a3bcfce629a100bdc2be09813c170c1efd771c41",
+      "expression": "all(('secret' not in p.assistant for p in plan.history))",
+      "variants": 1,
+      "parameters": [
+        "6bbcaca177ecd97a831e8f975a29885583a99ef126c7a8be4370b05e5fa4dc10"
+      ]
+    },
+    {
+      "scenario": "AC10-11",
+      "revision": "e32995f62eaa23ee9f801621d54c82d6cbfd010fbf24fd9fc45556bcf4ef7ffa",
+      "contract": "C10-03",
+      "observer": "Foreign and sibling material excluded before disclosure",
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "function": "test_homonyms_are_scoped_before_ranking_and_unsent_turns_fence_delivery",
+      "function_sha256": "40737586406d8af3540869a0a3bcfce629a100bdc2be09813c170c1efd771c41",
+      "expression": "ids[21] not in plan.selection.refs",
+      "variants": 1,
+      "parameters": [
+        "6bbcaca177ecd97a831e8f975a29885583a99ef126c7a8be4370b05e5fa4dc10"
+      ]
+    },
+    {
+      "scenario": "AC10-12",
+      "revision": "8149a8012ccb3b5e0b8475756e2c4797eb495239884a5587c0f80a0d084cbba3",
+      "contract": "C10-04",
+      "observer": "Adopted note required for dose and occupied time",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_real_residual_uses_only_adopted_method_and_stops_on_lost_exception",
+      "function_sha256": "4020c60b46b2d1501f5c59691ee172664c71ea4fbf87ab79019bb3ccc47cf022",
+      "expression": "witness.active == 60",
+      "variants": 1,
+      "parameters": [
+        "5d046c963aa5f181be974960100cd1ce2ef82143d3bd704ba29d8443209a49f9"
+      ]
+    },
+    {
+      "scenario": "AC10-12",
+      "revision": "8149a8012ccb3b5e0b8475756e2c4797eb495239884a5587c0f80a0d084cbba3",
+      "contract": "C10-04",
+      "observer": "Adopted note required for dose and occupied time",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_real_residual_uses_only_adopted_method_and_stops_on_lost_exception",
+      "function_sha256": "4020c60b46b2d1501f5c59691ee172664c71ea4fbf87ab79019bb3ccc47cf022",
+      "expression": "witness.occupied == 82",
+      "variants": 1,
+      "parameters": [
+        "5d046c963aa5f181be974960100cd1ce2ef82143d3bd704ba29d8443209a49f9"
+      ]
+    },
+    {
+      "scenario": "AC10-12",
+      "revision": "8149a8012ccb3b5e0b8475756e2c4797eb495239884a5587c0f80a0d084cbba3",
+      "contract": "C10-04",
+      "observer": "Adopted note required for dose and occupied time",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_real_residual_uses_only_adopted_method_and_stops_on_lost_exception",
+      "function_sha256": "4020c60b46b2d1501f5c59691ee172664c71ea4fbf87ab79019bb3ccc47cf022",
+      "expression": "len(witness.sittings) == 2",
+      "variants": 1,
+      "parameters": [
+        "5d046c963aa5f181be974960100cd1ce2ef82143d3bd704ba29d8443209a49f9"
+      ]
+    },
+    {
+      "scenario": "AC10-12",
+      "revision": "8149a8012ccb3b5e0b8475756e2c4797eb495239884a5587c0f80a0d084cbba3",
+      "contract": "C10-04",
+      "observer": "Adopted note required for dose and occupied time",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_real_residual_uses_only_adopted_method_and_stops_on_lost_exception",
+      "function_sha256": "4020c60b46b2d1501f5c59691ee172664c71ea4fbf87ab79019bb3ccc47cf022",
+      "expression": "all((v.end - v.active_at == 30 * MIN for v in witness.sittings))",
+      "variants": 1,
+      "parameters": [
+        "5d046c963aa5f181be974960100cd1ce2ef82143d3bd704ba29d8443209a49f9"
+      ]
+    },
+    {
+      "scenario": "AC10-12",
+      "revision": "8149a8012ccb3b5e0b8475756e2c4797eb495239884a5587c0f80a0d084cbba3",
+      "contract": "C10-04",
+      "observer": "Adopted note required for dose and occupied time",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_real_residual_uses_only_adopted_method_and_stops_on_lost_exception",
+      "function_sha256": "4020c60b46b2d1501f5c59691ee172664c71ea4fbf87ab79019bb3ccc47cf022",
+      "expression": "await simulate_pair(blocked, blocked) is None",
+      "variants": 1,
+      "parameters": [
+        "5d046c963aa5f181be974960100cd1ce2ef82143d3bd704ba29d8443209a49f9"
+      ]
+    },
+    {
+      "scenario": "AC10-12",
+      "revision": "8149a8012ccb3b5e0b8475756e2c4797eb495239884a5587c0f80a0d084cbba3",
+      "contract": "C10-04",
+      "observer": "Adopted note required for dose and occupied time",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_real_residual_uses_only_adopted_method_and_stops_on_lost_exception",
+      "function_sha256": "4020c60b46b2d1501f5c59691ee172664c71ea4fbf87ab79019bb3ccc47cf022",
+      "expression": "await simulate_pair(complete, complete)",
+      "variants": 1,
+      "parameters": [
+        "5d046c963aa5f181be974960100cd1ce2ef82143d3bd704ba29d8443209a49f9"
+      ]
+    },
+    {
+      "scenario": "AC10-12",
+      "revision": "8149a8012ccb3b5e0b8475756e2c4797eb495239884a5587c0f80a0d084cbba3",
+      "contract": "C10-04",
+      "observer": "Adopted note required for dose and occupied time",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_real_residual_uses_only_adopted_method_and_stops_on_lost_exception",
+      "function_sha256": "4020c60b46b2d1501f5c59691ee172664c71ea4fbf87ab79019bb3ccc47cf022",
+      "expression": "await simulate_pair(complete, blocked) is None",
+      "variants": 1,
+      "parameters": [
+        "5d046c963aa5f181be974960100cd1ce2ef82143d3bd704ba29d8443209a49f9"
+      ]
+    },
+    {
+      "scenario": "AC10-12",
+      "revision": "8149a8012ccb3b5e0b8475756e2c4797eb495239884a5587c0f80a0d084cbba3",
+      "contract": "C10-04",
+      "observer": "Adopted note required for dose and occupied time",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_real_residual_uses_only_adopted_method_and_stops_on_lost_exception",
+      "function_sha256": "4020c60b46b2d1501f5c59691ee172664c71ea4fbf87ab79019bb3ccc47cf022",
+      "expression": "await simulate_pair(unavailable, unavailable) is None",
+      "variants": 1,
+      "parameters": [
+        "5d046c963aa5f181be974960100cd1ce2ef82143d3bd704ba29d8443209a49f9"
+      ]
+    },
+    {
+      "scenario": "AC10-12",
+      "revision": "8149a8012ccb3b5e0b8475756e2c4797eb495239884a5587c0f80a0d084cbba3",
+      "contract": "C10-04",
+      "observer": "Adopted note required for dose and occupied time",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_real_residual_uses_only_adopted_method_and_stops_on_lost_exception",
+      "function_sha256": "4020c60b46b2d1501f5c59691ee172664c71ea4fbf87ab79019bb3ccc47cf022",
+      "expression": "await simulate_pair(selected, other) is None",
+      "variants": 1,
+      "parameters": [
+        "5d046c963aa5f181be974960100cd1ce2ef82143d3bd704ba29d8443209a49f9"
+      ]
+    },
+    {
+      "scenario": "AC10-12",
+      "revision": "8149a8012ccb3b5e0b8475756e2c4797eb495239884a5587c0f80a0d084cbba3",
+      "contract": "C10-04",
+      "observer": "Adopted note required for dose and occupied time",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_real_residual_uses_only_adopted_method_and_stops_on_lost_exception",
+      "function_sha256": "4020c60b46b2d1501f5c59691ee172664c71ea4fbf87ab79019bb3ccc47cf022",
+      "expression": "await simulate_pair(constrained, constrained) is None",
+      "variants": 1,
+      "parameters": [
+        "5d046c963aa5f181be974960100cd1ce2ef82143d3bd704ba29d8443209a49f9"
+      ]
+    },
+    {
+      "scenario": "AC10-13",
+      "revision": "a1d98081a40207d6a5b9ff7d02c20ba67be8d9974414c5ec37e0cdaee281182d",
+      "contract": "C10-04",
+      "observer": "Deadline conflict is visible only to the current authorized extent",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_program_deadline_redaction_rechecks_authority_before_delivery",
+      "function_sha256": "707d6f95af17b5ef07f1bbe4d8fcfb376821f55decbba87058535cb4edbe508f",
+      "expression": "await publish(grant, replace(grant, readings=rows[::-1]), it) == base + ' 2026-01-07 · 2026-01-08 · 2026-01-09'",
+      "variants": 1,
+      "parameters": [
+        "588e0103b227a1325cec20f4d5aa6d9568be4dc1d6480fbe42b64f246d29038c"
+      ]
+    },
+    {
+      "scenario": "AC10-13",
+      "revision": "a1d98081a40207d6a5b9ff7d02c20ba67be8d9974414c5ec37e0cdaee281182d",
+      "contract": "C10-04",
+      "observer": "Deadline conflict is visible only to the current authorized extent",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_program_deadline_redaction_rechecks_authority_before_delivery",
+      "function_sha256": "707d6f95af17b5ef07f1bbe4d8fcfb376821f55decbba87058535cb4edbe508f",
+      "expression": "await publish(masked, masked, it) == base",
+      "variants": 1,
+      "parameters": [
+        "588e0103b227a1325cec20f4d5aa6d9568be4dc1d6480fbe42b64f246d29038c"
+      ]
+    },
+    {
+      "scenario": "AC10-13",
+      "revision": "a1d98081a40207d6a5b9ff7d02c20ba67be8d9974414c5ec37e0cdaee281182d",
+      "contract": "C10-04",
+      "observer": "Deadline conflict is visible only to the current authorized extent",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_program_deadline_redaction_rechecks_authority_before_delivery",
+      "function_sha256": "707d6f95af17b5ef07f1bbe4d8fcfb376821f55decbba87058535cb4edbe508f",
+      "expression": "await publish(grant, masked, it) is None",
+      "variants": 1,
+      "parameters": [
+        "588e0103b227a1325cec20f4d5aa6d9568be4dc1d6480fbe42b64f246d29038c"
+      ]
+    },
+    {
+      "scenario": "AC10-13",
+      "revision": "a1d98081a40207d6a5b9ff7d02c20ba67be8d9974414c5ec37e0cdaee281182d",
+      "contract": "C10-04",
+      "observer": "Deadline conflict is visible only to the current authorized extent",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_program_deadline_redaction_rechecks_authority_before_delivery",
+      "function_sha256": "707d6f95af17b5ef07f1bbe4d8fcfb376821f55decbba87058535cb4edbe508f",
+      "expression": "message == ('Quale programma intendi? Indicami un dettaglio per distinguerlo.' if it else 'Which program do you mean? Give me a detail to tell them apart.')",
+      "variants": 1,
+      "parameters": [
+        "588e0103b227a1325cec20f4d5aa6d9568be4dc1d6480fbe42b64f246d29038c"
+      ]
+    },
+    {
+      "scenario": "AC10-13",
+      "revision": "a1d98081a40207d6a5b9ff7d02c20ba67be8d9974414c5ec37e0cdaee281182d",
+      "contract": "C10-04",
+      "observer": "Deadline conflict is visible only to the current authorized extent",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_program_deadline_redaction_rechecks_authority_before_delivery",
+      "function_sha256": "707d6f95af17b5ef07f1bbe4d8fcfb376821f55decbba87058535cb4edbe508f",
+      "expression": "'02:30:00+02:00' in timed",
+      "variants": 1,
+      "parameters": [
+        "588e0103b227a1325cec20f4d5aa6d9568be4dc1d6480fbe42b64f246d29038c"
+      ]
+    },
+    {
+      "scenario": "AC10-13",
+      "revision": "a1d98081a40207d6a5b9ff7d02c20ba67be8d9974414c5ec37e0cdaee281182d",
+      "contract": "C10-04",
+      "observer": "Deadline conflict is visible only to the current authorized extent",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_program_deadline_redaction_rechecks_authority_before_delivery",
+      "function_sha256": "707d6f95af17b5ef07f1bbe4d8fcfb376821f55decbba87058535cb4edbe508f",
+      "expression": "'02:30:00+01:00' in timed",
+      "variants": 1,
+      "parameters": [
+        "588e0103b227a1325cec20f4d5aa6d9568be4dc1d6480fbe42b64f246d29038c"
+      ]
+    },
+    {
+      "scenario": "AC10-13",
+      "revision": "a1d98081a40207d6a5b9ff7d02c20ba67be8d9974414c5ec37e0cdaee281182d",
+      "contract": "C10-04",
+      "observer": "Deadline conflict is visible only to the current authorized extent",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_program_deadline_redaction_rechecks_authority_before_delivery",
+      "function_sha256": "707d6f95af17b5ef07f1bbe4d8fcfb376821f55decbba87058535cb4edbe508f",
+      "expression": "await publish(grant, exact) is None",
+      "variants": 1,
+      "parameters": [
+        "588e0103b227a1325cec20f4d5aa6d9568be4dc1d6480fbe42b64f246d29038c"
+      ]
+    },
+    {
+      "scenario": "AC10-13",
+      "revision": "a1d98081a40207d6a5b9ff7d02c20ba67be8d9974414c5ec37e0cdaee281182d",
+      "contract": "C10-04",
+      "observer": "Deadline conflict is visible only to the current authorized extent",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_program_deadline_redaction_rechecks_authority_before_delivery",
+      "function_sha256": "707d6f95af17b5ef07f1bbe4d8fcfb376821f55decbba87058535cb4edbe508f",
+      "expression": "await publish(grant, lost) is None",
+      "variants": 1,
+      "parameters": [
+        "588e0103b227a1325cec20f4d5aa6d9568be4dc1d6480fbe42b64f246d29038c"
+      ]
+    },
+    {
+      "scenario": "AC10-13",
+      "revision": "a1d98081a40207d6a5b9ff7d02c20ba67be8d9974414c5ec37e0cdaee281182d",
+      "contract": "C10-04",
+      "observer": "Deadline conflict is visible only to the current authorized extent",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_program_deadline_redaction_rechecks_authority_before_delivery",
+      "function_sha256": "707d6f95af17b5ef07f1bbe4d8fcfb376821f55decbba87058535cb4edbe508f",
+      "expression": "await publish(lost, lost) is None",
+      "variants": 1,
+      "parameters": [
+        "588e0103b227a1325cec20f4d5aa6d9568be4dc1d6480fbe42b64f246d29038c"
+      ]
+    },
+    {
+      "scenario": "AC10-13",
+      "revision": "a1d98081a40207d6a5b9ff7d02c20ba67be8d9974414c5ec37e0cdaee281182d",
+      "contract": "C10-04",
+      "observer": "Deadline conflict is visible only to the current authorized extent",
+      "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+      "function": "test_program_deadline_redaction_rechecks_authority_before_delivery",
+      "function_sha256": "707d6f95af17b5ef07f1bbe4d8fcfb376821f55decbba87058535cb4edbe508f",
+      "expression": "db.execute('SELECT head_ref,revision FROM dante.chat_conversation WHERE client_ref=%s', (s.chat,)).fetchone() == (head, rev)",
+      "variants": 1,
+      "parameters": [
+        "588e0103b227a1325cec20f4d5aa6d9568be4dc1d6480fbe42b64f246d29038c"
+      ]
+    },
+    {
+      "scenario": "AC10-14",
+      "revision": "7304e4bfb517ef3619978d4ef0f3164b4036846dc876797b91287c056a3c9e58",
+      "contract": "C10-05",
+      "observer": "Newly occupied slot prevents stale publication",
+      "path": "apps/backend/tests/integration/database/test_private_watch.py",
+      "function": "test_two_observers_recheck_concurrent_insertion_then_publish_one_historical_card",
+      "function_sha256": "01cc1830480ce5b6612a188520f850d19e223c1fa67179c6a8d8669fc86f4940",
+      "expression": "sample.state == 'WINDOW'",
+      "variants": 1,
+      "parameters": [
+        "f6a807b7fe5e3f4809e39eab68ba9a519757cb69c4ed359b0005d5993eec602f"
+      ]
+    },
+    {
+      "scenario": "AC10-14",
+      "revision": "7304e4bfb517ef3619978d4ef0f3164b4036846dc876797b91287c056a3c9e58",
+      "contract": "C10-05",
+      "observer": "Newly occupied slot prevents stale publication",
+      "path": "apps/backend/tests/integration/database/test_private_watch.py",
+      "function": "test_two_observers_recheck_concurrent_insertion_then_publish_one_historical_card",
+      "function_sha256": "01cc1830480ce5b6612a188520f850d19e223c1fa67179c6a8d8669fc86f4940",
+      "expression": "await finish(s.factory, access, claim, sample, access.calendar) == 'ACTIVE'",
+      "variants": 1,
+      "parameters": [
+        "f6a807b7fe5e3f4809e39eab68ba9a519757cb69c4ed359b0005d5993eec602f"
+      ]
+    },
+    {
+      "scenario": "AC10-14",
+      "revision": "7304e4bfb517ef3619978d4ef0f3164b4036846dc876797b91287c056a3c9e58",
+      "contract": "C10-05",
+      "observer": "Newly occupied slot prevents stale publication",
+      "path": "apps/backend/tests/integration/database/test_private_watch.py",
+      "function": "test_two_observers_recheck_concurrent_insertion_then_publish_one_historical_card",
+      "function_sha256": "01cc1830480ce5b6612a188520f850d19e223c1fa67179c6a8d8669fc86f4940",
+      "expression": "await counts(s) == (1, 0, 0)",
+      "variants": 1,
+      "parameters": [
+        "f6a807b7fe5e3f4809e39eab68ba9a519757cb69c4ed359b0005d5993eec602f"
+      ]
+    },
+    {
+      "scenario": "AC10-14",
+      "revision": "7304e4bfb517ef3619978d4ef0f3164b4036846dc876797b91287c056a3c9e58",
+      "contract": "C10-05",
+      "observer": "Newly occupied slot prevents stale publication",
+      "path": "apps/backend/tests/integration/database/test_private_watch.py",
+      "function": "test_two_observers_recheck_concurrent_insertion_then_publish_one_historical_card",
+      "function_sha256": "01cc1830480ce5b6612a188520f850d19e223c1fa67179c6a8d8669fc86f4940",
+      "expression": "await finish(s.factory, access, new, valid, access.calendar) == 'PUBLISHED'",
+      "variants": 1,
+      "parameters": [
+        "f6a807b7fe5e3f4809e39eab68ba9a519757cb69c4ed359b0005d5993eec602f"
+      ]
+    },
+    {
+      "scenario": "AC10-14",
+      "revision": "7304e4bfb517ef3619978d4ef0f3164b4036846dc876797b91287c056a3c9e58",
+      "contract": "C10-05",
+      "observer": "Newly occupied slot prevents stale publication",
+      "path": "apps/backend/tests/integration/database/test_private_watch.py",
+      "function": "test_two_observers_recheck_concurrent_insertion_then_publish_one_historical_card",
+      "function_sha256": "01cc1830480ce5b6612a188520f850d19e223c1fa67179c6a8d8669fc86f4940",
+      "expression": "phases.snapshot()[0][published_signal] == initial + 1",
+      "variants": 1,
+      "parameters": [
+        "f6a807b7fe5e3f4809e39eab68ba9a519757cb69c4ed359b0005d5993eec602f"
+      ]
+    },
+    {
+      "scenario": "AC10-14",
+      "revision": "7304e4bfb517ef3619978d4ef0f3164b4036846dc876797b91287c056a3c9e58",
+      "contract": "C10-05",
+      "observer": "Newly occupied slot prevents stale publication",
+      "path": "apps/backend/tests/integration/database/test_private_watch.py",
+      "function": "test_two_observers_recheck_concurrent_insertion_then_publish_one_historical_card",
+      "function_sha256": "01cc1830480ce5b6612a188520f850d19e223c1fa67179c6a8d8669fc86f4940",
+      "expression": "later.current == 'PUBLISHED'",
+      "variants": 1,
+      "parameters": [
+        "f6a807b7fe5e3f4809e39eab68ba9a519757cb69c4ed359b0005d5993eec602f"
+      ]
+    },
+    {
+      "scenario": "AC10-14",
+      "revision": "7304e4bfb517ef3619978d4ef0f3164b4036846dc876797b91287c056a3c9e58",
+      "contract": "C10-05",
+      "observer": "Newly occupied slot prevents stale publication",
+      "path": "apps/backend/tests/integration/database/test_private_watch.py",
+      "function": "test_two_observers_recheck_concurrent_insertion_then_publish_one_historical_card",
+      "function_sha256": "01cc1830480ce5b6612a188520f850d19e223c1fa67179c6a8d8669fc86f4940",
+      "expression": "await counts(s) == (1, 1, 1)",
+      "variants": 1,
+      "parameters": [
+        "f6a807b7fe5e3f4809e39eab68ba9a519757cb69c4ed359b0005d5993eec602f"
+      ]
+    },
+    {
+      "scenario": "AC10-15",
+      "revision": "127377e67574e581f34a504e2c375512d47b8f085686dbd2242443998328d3a2",
+      "contract": "C10-05",
+      "observer": "Earlier insertion cannot revive withdrawn source",
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "function": "test_concurrent_reindex_observes_withdrawal_and_new_revision",
+      "function_sha256": "17eec1e4eb8df04ffcbbf050224bd992c9ddf181e7a1cfef68a940806b5a1de7",
+      "expression": "not task.done()",
+      "variants": 1,
+      "parameters": [
+        "369db9010d375b3f8de074d53a3f1a230b115a57127082b1e0ebf386d3bab21b"
+      ]
+    },
+    {
+      "scenario": "AC10-15",
+      "revision": "127377e67574e581f34a504e2c375512d47b8f085686dbd2242443998328d3a2",
+      "contract": "C10-05",
+      "observer": "Earlier insertion cannot revive withdrawn source",
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "function": "test_concurrent_reindex_observes_withdrawal_and_new_revision",
+      "function_sha256": "17eec1e4eb8df04ffcbbf050224bd992c9ddf181e7a1cfef68a940806b5a1de7",
+      "expression": "reader.execute(find, ('revisedterm',)).fetchall() == [(ids[1],)]",
+      "variants": 1,
+      "parameters": [
+        "369db9010d375b3f8de074d53a3f1a230b115a57127082b1e0ebf386d3bab21b"
+      ]
+    },
+    {
+      "scenario": "AC10-15",
+      "revision": "127377e67574e581f34a504e2c375512d47b8f085686dbd2242443998328d3a2",
+      "contract": "C10-05",
+      "observer": "Earlier insertion cannot revive withdrawn source",
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "function": "test_concurrent_reindex_observes_withdrawal_and_new_revision",
+      "function_sha256": "17eec1e4eb8df04ffcbbf050224bd992c9ddf181e7a1cfef68a940806b5a1de7",
+      "expression": "late.execute(\"UPDATE dante.chat_turn SET question='postscanterm'\\n                   WHERE turn_ref=%s RETURNING pg_current_xact_id()\", (ids[1],)).fetchone() == assigned",
+      "variants": 1,
+      "parameters": [
+        "369db9010d375b3f8de074d53a3f1a230b115a57127082b1e0ebf386d3bab21b"
+      ]
+    },
+    {
+      "scenario": "AC10-15",
+      "revision": "127377e67574e581f34a504e2c375512d47b8f085686dbd2242443998328d3a2",
+      "contract": "C10-05",
+      "observer": "Earlier insertion cannot revive withdrawn source",
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "function": "test_concurrent_reindex_observes_withdrawal_and_new_revision",
+      "function_sha256": "17eec1e4eb8df04ffcbbf050224bd992c9ddf181e7a1cfef68a940806b5a1de7",
+      "expression": "before[0] != after[0]",
+      "variants": 1,
+      "parameters": [
+        "369db9010d375b3f8de074d53a3f1a230b115a57127082b1e0ebf386d3bab21b"
+      ]
+    },
+    {
+      "scenario": "AC10-15",
+      "revision": "127377e67574e581f34a504e2c375512d47b8f085686dbd2242443998328d3a2",
+      "contract": "C10-05",
+      "observer": "Earlier insertion cannot revive withdrawn source",
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "function": "test_concurrent_reindex_observes_withdrawal_and_new_revision",
+      "function_sha256": "17eec1e4eb8df04ffcbbf050224bd992c9ddf181e7a1cfef68a940806b5a1de7",
+      "expression": "after[1:] == (True, True, True)",
+      "variants": 1,
+      "parameters": [
+        "369db9010d375b3f8de074d53a3f1a230b115a57127082b1e0ebf386d3bab21b"
+      ]
+    },
+    {
+      "scenario": "AC10-15",
+      "revision": "127377e67574e581f34a504e2c375512d47b8f085686dbd2242443998328d3a2",
+      "contract": "C10-05",
+      "observer": "Earlier insertion cannot revive withdrawn source",
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "function": "test_concurrent_reindex_observes_withdrawal_and_new_revision",
+      "function_sha256": "17eec1e4eb8df04ffcbbf050224bd992c9ddf181e7a1cfef68a940806b5a1de7",
+      "expression": "not reader.execute(find, ('revisedterm',)).fetchall()",
+      "variants": 1,
+      "parameters": [
+        "369db9010d375b3f8de074d53a3f1a230b115a57127082b1e0ebf386d3bab21b"
+      ]
+    },
+    {
+      "scenario": "AC10-15",
+      "revision": "127377e67574e581f34a504e2c375512d47b8f085686dbd2242443998328d3a2",
+      "contract": "C10-05",
+      "observer": "Out of order source revisions",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_empty_page_then_mixed_origins_and_out_of_order_removal",
+      "function_sha256": "b773cae7f1c4537c890c20d58ff3dfb620d73439e8d75f4f6bfc291201eba427",
+      "expression": "result.independent == {new.fact.root}",
+      "variants": 1,
+      "parameters": [
+        "5569142a30a868f5036571dd7023d7fa54c1f18829312f776faf8de5517109c5"
+      ]
+    },
+    {
+      "scenario": "AC10-15",
+      "revision": "127377e67574e581f34a504e2c375512d47b8f085686dbd2242443998328d3a2",
+      "contract": "C10-05",
+      "observer": "Out of order source revisions",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_empty_page_then_mixed_origins_and_out_of_order_removal",
+      "function_sha256": "b773cae7f1c4537c890c20d58ff3dfb620d73439e8d75f4f6bfc291201eba427",
+      "expression": "result.reading.source.closed",
+      "variants": 1,
+      "parameters": [
+        "5569142a30a868f5036571dd7023d7fa54c1f18829312f776faf8de5517109c5"
+      ]
+    },
+    {
+      "scenario": "AC10-15",
+      "revision": "127377e67574e581f34a504e2c375512d47b8f085686dbd2242443998328d3a2",
+      "contract": "C10-05",
+      "observer": "Out of order source revisions",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_empty_page_then_mixed_origins_and_out_of_order_removal",
+      "function_sha256": "b773cae7f1c4537c890c20d58ff3dfb620d73439e8d75f4f6bfc291201eba427",
+      "expression": "result.reading.facts == (new.fact, echo.fact, unknown.fact)",
+      "variants": 1,
+      "parameters": [
+        "5569142a30a868f5036571dd7023d7fa54c1f18829312f776faf8de5517109c5"
+      ]
+    },
+    {
+      "scenario": "AC10-15",
+      "revision": "127377e67574e581f34a504e2c375512d47b8f085686dbd2242443998328d3a2",
+      "contract": "C10-05",
+      "observer": "Out of order source revisions",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_empty_page_then_mixed_origins_and_out_of_order_removal",
+      "function_sha256": "b773cae7f1c4537c890c20d58ff3dfb620d73439e8d75f4f6bfc291201eba427",
+      "expression": "evaluate(s.need, (result.reading,)).count() is None",
+      "variants": 1,
+      "parameters": [
+        "5569142a30a868f5036571dd7023d7fa54c1f18829312f776faf8de5517109c5"
+      ]
+    },
+    {
+      "scenario": "AC10-16",
+      "revision": "31e5f13c69f558c19eaba8def7a594ec2ffacb512699ce1989e8bc0c213e51e7",
+      "contract": "C10-05",
+      "observer": "Equal counts cannot authorize stale results",
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "function": "test_rebuilt_and_direct_reads_reject_late_hits_even_at_equal_cardinality",
+      "function_sha256": "889b195d8e641ee8a77c04e23f7170f68560fed7c2b7480700e4f2a2812890e1",
+      "expression": "changed.keys() == before.keys()",
+      "variants": 1,
+      "parameters": [
+        "5df1172907364a810a1ecceca0ff3b4478d60178a30f9ebbe1fc94710c785196"
+      ]
+    },
+    {
+      "scenario": "AC10-16",
+      "revision": "31e5f13c69f558c19eaba8def7a594ec2ffacb512699ce1989e8bc0c213e51e7",
+      "contract": "C10-05",
+      "observer": "Equal counts cannot authorize stale results",
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "function": "test_rebuilt_and_direct_reads_reject_late_hits_even_at_equal_cardinality",
+      "function_sha256": "889b195d8e641ee8a77c04e23f7170f68560fed7c2b7480700e4f2a2812890e1",
+      "expression": "{k for k in changed if changed[k] != before[k]} == {ids[0]}",
+      "variants": 1,
+      "parameters": [
+        "5df1172907364a810a1ecceca0ff3b4478d60178a30f9ebbe1fc94710c785196"
+      ]
+    },
+    {
+      "scenario": "AC10-16",
+      "revision": "31e5f13c69f558c19eaba8def7a594ec2ffacb512699ce1989e8bc0c213e51e7",
+      "contract": "C10-05",
+      "observer": "Equal counts cannot authorize stale results",
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "function": "test_rebuilt_and_direct_reads_reject_late_hits_even_at_equal_cardinality",
+      "function_sha256": "889b195d8e641ee8a77c04e23f7170f68560fed7c2b7480700e4f2a2812890e1",
+      "expression": "not await old.current(db, chat)",
+      "variants": 1,
+      "parameters": [
+        "5df1172907364a810a1ecceca0ff3b4478d60178a30f9ebbe1fc94710c785196"
+      ]
+    },
+    {
+      "scenario": "AC10-16",
+      "revision": "31e5f13c69f558c19eaba8def7a594ec2ffacb512699ce1989e8bc0c213e51e7",
+      "contract": "C10-05",
+      "observer": "Equal counts cannot authorize stale results",
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "function": "test_rebuilt_and_direct_reads_reject_late_hits_even_at_equal_cardinality",
+      "function_sha256": "889b195d8e641ee8a77c04e23f7170f68560fed7c2b7480700e4f2a2812890e1",
+      "expression": "inventory() == changed",
+      "variants": 1,
+      "parameters": [
+        "5df1172907364a810a1ecceca0ff3b4478d60178a30f9ebbe1fc94710c785196"
+      ]
+    },
+    {
+      "scenario": "AC10-16",
+      "revision": "31e5f13c69f558c19eaba8def7a594ec2ffacb512699ce1989e8bc0c213e51e7",
+      "contract": "C10-05",
+      "observer": "Equal counts cannot authorize stale results",
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "function": "test_rebuilt_and_direct_reads_reject_late_hits_even_at_equal_cardinality",
+      "function_sha256": "889b195d8e641ee8a77c04e23f7170f68560fed7c2b7480700e4f2a2812890e1",
+      "expression": "await current.current(db, chat)",
+      "variants": 1,
+      "parameters": [
+        "5df1172907364a810a1ecceca0ff3b4478d60178a30f9ebbe1fc94710c785196"
+      ]
+    },
+    {
+      "scenario": "AC10-16",
+      "revision": "31e5f13c69f558c19eaba8def7a594ec2ffacb512699ce1989e8bc0c213e51e7",
+      "contract": "C10-05",
+      "observer": "Equal counts cannot authorize stale results",
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "function": "test_rebuilt_and_direct_reads_reject_late_hits_even_at_equal_cardinality",
+      "function_sha256": "889b195d8e641ee8a77c04e23f7170f68560fed7c2b7480700e4f2a2812890e1",
+      "expression": "not await retrieval.candidates(db, current, 'oldedition', 24)",
+      "variants": 1,
+      "parameters": [
+        "5df1172907364a810a1ecceca0ff3b4478d60178a30f9ebbe1fc94710c785196"
+      ]
+    },
+    {
+      "scenario": "AC10-16",
+      "revision": "31e5f13c69f558c19eaba8def7a594ec2ffacb512699ce1989e8bc0c213e51e7",
+      "contract": "C10-05",
+      "observer": "Equal counts cannot authorize stale results",
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "function": "test_rebuilt_and_direct_reads_reject_late_hits_even_at_equal_cardinality",
+      "function_sha256": "889b195d8e641ee8a77c04e23f7170f68560fed7c2b7480700e4f2a2812890e1",
+      "expression": "await retrieval.candidates(db, current, 'newedition', 24) == [ids[0]]",
+      "variants": 1,
+      "parameters": [
+        "5df1172907364a810a1ecceca0ff3b4478d60178a30f9ebbe1fc94710c785196"
+      ]
+    },
+    {
+      "scenario": "AC10-16",
+      "revision": "31e5f13c69f558c19eaba8def7a594ec2ffacb512699ce1989e8bc0c213e51e7",
+      "contract": "C10-05",
+      "observer": "Equal counts cannot authorize stale results",
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "function": "test_rebuilt_and_direct_reads_reject_late_hits_even_at_equal_cardinality",
+      "function_sha256": "889b195d8e641ee8a77c04e23f7170f68560fed7c2b7480700e4f2a2812890e1",
+      "expression": "not await current.current(db, chat)",
+      "variants": 1,
+      "parameters": [
+        "5df1172907364a810a1ecceca0ff3b4478d60178a30f9ebbe1fc94710c785196"
+      ]
+    },
+    {
+      "scenario": "AC10-16",
+      "revision": "31e5f13c69f558c19eaba8def7a594ec2ffacb512699ce1989e8bc0c213e51e7",
+      "contract": "C10-05",
+      "observer": "Equal counts cannot authorize stale results",
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "function": "test_rebuilt_and_direct_reads_reject_late_hits_even_at_equal_cardinality",
+      "function_sha256": "889b195d8e641ee8a77c04e23f7170f68560fed7c2b7480700e4f2a2812890e1",
+      "expression": "not await retrieval.candidates(db, fresh, 'newedition', 24)",
+      "variants": 1,
+      "parameters": [
+        "5df1172907364a810a1ecceca0ff3b4478d60178a30f9ebbe1fc94710c785196"
+      ]
+    },
+    {
+      "scenario": "AC10-16",
+      "revision": "31e5f13c69f558c19eaba8def7a594ec2ffacb512699ce1989e8bc0c213e51e7",
+      "contract": "C10-05",
+      "observer": "Equal counts cannot authorize stale results",
+      "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+      "function": "test_rebuilt_and_direct_reads_reject_late_hits_even_at_equal_cardinality",
+      "function_sha256": "889b195d8e641ee8a77c04e23f7170f68560fed7c2b7480700e4f2a2812890e1",
+      "expression": "await retrieval.candidates(db, fresh, 'neutral', 24)",
+      "variants": 1,
+      "parameters": [
+        "5df1172907364a810a1ecceca0ff3b4478d60178a30f9ebbe1fc94710c785196"
+      ]
+    },
+    {
+      "scenario": "AC10-20",
+      "revision": "a0939a73f4370dd4fda6ba21bec85ef78377e1e50f54cdb5af8f1bf5514f5f20",
+      "contract": "C10-07",
+      "observer": "Lost correction at composition forces clarification",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_short_window_cannot_leave_only_the_affirmative_half",
+      "function_sha256": "3867b171a9b0f7d4bdcbdb8210c39601122b81e27bbdf8a428d4582dda5db8ef",
+      "expression": "result.readiness == ContextReadinessState.NEEDS_CLARIFICATION",
+      "variants": 1,
+      "parameters": [
+        "1e9bed71f8e0cd9838e3eef8ca91db5028ae95a4432671463b52024e61bc567a"
+      ]
+    },
+    {
+      "scenario": "AC10-20",
+      "revision": "a0939a73f4370dd4fda6ba21bec85ef78377e1e50f54cdb5af8f1bf5514f5f20",
+      "contract": "C10-07",
+      "observer": "Lost correction at composition forces clarification",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_short_window_cannot_leave_only_the_affirmative_half",
+      "function_sha256": "3867b171a9b0f7d4bdcbdb8210c39601122b81e27bbdf8a428d4582dda5db8ef",
+      "expression": "not result.pairs",
+      "variants": 1,
+      "parameters": [
+        "1e9bed71f8e0cd9838e3eef8ca91db5028ae95a4432671463b52024e61bc567a"
+      ]
+    },
+    {
+      "scenario": "AC10-20",
+      "revision": "a0939a73f4370dd4fda6ba21bec85ef78377e1e50f54cdb5af8f1bf5514f5f20",
+      "contract": "C10-07",
+      "observer": "Lost correction at composition forces clarification",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_short_window_cannot_leave_only_the_affirmative_half",
+      "function_sha256": "3867b171a9b0f7d4bdcbdb8210c39601122b81e27bbdf8a428d4582dda5db8ef",
+      "expression": "full.pairs[0].assistant == body",
+      "variants": 1,
+      "parameters": [
+        "1e9bed71f8e0cd9838e3eef8ca91db5028ae95a4432671463b52024e61bc567a"
+      ]
+    },
+    {
+      "scenario": "AC10-20",
+      "revision": "a0939a73f4370dd4fda6ba21bec85ef78377e1e50f54cdb5af8f1bf5514f5f20",
+      "contract": "C10-07",
+      "observer": "Lost correction at composition forces clarification",
+      "path": "apps/backend/tests/unit/modules/intelligence/test_evidence_groups.py",
+      "function": "test_short_window_cannot_leave_only_the_affirmative_half",
+      "function_sha256": "3867b171a9b0f7d4bdcbdb8210c39601122b81e27bbdf8a428d4582dda5db8ef",
+      "expression": "full.counters == {sources[0].ref}",
+      "variants": 1,
+      "parameters": [
+        "1e9bed71f8e0cd9838e3eef8ca91db5028ae95a4432671463b52024e61bc567a"
+      ]
+    }
+  ]
+}

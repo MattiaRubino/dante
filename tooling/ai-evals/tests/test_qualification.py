@@ -1051,3 +1051,64 @@ def test_turn_catalogs_trace_each_decision_without_borrowing_another_variant() -
             assert pins
             assert variants.isdisjoint(pins)
             variants.update(pins)
+
+
+def test_only_versioned_owner_deferrals_can_be_absent_and_never_report_success() -> None:
+    import execution_index as ix
+    from acceptance_catalog import analyse, load_sources
+
+    cases = analyse(*load_sources())
+    groups = ix.inventories(("AC09", "AC10"))
+    for prefix, total, excluded in (
+        ("AC09", 52, {"AC09-12"}),
+        ("AC10", 20, {"AC10-17", "AC10-18", "AC10-19"}),
+    ):
+        group = groups[prefix]
+        active = {f"{prefix}-{i:02}" for i in range(1, total + 1)} - excluded
+        assert {(w.link.scenario, w.link.contract) for w in group} == {
+            (key, contract) for key in active for contract in cases[key].contracts
+        }
+        for key in excluded:
+            case = cases[key]
+            for changed in (
+                replace(case, status="IN PROGRESS"),
+                replace(case, revision="0" * 64),
+                replace(case, evidence=()),
+            ):
+                with pytest.raises(ValueError, match="unreviewed deferral"):
+                    ix._scope(prefix, {**cases, key: changed})
+        key = min(active)
+        with pytest.raises(ValueError, match="unreviewed deferrals"):
+            ix._scope(prefix, {**cases, key: replace(cases[key], status="TODO")})
+
+        # A passing parameter still cannot turn a deferred catalog into a complete one.
+        sample = next(w for w in group if w.link.variants == 1)
+        node = "sample"
+        one = replace(sample, link=replace(sample.link, parameters=(ix.fingerprint(node),)))
+        probe = ix.Observation((one,))
+        probe.nodes[node] = one.link.target
+        probe.phases[node] = [(p, "passed") for p in ("setup", "call", "teardown")]
+        probe.phase_ns[node] = [1, 2, 3]
+        probe.lines[node] = {one.line}
+        report = probe.reports(0)[prefix]
+        report.update(
+            group="backend",
+            catalog=prefix,
+            revision="clean",
+            dirty=False,
+            python=sys.version,
+            pytest=pytest.__version__,
+        )
+        assert report["complete"] is True
+        assert report["catalog_complete"] is False
+        assert report["deferred"] == {key: cases[key].revision for key in excluded}
+        assert ix.review_reports([report], prefix, (one,), ("clean", False))
+        alterations: tuple[dict[str, object], ...] = (
+            {"catalog_complete": True},
+            {"deferred": {}},
+            {"deferred": {key: "x"}},
+        )
+        for forged in alterations:
+            assert not ix.review_reports([{**report, **forged}], prefix, (one,), ("clean", False))
+        del report["deferred"]
+        assert not ix.review_reports([report], prefix, (one,), ("clean", False))

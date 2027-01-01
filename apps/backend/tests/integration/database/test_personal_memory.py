@@ -1941,10 +1941,13 @@ async def test_saved_habits_survive_chat_isolation_and_source_withdrawal(
     await send(source, "Il venerdì pranzo alle 13")
     friday = "A che ora pranzo venerdì in ufficio?"
     await send(dest, friday)
-    assert "Quale orario" in await show()
+    ambiguous = await show()
+    assert "Quale orario" in ambiguous
     await send(source, "Il venerdì pranzo alle 12:30")
     await send(dest, friday)
-    assert "12:30" in await show()
+    agreed = await show()
+    assert "12:30" in agreed
+    assert "Quale orario" not in agreed
     await send(dest, "A che ora pranzo?")
     await decide("REJECT")
     assert "12:30" not in await show()
@@ -4164,6 +4167,7 @@ async def test_concurrent_commands_replay_after_forget_and_pause_fence(scene: Sc
     current = await view(s)
     with pytest.raises(MemoryConflictError):
         await issue(s, winner.model_copy(update={"changes": (duration(15),)}))
+    assert await view(s) == current
     pause = await issue(
         s, MemoryChange(request=uuid7(), action="PAUSE", expected=current.revision, zone=ZONE)
     )
