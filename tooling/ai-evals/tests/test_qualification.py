@@ -542,6 +542,9 @@ def test_execution_inventory_requires_reviewed_assertions_and_qualified_owners()
         replace(link, function="test_unknown"),
         replace(link, function_sha256="changed"),
         replace(link, variants=0),
+        replace(link, parameters=()),
+        replace(link, parameters=("wrong",)),
+        replace(link, variants=2, parameters=link.parameters * 2),
         replace(link, observer=" "),
         replace(link, path="../outside"),
     ):
@@ -558,6 +561,8 @@ def test_one_parameter_cannot_supply_another_parameters_witness() -> None:
     import execution_index as ix
 
     witness = next(w for w in ix.inventory() if w.link.variants == 2)
+    pins = tuple(sorted(ix.fingerprint(n) for n in ("left", "right")))
+    witness = replace(witness, link=replace(witness.link, parameters=pins))
     observer = ix.Observation((witness,))
     success = [(phase, "passed") for phase in ("setup", "call", "teardown")]
     for name in ("left", "right"):
@@ -565,6 +570,9 @@ def test_one_parameter_cannot_supply_another_parameters_witness() -> None:
         observer.phases[name] = success
         observer.lines[name] = {witness.line}
         assert observer.report(0)["complete"] is (name == "right")
+    observer.nodes["unexpected"] = observer.nodes.pop("left")
+    assert not observer.complete()
+    observer.nodes["left"] = observer.nodes.pop("unexpected")
     assert not observer.report(1)["complete"]
     assert "left" not in json.dumps(observer.report(0))
     observer.lines["left"] = set()
@@ -662,3 +670,71 @@ def test_catalog_witnesses_are_complete_and_cannot_cross_groups(
         with pytest.raises(ValueError, match="incomplete AC26"):
             ix.inventory("AC26")
     assert ix.inventory() == original
+
+
+def test_catalog_review_reconstructs_parameter_hits_and_rejects_mixed_evidence(
+    tmp_path: Path,
+) -> None:
+    from copy import deepcopy
+
+    import execution_index as ix
+
+    commit = "b" * 40
+    original = ix.inventory()
+    witnesses = []
+    reports = []
+    for group, prefix in ix.GROUPS.items():
+        w = next(w for w in original if w.link.path.startswith(prefix))
+        names = [group + suffix for suffix in ("-a", "-b")]
+        pins = tuple(sorted(ix.fingerprint(n) for n in names))
+        w = replace(w, link=replace(w.link, variants=2, parameters=pins))
+        witnesses.append(w)
+        observer = ix.Observation((w,))
+        for name in names:
+            observer.nodes[name] = w.link.target
+            observer.phases[name] = [(phase, "passed") for phase in ("setup", "call", "teardown")]
+            observer.lines[name] = {w.line}
+        report = observer.report(0)
+        report.update(
+            group=group,
+            catalog="AC25",
+            revision=commit,
+            dirty=False,
+            python=sys.version,
+            pytest=pytest.__version__,
+        )
+        path = tmp_path / (group + ".json")
+        path.write_text(json.dumps(report), encoding="utf-8")
+        reports.append(ix.read_report(path))
+
+    def accepted(batch: list[dict[str, Any]]) -> bool:
+        return ix.review_reports(batch, "AC25", tuple(witnesses), (commit, False))
+
+    reports[0]["attempts"].reverse()
+    assert accepted(reports[::-1])
+    assert not accepted(reports[:1])
+    assert not accepted([reports[0], reports[0]])
+    assert not ix.review_reports(reports, "AC25", tuple(witnesses), (commit, True))
+    for field, value in (
+        ("revision", "other"),
+        ("catalog", "AC26"),
+        ("dirty", True),
+        ("exit_code", False),
+        ("complete", 1),
+        ("inventory", []),
+        ("pytest", "other"),
+    ):
+        assert not accepted([dict(reports[0], **{field: value}), reports[1]])
+    for field, value in (("phases", []), ("observations", []), ("parameter_sha256", "c" * 64)):
+        changed = deepcopy(reports)
+        changed[0]["attempts"][0][field] = value
+        assert not accepted(changed)
+    changed = deepcopy(reports)
+    changed[0]["attempts"][0]["observations"][0]["reached"] = False
+    assert not accepted(changed)
+    changed = deepcopy(reports)
+    changed[1]["attempts"][0] = changed[1]["attempts"][1]
+    assert not accepted(changed)
+    path.write_text('{"complete":false,"complete":true}', encoding="utf-8")
+    with pytest.raises(ValueError):
+        ix.read_report(path)

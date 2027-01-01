@@ -6152,6 +6152,8 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 
 **Prima della modifica su `47b014c49`.** G30, C25-01/02. Aggiungere una selezione esplicita per AC26 conservando il comportamento predefinito di AC25. Verificare che un catalogo mancante, scambiato o parziale non possa attestare l'altro. Osservare i rifiuti di configurazione sia da file sia da byte e le asserzioni di compatibilità in ogni variante concreta, inclusi i percorsi PostgreSQL. Il conteggio di scenari collegati resta distinto dalla qualifica operativa.
 
+**Prima del riesame su `f1d067a2e`.** Il controllo per quantità non distingue due parametri scambiati. Conservare per ogni osservatore le identità opache raccolte nelle selezioni pulite AC25 su `54a179609` e AC26 su `f1d067a2e`, senza valori applicativi. Riprodurre la sostituzione a parità di quantità. Verificare anche la riunione dei gruppi senza fidarsi del solo esito dichiarato, con rifiuto di gruppi omessi, duplicati o provenienti da altri cataloghi, parametri scambiati, fallimenti, revisione diversa e albero modificato. Ripetere solo le selezioni dichiarate sugli stessi file puliti.
+
 <a id="verifica-obblighi"></a>
 
 ### Tappa 5 · Evidenza eseguibile e valutazione dei percorsi

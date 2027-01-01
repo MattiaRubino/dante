@@ -8,7 +8,10 @@
     "function": "test_loader_rejects_duplicate_json_keys",
     "function_sha256": "c8bd7de37c3cf95f564661215bad3d0d7572d33b9214a06696ec70e2b2ba011a",
     "expression": "str(from_file.value) == str(from_bytes.value) == 'duplicate JSON key is forbidden: schema_version'",
-    "variants": 1
+    "variants": 1,
+    "parameters": [
+      "fde8671140ae2db0207c2e5d0cc2c620cb41dcd4bb7e1d5f680112d349ad28b6"
+    ]
   },
   {
     "scenario": "AC26-01",
@@ -19,7 +22,11 @@
     "function": "test_file_and_packaged_routes_reject_boolean_revisions",
     "function_sha256": "c8bc3e6d4c60350136c438c8d58156fe19a60dc1b4efc3d46b209221007a8e61",
     "expression": "str(from_file.value) == str(from_bytes.value) == 'schema_version must be an integer'",
-    "variants": 2
+    "variants": 2,
+    "parameters": [
+      "63e9334162cc6d04d5b0ff533c4236204ec30430b97287517013b98978e86a70",
+      "d3c8cfea01a6c6fc1e5aca2b4b44ce86aec0173a89a6067f5621da959bd49211"
+    ]
   },
   {
     "scenario": "AC26-02",
@@ -30,7 +37,11 @@
     "function": "test_same_name_new_region_invalidates_home_before_private_projection",
     "function_sha256": "f629ec742650f3f4bc329643dd97884adb5ee3c29f40716703d5d1d49761aeed",
     "expression": "gw.select(scope, policy, task, '?', ()) is None",
-    "variants": 2
+    "variants": 2,
+    "parameters": [
+      "5847e9c0136f1a0a9de65fb8a98baf74ac4173e2657389da0253cf660cb39ad5",
+      "bcf2d2d2444961eda8dacf6d604d2ffe3c601ee27e6848b59ce235a7f5200833"
+    ]
   },
   {
     "scenario": "AC26-03",
@@ -41,7 +52,11 @@
     "function": "test_move_contract_preserves_the_reviewed_bytes_and_one_effect",
     "function_sha256": "b22ddc1245fb5dece67d0c8c7f75f72862c98ef9efcd2c197760d98913fd4c60",
     "expression": "upgraded.scope == 'single'",
-    "variants": 2
+    "variants": 2,
+    "parameters": [
+      "460ea3a2cdf05a8ad196126a5348cd89cd0611de1529789cc5e1ee524575fb34",
+      "474b27e8c4ae686722f9d299bde1f4852aae058c2c2137ef01b23d8b9898d192"
+    ]
   },
   {
     "scenario": "AC26-04",
@@ -52,7 +67,11 @@
     "function": "test_move_contract_preserves_the_reviewed_bytes_and_one_effect",
     "function_sha256": "b22ddc1245fb5dece67d0c8c7f75f72862c98ef9efcd2c197760d98913fd4c60",
     "expression": "upgraded.require_free is True",
-    "variants": 2
+    "variants": 2,
+    "parameters": [
+      "460ea3a2cdf05a8ad196126a5348cd89cd0611de1529789cc5e1ee524575fb34",
+      "474b27e8c4ae686722f9d299bde1f4852aae058c2c2137ef01b23d8b9898d192"
+    ]
   },
   {
     "scenario": "AC26-04",
@@ -63,7 +82,13 @@
     "function": "test_each_reachable_version_requires_a_lossless_round_trip",
     "function_sha256": "6ae17210b3c3541574de7ef3b9ffb39c0b6302a47b21a38e4a8295bfbf6245b9",
     "expression": "rejected == tr.HOLD",
-    "variants": 4
+    "variants": 4,
+    "parameters": [
+      "6c25a0b35ff831ccda4d5a0e5ed4d26608c7081645a9a2f7ec5932be9a267e30",
+      "6eb243edba7b61de9a775f3f35af60c2577513e77b738bca6ded7a3f380a2e9b",
+      "b03e74b2dc3e4d3079ad5c09cc55b0d445006f64b97bc6a7bda4d607bcb83bf2",
+      "dd96eb9810fc5b22df2a0c605301ebc6423d25c7c01986d01b99ad09444a0eaa"
+    ]
   },
   {
     "scenario": "AC26-05",
@@ -74,7 +99,10 @@
     "function": "test_unknown_callback_requires_live_identity_and_only_blocks_its_attempt",
     "function_sha256": "e22cfaba18e3a57ab987f5c68c3f320a445355e6f86f63dab535a0b0130a228f",
     "expression": "blocked.quarantined",
-    "variants": 1
+    "variants": 1,
+    "parameters": [
+      "f00913a57b9cdbd21c7cdeb934995c0e65daf36153bfd3885a9d250f955dce56"
+    ]
   },
   {
     "scenario": "AC26-06",
@@ -85,7 +113,11 @@
     "function": "test_move_contract_preserves_the_reviewed_bytes_and_one_effect",
     "function_sha256": "b22ddc1245fb5dece67d0c8c7f75f72862c98ef9efcd2c197760d98913fd4c60",
     "expression": "result == await accept(s, basis)",
-    "variants": 2
+    "variants": 2,
+    "parameters": [
+      "460ea3a2cdf05a8ad196126a5348cd89cd0611de1529789cc5e1ee524575fb34",
+      "474b27e8c4ae686722f9d299bde1f4852aae058c2c2137ef01b23d8b9898d192"
+    ]
   },
   {
     "scenario": "AC26-07",
@@ -96,7 +128,10 @@
     "function": "test_replacement_provider_cannot_reissue_an_uncertain_command",
     "function_sha256": "066481a597529d98b46554a625fed2d5734e8d452f39898bb48849a56c594254",
     "expression": "not fresh.sent",
-    "variants": 1
+    "variants": 1,
+    "parameters": [
+      "34df005205b778e97ea4f923f5542642b8511ebc0e6374ceea5ffb0e7a86b51d"
+    ]
   },
   {
     "scenario": "AC26-08",
@@ -107,7 +142,10 @@
     "function": "test_generation_handoff_blocks_stale_completion_and_reuses_the_same_debt",
     "function_sha256": "680da3ee47ff9ff713e5c8ed188793e1c4c3ec9f96f1086e3379de23a9622344",
     "expression": "fresh.check == old.check",
-    "variants": 1
+    "variants": 1,
+    "parameters": [
+      "622d7c3af5641df9bfefbbd48b2faaebefda00cfbc1e4f1b2fac4e3f742bf439"
+    ]
   },
   {
     "scenario": "AC26-09",
@@ -118,7 +156,10 @@
     "function": "test_normalization_change_suspends_both_admission_and_replay",
     "function_sha256": "688901bf7b20d9470345a0dc6c5f98dbbdf4dcebc48106fe0800b74c92c35c40",
     "expression": "await db.scalar(select(func.count()).select_from(Check)) == 1",
-    "variants": 1
+    "variants": 1,
+    "parameters": [
+      "b646ec06b09ce54e10519b0b8432aa692862228bb8d5be4238a3d0298ef6508c"
+    ]
   },
   {
     "scenario": "AC26-10",
@@ -129,7 +170,10 @@
     "function": "test_rebuild_recomputes_corrected_projection_without_overwriting_owner",
     "function_sha256": "0d997a1748dda6410535b420e2e48831b4a00df8bb66839c56b722145556af7a",
     "expression": "sorted((f.minutes for entry in (await view(s, at=now)).entries for f in entry.fields if f.minutes)) == [29, 65]",
-    "variants": 1
+    "variants": 1,
+    "parameters": [
+      "54de47ddef134a9187bfa0fd7b4ae381aeb81957399c30b655234207c69ad4ca"
+    ]
   },
   {
     "scenario": "AC26-11",
@@ -140,7 +184,10 @@
     "function": "test_equal_counts_cannot_hide_cross_owner_restore",
     "function_sha256": "be01d834117b618870fe213948c28b742f3ce0e4fc25f8f9f65f7d47d1a307fe",
     "expression": "actual.manifest != trusted.manifest",
-    "variants": 1
+    "variants": 1,
+    "parameters": [
+      "abbb05d7be1e8c4c491e41732784753bb079ea2f338961b59af5046019a3ef9b"
+    ]
   },
   {
     "scenario": "AC26-12",
@@ -151,7 +198,10 @@
     "function": "test_first_incompatible_fact_is_a_one_way_boundary_even_on_binary_failure",
     "function_sha256": "629caf4128b15475ed60ea26cc4f35e70bdc189ba33ff0de624530c8ede032db",
     "expression": "confirmed_boundary == forward",
-    "variants": 1
+    "variants": 1,
+    "parameters": [
+      "c47b65da23eed1239486c3a14eb1a038baf9d62c20aff2f7953174080f46f90d"
+    ]
   },
   {
     "scenario": "AC26-13",
@@ -162,7 +212,10 @@
     "function": "test_quarantined_branch_requires_stable_search_generation",
     "function_sha256": "28d8cf81e45f9667644a5b48a2fbd7149688b7359a3fa7ed4793fd36fac8943e",
     "expression": "await _original_checkpoint(s) == latest",
-    "variants": 1
+    "variants": 1,
+    "parameters": [
+      "c460db3cf1ad8500686ce829b5c1ae5abafb667b69ffb06fc3c1e90ae944cd63"
+    ]
   },
   {
     "scenario": "AC26-14",
@@ -173,7 +226,12 @@
     "function": "test_new_estimator_cannot_relabel_an_old_constrained_population",
     "function_sha256": "259b3be0b87b92455c37629ec838f8c146dea0e415443ebc1ade4088357cfa88",
     "expression": "not result.support",
-    "variants": 3
+    "variants": 3,
+    "parameters": [
+      "6f76f56bc38342416e033e796431a1769b5573fae1aafc9388f8eedcebdfe8ce",
+      "aff5c4e014af0ce17b056e4e5a8eb2c5ecb9dda1c0c01dab0c6d4fc5317b68ac",
+      "b38abab8730987946358143b07ab500d8349b5cd297a411b2025e9cb884a4d5b"
+    ]
   },
   {
     "scenario": "AC26-15",
@@ -184,7 +242,10 @@
     "function": "test_collection_remapping_never_expands_a_grant",
     "function_sha256": "dbc0d44fa3c8b0800d55a79d2a7a5abda42cc78889a03107fa661b7a163518e1",
     "expression": "len(p.requests) == count",
-    "variants": 1
+    "variants": 1,
+    "parameters": [
+      "7ad5ad2410513a3441ac832c7220fe79d9d0101e412965ccb8816616226fbaec"
+    ]
   },
   {
     "scenario": "AC26-15",
@@ -195,7 +256,11 @@
     "function": "test_retired_writer_keeps_callback_and_original_effect_without_replay",
     "function_sha256": "006849ad81c9545b5a586662bb0a07e5e69dfbb947c621aebe370ec78e757e6e",
     "expression": "p.sent == [pending.attempt]",
-    "variants": 2
+    "variants": 2,
+    "parameters": [
+      "271ce43745b5b218bbbd8cd95c41913b993a4f746b4f994bf39c4f5cbc2ef457",
+      "7a79d48901535150c43f84e535d7b57be4beb71a506333c861e8171e008e14d4"
+    ]
   },
   {
     "scenario": "AC26-16",
@@ -206,7 +271,14 @@
     "function": "test_retired_composition_before_dispatch_preserves_native_access",
     "function_sha256": "037c7edcb6405eefc79a56ce6c3a4b0ae1bcf59badd7209ecacb4d186e0225f7",
     "expression": "native.status_code == 200",
-    "variants": 5
+    "variants": 5,
+    "parameters": [
+      "56596fef411e94102aba840d35427ca2aa6e8f0a8c1a8487530d7f5168cfb59b",
+      "66df4da76bc5b09dc46d577905655f045f70d9db9cf90c565553d61729bc5771",
+      "7d3d22ee32c2fd2506f7a7e63a1904a851137db5c2cbfca97bce1efed67c3783",
+      "b8ec0333f0aa24f00265c14acbd19f30629ace29ec8744e5076c440b8262fb37",
+      "cda65b814156fa5e28d284224afd06ed428d8f3918d3ee0fc8a3f3b051f531b4"
+    ]
   },
   {
     "scenario": "AC26-17",
@@ -217,7 +289,24 @@
     "function": "test_parallel_review_has_no_effect_port_and_keeps_prior_exposure",
     "function_sha256": "3e5d2ee9898c9905c5e58e712c8d90895c309a059a2c9694cf2a2a709c7b0801",
     "expression": "result.stopped is Interruption.EFFECT",
-    "variants": 15
+    "variants": 15,
+    "parameters": [
+      "046e1b75d20ff3e111bf609c13ad49ee040997d06c6bd15c988f0556779f4e2f",
+      "094c55587156e043ac018679fad26c36841ec29feed6407ad5ff048faee939da",
+      "1615e83570d6df9b59776cc29c0d7c48cd5d99cf6f6bd9021c8a9e7d5d9e0952",
+      "1d5004026a1ca17e7d0c43e400b4b78a275b6cc6279096123508830c3cdc7829",
+      "250f30385f88a7383fe4269b78561fd1ddf699c7958bf0fd6ecbabe5894b8501",
+      "32690fa8a3515bd1ac3275c3f5a2455414f84adcb829a6fb3c381c0981414a69",
+      "59c8a4cdcb5d8e51e93473264aabacf857163a06b38d3701b4a514644185409a",
+      "639aaca6eabcf1e5d81b0201e0abc0eb574d053ab94b8a569ebedc6f918367e1",
+      "785c7286e43265624f4d89226348c0bbe9b0363eb139141d6d2712142ed00eca",
+      "7ee3ba66af49a2e4ad99618781a1b6b9acb6505ec51137ef37ac5334e40c35ae",
+      "901eb9298580e68f23aed6d4cb72f336d44a80e811e9016a1a20b7bfaede2d67",
+      "be121c8444393a71a181c2cf19379719d9df26a9b0c981ffebdaf5e28731fc7d",
+      "c14dc40009469d26ecce9f551109d0b359bb1c9fdf66515e2f37b8c89d7735aa",
+      "c50699295445b9b884256634ece0b24d2df1d4685664eac15652dbd4efc6dfc4",
+      "cbf92e3125cf227286f579f51f52c8def581d1c03aaddac4e890be34757037e2"
+    ]
   },
   {
     "scenario": "AC26-18",
@@ -228,7 +317,10 @@
     "function": "test_profile_review_waits_for_each_complete_observation_window",
     "function_sha256": "0d48315550fa478d4f32d8a058c946f39c01396cc5169cd5125122d766183b6f",
     "expression": "gw.review_selection(incomplete_review, scope, policy, '?', (), rollback=False) is None",
-    "variants": 1
+    "variants": 1,
+    "parameters": [
+      "c5a87f799d4ab9365d8bd72e8b60715210848438f7c47164cf60b182c9e66aa3"
+    ]
   },
   {
     "scenario": "AC26-18",
@@ -239,7 +331,11 @@
     "function": "test_cohort_stop_survives_late_reports_expiry_and_concurrent_selection",
     "function_sha256": "b5dc43ec4ed5b07e1d00840da08c39eb4233826a5d976bfa971b1a13710c0238",
     "expression": "not select(racing)",
-    "variants": 2
+    "variants": 2,
+    "parameters": [
+      "8785f1eab358c45f4aff12b73f511f7c64aaecdd547f39216f00a511a4e5940a",
+      "e3d7d8f51c1c31ebd6768670d2fb8c6750f7acc7750b8f00eac7957e1108d19f"
+    ]
   },
   {
     "scenario": "AC26-19",
@@ -250,7 +346,21 @@
     "function": "test_no_idle_period_discharges_a_dependency_in_any_family",
     "function_sha256": "7dacb0bd55377fc1b5f845e799aa323dffb6dde5e842301995f14f8640e10dec",
     "expression": "unresolved == tr.HOLD",
-    "variants": 12
+    "variants": 12,
+    "parameters": [
+      "0ed3d6b6416c59e6a88d06293a1cd180fa69252140890f4b4e195401890dd936",
+      "0fe1081bdb62f93a72aeaffec627ab198933f201311fe28681f45b8d5ef6d5f5",
+      "24089d78a6dd452be4f93b723b819e26698fa828f893e37e6a3b38e8828fa004",
+      "4c48df2a6bb6d4432df3fe8011598f7b17f9c35045c3f2f74615174bb2e49ea1",
+      "4e94b3f017d8ce5f9df6cc7712b3a953185a5daf3faa34cd13f516dc5064ef58",
+      "5da107681e3194521ecbbb491a0f80e3c8e456ad26cd4c8365a40bef4d7d2a64",
+      "6ce5ec8951f35bfae13fbbf3817c338ad51658e3e31e0e92085e89c5567ec7e2",
+      "83b5eeefb2a8388212dceb9001f26a8775baee7ae79172d353cf635ec934c45c",
+      "9fd2e4a25688143f8fc5c545ee4494ea5e0464b0440f4d53519e1bf6c20e0195",
+      "a3e3eccbcf9972c0369f721bf4149fe11235fec0f2f225509b9c795d486bbf04",
+      "add41f4baa80f8339c69264c25777cfdb1ec299f07e5ef163674963473d9ff75",
+      "bd1b8068bdd2308e56b3119a4126dd0809fa8ac3f799be1febf0e96e3b49b803"
+    ]
   },
   {
     "scenario": "AC26-20",
@@ -261,7 +371,11 @@
     "function": "test_retired_chat_keeps_only_original_move_notice_and_late_charge",
     "function_sha256": "7fd0811f537689082446b08851f6d83d24ed54e27de6548cfb710da6db3e8df8",
     "expression": "len(await receipt.cards(db, s.ctx, 3600)) == int(not withdraw)",
-    "variants": 2
+    "variants": 2,
+    "parameters": [
+      "84e491e2f17f59dcaca740b8664d59e14074a8857c1183a14647103fb11947b2",
+      "db075043b14d8cc4a975924f1f4966f9d98c2b80733d7218cbba93fe8835ca11"
+    ]
   },
   {
     "scenario": "AC26-20",
@@ -272,7 +386,11 @@
     "function": "test_retired_chat_keeps_only_original_move_notice_and_late_charge",
     "function_sha256": "7fd0811f537689082446b08851f6d83d24ed54e27de6548cfb710da6db3e8df8",
     "expression": "paid == await charge(invocation) == 6",
-    "variants": 2
+    "variants": 2,
+    "parameters": [
+      "84e491e2f17f59dcaca740b8664d59e14074a8857c1183a14647103fb11947b2",
+      "db075043b14d8cc4a975924f1f4966f9d98c2b80733d7218cbba93fe8835ca11"
+    ]
   },
   {
     "scenario": "AC26-20",
@@ -283,6 +401,9 @@
     "function": "test_mixed_receipt_cutover_rechecks_batches_and_fences_old_reader",
     "function_sha256": "3f2452f193fa2e09917babb8577360206df477746da94fd43f834ef2dadc782a",
     "expression": "without_notice == tr.HOLD",
-    "variants": 1
+    "variants": 1,
+    "parameters": [
+      "cd30b922130d51b86ec5d85ea3150e2706e2de4eab11b60570689d08b87fdbc7"
+    ]
   }
 ]

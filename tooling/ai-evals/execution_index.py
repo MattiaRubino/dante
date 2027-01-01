@@ -5,9 +5,10 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import re
 import subprocess
 import sys
-from collections import Counter, defaultdict
+from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import asdict, dataclass
 from hashlib import sha256
@@ -39,6 +40,7 @@ class Link:
     function_sha256: str
     expression: str
     variants: int
+    parameters: tuple[str, ...]
 
     @property
     def target(self) -> str:
@@ -57,10 +59,14 @@ class Witness:
 def declarations(prefix: str = "AC25") -> tuple[Link, ...]:
     if prefix not in MANIFESTS:
         raise ValueError("unknown catalog")
-    return tuple(
-        Link(**r)
-        for r in json.loads(MANIFESTS[prefix].read_bytes(), object_pairs_hook=unique_object)
-    )
+    rows = json.loads(MANIFESTS[prefix].read_bytes(), object_pairs_hook=unique_object)
+    if not isinstance(rows, list) or any(
+        not isinstance(row, dict) or not isinstance(row.get("parameters"), list) for row in rows
+    ):
+        raise ValueError("invalid catalog parameters")
+    for row in rows:
+        row["parameters"] = tuple(row["parameters"])
+    return tuple(Link(**r) for r in rows)
 
 
 def resolve(
@@ -71,7 +77,8 @@ def resolve(
     for entry in registry:
         owners[entry["path"]].append(entry)
     seen: set[tuple[str, str, str, str]] = set()
-    sizes: dict[str, int] = {}
+    parameters: dict[str, tuple[str, ...]] = {}
+    targets: dict[str, str] = {}
     revisions: dict[str, str] = {}
     files: dict[str, tuple[str, dict[tuple[str, str], list[int]]]] = {}
     result = []
@@ -85,7 +92,15 @@ def resolve(
             or not link.observer.strip()
             or type(link.variants) is not int
             or link.variants < 1
-            or sizes.setdefault(link.target, link.variants) != link.variants
+            or not isinstance(link.parameters, tuple)
+            or len(link.parameters) != link.variants
+            or any(
+                not isinstance(p, str) or not re.fullmatch("[0-9a-f]{64}", p)
+                for p in link.parameters
+            )
+            or tuple(sorted(set(link.parameters))) != link.parameters
+            or parameters.setdefault(link.target, link.parameters) != link.parameters
+            or any(targets.setdefault(p, link.target) != link.target for p in link.parameters)
         ):
             raise ValueError("ambiguous assertion")
         seen.add(key)
@@ -175,8 +190,13 @@ class Observation:
             raise pytest.UsageError("incomplete or unexpected selection")
 
     def complete(self) -> bool:
-        expected = {w.link.target: w.link.variants for w in self.selection}
-        return bool(expected) and not self.deselected and Counter(self.nodes.values()) == expected
+        expected = {key: w.link.target for w in self.selection for key in w.link.parameters}
+        return (
+            bool(expected)
+            and not self.deselected
+            and len(self.nodes) == len(expected)
+            and {fingerprint(node): target for node, target in self.nodes.items()} == expected
+        )
 
     @pytest.hookimpl(wrapper=True)
     def pytest_runtest_call(self, item: pytest.Item) -> Iterator[None]:
@@ -222,6 +242,80 @@ class Observation:
         }
 
 
+def review_reports(
+    reports: list[dict[str, Any]],
+    catalog: str,
+    witnesses: tuple[Witness, ...],
+    source: tuple[str, bool],
+) -> bool:
+    """Reconstruct every required hit from the reviewed inputs, independent of collection order."""
+    commit, dirty = source
+    if dirty or not witnesses:
+        return False
+    remaining = {
+        group: [w for w in witnesses if w.link.path.startswith(prefix)]
+        for group, prefix in GROUPS.items()
+    }
+    for report in reports:
+        if not isinstance(report, dict) or not isinstance(report.get("group"), str):
+            return False
+        group = report["group"]
+        selected = remaining.pop(group, None)
+        if not selected:
+            return False
+        by_parameter: dict[str, list[dict[str, object]]] = defaultdict(list)
+        for w in selected:
+            key = fingerprint(asdict(w))
+            for parameter in w.link.parameters:
+                by_parameter[parameter].append({"witness": key, "reached": True})
+        attempts = report.get("attempts")
+        if not isinstance(attempts, list) or len(attempts) != len(by_parameter):
+            return False
+        for attempt in attempts:
+            if not isinstance(attempt, dict) or not isinstance(
+                attempt.get("parameter_sha256"), str
+            ):
+                return False
+            parameter = attempt["parameter_sha256"]
+            hits = by_parameter.pop(parameter, None)
+            if not hits or fingerprint(attempt) != fingerprint(
+                {
+                    "parameter_sha256": parameter,
+                    "phases": [[phase, "passed"] for phase in ("setup", "call", "teardown")],
+                    "observations": hits,
+                }
+            ):
+                return False
+        header = {k: v for k, v in report.items() if k != "attempts"}
+        if fingerprint(header) != fingerprint(
+            {
+                "group": group,
+                "catalog": catalog,
+                "dirty": False,
+                "revision": commit,
+                "python": sys.version,
+                "pytest": pytest.__version__,
+                "complete": True,
+                "exit_code": 0,
+                "inventory": [asdict(w) for w in selected],
+            }
+        ):
+            return False
+    return not any(remaining.values())
+
+
+def read_report(path: Path) -> dict[str, Any]:
+    with path.open("rb") as stream:
+        limit = 8 * 1024 * 1024
+        data = stream.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError("execution report exceeds review bound")
+    value = json.loads(data, object_pairs_hook=unique_object)
+    if not isinstance(value, dict):
+        raise TypeError("expected execution report")
+    return value
+
+
 def revision() -> tuple[str, bool]:
     def git(*args: str) -> str:
         return subprocess.check_output(["git", *args], cwd=PROJECT, text=True).strip()
@@ -231,18 +325,33 @@ def revision() -> tuple[str, bool]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("group", choices=GROUPS)
-    parser.add_argument("output", type=Path)
+    parser.add_argument("group", choices=[*GROUPS, "review"])
+    parser.add_argument(
+        "paths", type=Path, nargs="+", help="new output file, or all reports for review"
+    )
     parser.add_argument("--catalog", choices=MANIFESTS, default="AC25")
     args = parser.parse_args()
     before = revision()
     witnesses = inventory(args.catalog)
+    if args.group == "review":
+        try:
+            ok = review_reports(
+                [read_report(p) for p in args.paths], args.catalog, witnesses, before
+            )
+        except (ValueError, TypeError, OSError, RecursionError):
+            ok = False
+        if not ok or before != revision() or inventory(args.catalog) != witnesses:
+            return 1
+        print(f"{args.catalog}: {len(witnesses)} verified links on {before[0]}")
+        return 0
+    if len(args.paths) != 1:
+        parser.error("provide a single unused output path")
     selected = tuple(w for w in witnesses if w.link.path.startswith(GROUPS[args.group]))
     targets = sorted({str(PROJECT / w.link.path) + "::" + w.link.function for w in selected})
     if not targets:
         raise ValueError("empty selection")
     probe = Observation(selected)
-    with args.output.open("x", encoding="utf-8") as file:
+    with args.paths[0].open("x", encoding="utf-8") as file:
         code = pytest.main(["--no-cov", "-q", "--tb=short", *targets], plugins=[probe])
         report = probe.report(code)
         report.update(
