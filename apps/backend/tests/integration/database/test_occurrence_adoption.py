@@ -1324,6 +1324,81 @@ async def test_post_commit_notice_targets_only_the_requested_turn_without_browse
     assert not await receipt.recover(s.factory, s.ctx, 3600)
 
 
+async def _historical_commit(s: Scenario) -> tuple[move.Offer, CommandBasis, receipt.Evidence]:
+    """Seed a real native commit under the original schema, before today's planner exists."""
+    from hashlib import sha256
+
+    from sqlalchemy.orm import load_only
+
+    from dante.modules.temporal import personal_plan
+    from dante.modules.temporal.activity_window import window as activity_window
+    from dante.modules.temporal.application import TimelineNamedZoneLocalActivityItem
+    from dante.modules.temporal.recurrence import RecurrenceApplication
+
+    routine = await seed(s)
+    rule = await RecurrenceApplication(s.factory).get(
+        owner="routine", self_person_ref=s.ctx.self_person_ref, owner_ref=routine
+    )
+    assert rule
+    async with s.factory.begin() as db:
+        (item,) = await activity_window(db, s.ctx, DAY)
+        assert isinstance(item, TimelineNamedZoneLocalActivityItem)
+        source = await personal_plan.inspect_materialized_source(
+            db, s.ctx, item.activity_ref, item.title
+        )
+        parent = await db.get(
+            ChatTurnRow,
+            s.origin.turn,
+            options=[
+                load_only(
+                    ChatTurnRow.chat_ref,
+                    ChatTurnRow.status,
+                    ChatTurnRow.timeline_action,
+                    ChatTurnRow.proposal_revision,
+                    ChatTurnRow.proposal_activity_ref,
+                    ChatTurnRow.parent_ref,
+                    raiseload=True,
+                )
+            ],
+        )
+        assert parent
+        chat = await db.get(ChatConversationRow, parent.chat_ref)
+        assert chat
+        plan = move.Offer(
+            method="materialized-envelope/v1",
+            owner=s.ctx.principal.account_ref,
+            actor=s.ctx.self_person_ref,
+            session=s.ctx.principal.auth_session_ref,
+            zone=ZONE,
+            conversation=parent.chat_ref,
+            proposal=parent.turn_ref,
+            revision=chat.revision,
+            title=item.title,
+            source=source,
+            routine=routine,
+            rule=rule.material_state_ref,
+            start=TARGET,
+            end=TARGET + (source.end - source.start),
+            notify=True,
+            proof=sha256(source.model_dump_json().encode()).hexdigest(),
+        )
+        intent = plan.model_dump_json()
+        parent.timeline_action = intent
+        basis = resolve(
+            chat.chat_ref, chat.revision, uuid7(), Operation.ACCEPT, confirmation(s), parent
+        )
+    async with s.factory.begin() as db:
+        result = await personal_plan.move(
+            db, s.ctx, source, plan.title, plan.start, plan.end, basis.turn
+        )
+        saved = await receipt.record(
+            db, s.ctx, basis.turn, plan.proposal, intent, source, result, plan.notify
+        )
+    async with s.factory.begin() as db:
+        assert await receipt.lookup(db, s.ctx, basis.turn, intent) == saved
+    return plan, basis, saved
+
+
 @pytest.mark.parametrize("withdraw", [False, True])
 async def test_upgrade_preserves_move_and_recovers_only_the_authorized_follow_up(
     provisioned_database: Any,
@@ -1333,9 +1408,7 @@ async def test_upgrade_preserves_move_and_recovers_only_the_authorized_follow_up
 ) -> None:
     await asyncio.to_thread(command.upgrade, alembic_config, "20261223_217")
     async with owner_scene(provisioned_database, monkeypatch, historical_turn=True) as s:
-        await seed(s)
-        plan, basis = await offer(s)
-        committed = await accept(s, basis)
+        plan, basis, committed = await _historical_commit(s)
         assert committed.notice == "PENDING"
         async with s.factory.begin() as db:
             await change(
@@ -2748,3 +2821,177 @@ async def test_move_contract_preserves_the_reviewed_bytes_and_one_effect(
         with pytest.raises(ProtectedPlanError):
             await receipt.lookup(db, s.ctx, basis.turn, other.model_dump_json())
         assert len((await db.scalars(select(PlanMoveReceiptRow))).all()) == 1
+
+
+@pytest.mark.parametrize("withdraw", [False, True])
+async def test_retired_chat_keeps_only_original_move_notice_and_late_charge(
+    provisioned_database: Any,
+    alembic_config: Config,
+    monkeypatch: pytest.MonkeyPatch,
+    withdraw: bool,
+) -> None:
+    from dante.modules.chat import billing, retrieval
+    from dante.modules.intelligence import home_gateway as gateway
+    from dante.modules.intelligence.adapters.outbound.model import home
+    from dante.modules.intelligence.application.automation import (
+        Budget,
+        Cause,
+        History,
+        Node,
+        RuleBook,
+        assess,
+    )
+    from dante.modules.intelligence.application.exposure import Kind, Proof
+    from dante.platform.database.mappings.billing import ChatChargeProofRow
+    from dante.platform.database.mappings.chat import ChatAttemptRow
+
+    await asyncio.to_thread(command.upgrade, alembic_config, "20261223_217")
+    async with owner_scene(provisioned_database, monkeypatch, historical_turn=True) as s:
+        account = s.ctx.principal.account_ref
+        plan, basis, first = await _historical_commit(s)
+        assert first.notice == "PENDING"
+        book = RuleBook()
+
+        def install(revision: int, enabled: bool) -> None:
+            book.publish(
+                revision=revision,
+                rules=frozenset({"move", "suggestion"}),
+                aliases=(),
+                ingress=frozenset({(Cause.USER_COMMAND, "move")}),
+                edges=frozenset({("move", "committed", "suggestion")}) if enabled else frozenset(),
+                maximum=Budget(3, 3, 4, 4, 4, 0, 0, 0, 0),
+            )
+
+        install(2, True)
+        pinned = book.active
+        async with s.factory.begin() as db:
+            row = await db.scalar(select(PlanMoveReceiptRow))
+            assert row
+            assert row.due_before
+            chain = History(
+                plan.proposal,
+                Cause.USER_COMMAND,
+                (Node(plan.proposal, row.result_state, None, "move", "command"),),
+                Budget(1, 0, 1, 1, 1, 0, 0, 0, 0),
+                row.due_before,
+                True,
+                True,
+            )
+            at = row.committed_at
+
+        def expansion() -> str:
+            return assess(
+                pinned,
+                book.active,
+                chain,
+                "suggestion",
+                "committed",
+                Budget(1, 1, 1, 1, 1, 0, 0, 0, 0),
+                at,
+            )
+
+        assert expansion() == "ELIGIBLE"
+
+        # A separate unresolved invocation belongs to the same conversation.
+        # The native confirmation itself has no model charge.
+        attempt, invocation, earlier = uuid7(), uuid7(), uuid7()
+        old, *replacement = gateway.catalogue()
+        with s.admin() as conn:
+            conn.execute(
+                """INSERT INTO dante.chat_turn
+                (turn_ref,chat_ref,request_ref,question,status,model,reserved,charge,
+                created_at,finished_at,request_language)
+                VALUES (%s,%s,%s,'retiredpassage','unknown',%s,10,10,
+                        now()-interval '2 days',now()-interval '1 day','it')""",
+                (earlier, plan.conversation, uuid7(), old.model),
+            )
+            conn.execute(
+                """INSERT INTO dante.chat_attempt
+                (attempt_ref,turn_ref,invocation_ref,ordinal,policy,strategy,route,model,tariff,reserved,created_at,outcome,charge,finished_at)
+                VALUES (%s,%s,%s,1,%s,'dialogue',%s,%s,%s,10,
+                        now()-interval '2 days','unknown',10,now()-interval '1 day')""",
+                (
+                    attempt,
+                    earlier,
+                    invocation,
+                    old.policy,
+                    old.digest,
+                    old.model,
+                    old.tariff.version,
+                ),
+            )
+        async with s.factory.begin() as db:
+            await change(
+                db,
+                account,
+                ChatChange(id=s.chat, action="delete", revision=basis.revision, turn=s.origin.turn),
+            )
+            if withdraw:
+                stopped = await receipt.settle(db, s.ctx, 3600, first.operation, withdraw=True)
+                assert stopped.notice == "WITHDRAWN"
+
+        install(3, False)
+        assert expansion() == "EDGE_DENIED"
+        monkeypatch.setattr(gateway, "catalogue", lambda: tuple(replacement))
+
+        async def forbidden(*args: Any, **kwargs: Any) -> None:
+            pytest.fail("a retired conversation reached model transport")
+
+        monkeypatch.setattr(home, "exchange", forbidden)
+        await s.factory.kw["bind"].dispose()
+        await asyncio.to_thread(command.upgrade, alembic_config, "head")
+        with s.admin() as conn:
+            conn.autocommit = True
+            conn.execute("SET statement_timeout='30s'")
+            conn.execute("REINDEX INDEX CONCURRENTLY dante.ix_chat_dialogue_lexical")
+
+        proof = Proof("owner", str(account), "late", attempt, Kind.FINAL, 6)
+
+        async def charge(ref: UUID) -> int:
+            async with s.factory.begin() as db:
+                return await billing.reconcile(db, account, ref, proof)
+
+        with pytest.raises(ValueError, match="unmatched_attempt"):
+            await charge(uuid7())
+        old_delivery, current, paid = await asyncio.gather(
+            receipt.publish_requested(s.factory, s.ctx, 3600, basis.turn),
+            receipt.recover(s.factory, s.ctx, 3600),
+            charge(invocation),
+        )
+        assert old_delivery is None
+        assert len(current) <= int(not withdraw)
+        assert paid == await charge(invocation) == 6
+        assert not await receipt.recover(s.factory, s.ctx, 3600)
+        async with s.factory.begin() as db:
+            recalled = await receipt.lookup(db, s.ctx, basis.turn, plan.model_dump_json())
+            assert recalled
+            assert recalled.result == first.result
+            assert recalled.notice == ("WITHDRAWN" if withdraw else "PUBLISHED")
+            assert len(await receipt.cards(db, s.ctx, 3600)) == int(not withdraw)
+            for ref in (s.origin.turn, earlier):
+                with pytest.raises(ProblemError, match="conflict"):
+                    await retrieval.capture(db, account, s.chat, plan.conversation, ref)
+                retired = await db.get(ChatTurnRow, ref)
+                assert retired
+                assert (
+                    retired.status,
+                    retired.question,
+                    retired.answer,
+                    retired.timeline_action,
+                ) == ("deleted", "", None, None)
+            (entry,) = (await db.scalars(select(ChatAttemptRow))).all()
+            assert (
+                entry.attempt_ref,
+                entry.invocation_ref,
+                entry.turn_ref,
+                entry.route,
+                entry.charge,
+            ) == (attempt, invocation, earlier, old.digest, 6)
+            (movement,) = (await db.scalars(select(ChatChargeProofRow))).all()
+            assert (movement.attempt_ref, movement.confirmed) == (attempt, 6)
+        assert expansion() == "EDGE_DENIED"
+        with s.admin() as conn:
+            assert conn.execute("""SELECT (SELECT count(*) FROM dante.schedule_revision_operation),
+                (SELECT count(*) FROM dante.plan_move_receipt),
+                (SELECT count(*) FROM dante.private_watch),
+                (SELECT count(*) FROM dante.attention_entry)""").fetchone() == (1, 1, 0, 0)

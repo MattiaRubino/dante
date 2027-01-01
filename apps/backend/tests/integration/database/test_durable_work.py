@@ -808,6 +808,22 @@ async def test_worker_starts_only_after_reconciling_the_obligation_and_rechecks_
         assert await db.scalar(select(func.count()).select_from(Publication)) == 0
 
 
+def _unsettled_attempt(s: Scenario) -> tuple[UUID, UUID]:
+    attempt, invocation = uuid7(), uuid7()
+    with s.admin() as conn:
+        conn.execute(
+            """UPDATE dante.chat_turn SET status='unknown',answer=NULL,charge=10,reserved=10 WHERE turn_ref=%s""",
+            (s.origin.turn,),
+        )
+        conn.execute(
+            """INSERT INTO dante.chat_attempt
+             (attempt_ref,turn_ref,invocation_ref,ordinal,policy,strategy,route,model,tariff,reserved,created_at,outcome,charge,finished_at)
+             VALUES (%s,%s,%s,1,'synthetic','test',repeat('a',64),'fixture','units',10,now()-interval '2 days','unknown',10,now()-interval '1 day')""",
+            (attempt, s.origin.turn, invocation),
+        )
+    return attempt, invocation
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("retire", [False, True])
 async def test_worker_and_day_change_do_not_duplicate_a_late_charge_or_a_correction(
@@ -823,18 +839,7 @@ async def test_worker_and_day_change_do_not_duplicate_a_late_charge_or_a_correct
 
     s = scene
     account = s.ctx.principal.account_ref
-    attempt, invocation = uuid7(), uuid7()
-    with s.admin() as conn:
-        conn.execute(
-            """UPDATE dante.chat_turn SET status='unknown',answer=NULL,charge=10,reserved=10 WHERE turn_ref=%s""",
-            (s.origin.turn,),
-        )
-        conn.execute(
-            """INSERT INTO dante.chat_attempt
-             (attempt_ref,turn_ref,invocation_ref,ordinal,policy,strategy,route,model,tariff,reserved,created_at,outcome,charge,finished_at)
-             VALUES (%s,%s,%s,1,'synthetic','test',repeat('a',64),'fixture','units',10,now()-interval '2 days','unknown',10,now()-interval '1 day')""",
-            (attempt, s.origin.turn, invocation),
-        )
+    attempt, invocation = _unsettled_attempt(s)
 
     async def deliver(proof: Proof) -> int:
         async with s.factory.begin() as db:
@@ -1761,3 +1766,56 @@ def _resume_publication_chain(
     with pytest.MonkeyPatch.context() as layer:
         layer.setattr(authority, "now", clock)
         return asyncio.run(resume())
+
+
+@pytest.mark.asyncio
+async def test_late_charge_survives_transfer_without_reviving_withdrawn_publication(
+    scene: Scenario,
+) -> None:
+    from dante.modules.chat.billing import reconcile
+    from dante.modules.intelligence.application.exposure import Kind, Proof
+    from dante.platform.database.mappings.billing import ChatChargeProofRow as Movement
+
+    s = scene
+    key = await s.envelope()
+    issued = await s.submit(key)
+    s.at += 15 * MIN
+    old = await s.acquire()
+    assert old
+    earlier = s.window()
+    issuer = PublicationAccess(s, issued.watch)
+    assert issuer.profile(old.fence, issued.watch).can_show_card
+    attempt, invocation = _unsettled_attempt(s)
+    owner = old.fence.owner.account
+    fact = Proof("owner", str(owner), "after-transfer", attempt, Kind.FINAL, 7)
+    with s.admin() as conn:
+        conn.execute("UPDATE dante.watch_epoch SET generation=2 WHERE generation=1")
+    s.fence = replace(s.fence, generation=2)
+    denied = Exposure(s, uuid7())
+    assert not denied.profile(s.fence, issued.watch).can_show_card
+    resumed = await Worker.resume_assignment(s.factory, denied, old.fence)
+    assert resumed.fence == s.fence
+
+    async def present() -> int:
+        async with s.factory.begin() as db:
+            return await reconcile(db, owner, invocation, fact)
+
+    first, duplicate = await asyncio.gather(present(), present())
+    assert first == duplicate == 7
+    with pytest.raises(WorkError, match="stale_generation"):
+        await finish(s.factory, issuer, old, earlier, s)
+    s.at += MIN
+    new = await claim(s.factory, s, resumed.fence, resumed.identity, MIN)
+    assert new
+    assert new.check == old.check
+    with pytest.raises(WorkError, match="stale_publication"):
+        await finish(s.factory, denied, new, s.window(), s)
+    with pytest.raises(WorkError, match="stale_generation"):
+        await renew(s.factory, s, old, 2 * MIN)
+    assert await present() == 7
+    async with s.factory.begin() as db:
+        (entry,) = (await db.scalars(select(Movement))).all()
+        assert (entry.attempt_ref, entry.confirmed) == (attempt, 7)
+        assert await db.scalar(select(func.count()).select_from(Publication)) == 0
+        assert await db.scalar(select(Watch.units)) == 1
+        assert await preflight(db, s, resumed.fence) == 1

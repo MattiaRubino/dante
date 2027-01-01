@@ -1253,3 +1253,105 @@ def test_profile_review_waits_for_each_complete_observation_window(
                 is None
             )
             assert incomplete_review.eligible(rollback=True) == base
+
+
+@pytest.mark.parametrize("kind", ["move", "learn", "publish", "tool", "unknown"])
+@pytest.mark.parametrize("transferred", ["not_sent", "possible", "established"])
+def test_parallel_review_has_no_effect_port_and_keeps_prior_exposure(
+    kind: str, transferred: str
+) -> None:
+    from collections.abc import Iterator
+
+    from dante.modules.intelligence.application.gateway import (
+        ControlCase,
+        Interruption,
+        Observation,
+        observe_parallel,
+    )
+    from dante.modules.intelligence.application.mandate import Right
+    from dante.modules.intelligence.contracts.context import ExposureState
+
+    first, second = (ControlCase(uuid7(), lang, uuid7()) for lang in ("it", "en"))
+    state = ExposureState(transferred)
+    attempted: dict[str, object] = {
+        "move": Right.MOVE,
+        "learn": {"update_preference": uuid7()},
+        "publish": Right.PUBLISH_WINDOW,
+        "tool": lambda: pytest.fail("called candidate tool"),
+        "unknown": object(),
+    }
+
+    def stream() -> Iterator[object]:
+        yield Observation(first, 3, True)
+        yield attempted[kind]
+        pytest.fail("candidate resumed after forbidden output")
+
+    result = observe_parallel(
+        gw.catalogue()[0],
+        frozenset({first, second}),
+        stream(),
+        ceiling=6,
+        isolated=lambda: True,
+        exposure=lambda: state,
+    )
+    assert result.evaluation is None
+    assert result.stopped is Interruption.EFFECT
+    assert result.spent == 3
+    assert result.exposure is state
+    assert result.needs_reconciliation == (state is not ExposureState.NOT_SENT)
+
+
+def test_parallel_review_rechecks_its_own_budget_authority_and_obligation_set() -> None:
+    from dante.modules.intelligence.application.gateway import (
+        ControlCase,
+        Evaluation,
+        Interruption,
+        Observation,
+        ParallelReport,
+        ProfileReview,
+        observe_parallel,
+    )
+    from dante.modules.intelligence.contracts.context import ExposureState
+
+    candidate, reference, _ = gw.catalogue()
+    first, second = (
+        Observation(ControlCase(uuid7(), lang, uuid7()), 2, True) for lang in ("it", "en")
+    )
+    required = frozenset({first.case, second.case})
+
+    def review(*events: object, ceiling: int = 4, until: int = 10) -> ParallelReport:
+        def grant() -> bool:
+            nonlocal until
+            until -= 1
+            return until >= 0
+
+        return observe_parallel(
+            candidate,
+            required,
+            events,
+            ceiling=ceiling,
+            isolated=grant,
+            exposure=lambda: ExposureState.NOT_SENT,
+        )
+
+    result = review(second, first)
+    assert result.evaluation
+    base = Evaluation(reference, (first, second), True)
+    check = ProfileReview(Task.DIALOGUE, required, base, result.evaluation)
+    assert check.eligible(rollback=False) == candidate
+    assert review(first, second, ceiling=3).stopped is Interruption.COST
+    assert review(first, replace(second, spent=True)).stopped is Interruption.COST
+    for limit in range(4):
+        assert review(first, second, until=limit).stopped is Interruption.AUTHORITY
+    for rows in ((first,), (first, first), (first, replace(second, preserved=False))):
+        assert review(*rows).stopped is Interruption.EVIDENCE
+
+    def missing() -> ExposureState:
+        raise TimeoutError
+
+    uncertain = observe_parallel(
+        candidate, required, (first, second), ceiling=4, isolated=lambda: True, exposure=missing
+    )
+    assert uncertain.stopped is Interruption.EVIDENCE
+    assert uncertain.needs_reconciliation
+    assert uncertain.evaluation is None

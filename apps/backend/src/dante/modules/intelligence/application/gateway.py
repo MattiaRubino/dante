@@ -1,9 +1,12 @@
 """C18. Pure eligibility for a fixed composition, independent of provider selection order."""
 
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from enum import StrEnum
 from uuid import UUID
 
+from ..contracts.context import ExposureState
 from ..contracts.model_access import ProviderInvocationRequest
 from ..contracts.route_config import ProviderBindingState, RouteConfigSnapshot, RouteTargetState
 from .attempts import Tariff, nano_usd
@@ -261,6 +264,96 @@ class Evaluation:
                 return False
             seen.add(row.case)
         return True
+
+
+class Interruption(StrEnum):
+    AUTHORITY = "authority"
+    EFFECT = "effect"
+    COST = "cost"
+    EVIDENCE = "evidence"
+
+
+@dataclass(frozen=True, slots=True)
+class ParallelReport:
+    """A stopped candidate cannot enter profile selection. Retain the accounting boundary."""
+
+    evaluation: Evaluation | None
+    stopped: Interruption | None
+    exposure: ExposureState
+    spent: int
+
+    @property
+    def needs_reconciliation(self) -> bool:
+        return self.stopped is not None and self.exposure is not ExposureState.NOT_SENT
+
+
+def observe_parallel(
+    profile: Manifest,
+    required: frozenset[ControlCase],
+    events: Iterable[object],
+    *,
+    ceiling: int,
+    isolated: Callable[[], bool],
+    exposure: Callable[[], object],
+) -> ParallelReport:
+    """Only the host can supply isolation, live authority and exposure evidence.
+
+    The candidate has a data-only output channel. No tool dispatcher, memory
+    writer, publisher or fallback exists here, even for an otherwise valid command.
+    """
+    seen: set[ControlCase] = set()
+    rows: list[Observation] = []
+    spent = 0
+
+    def close(reason: Interruption | None) -> ParallelReport:
+        try:
+            state = exposure()
+        except OSError:
+            state = ExposureState.POSSIBLE
+            reason = reason or Interruption.EVIDENCE
+        if not isinstance(state, ExposureState):
+            state = ExposureState.POSSIBLE
+            reason = reason or Interruption.EVIDENCE
+        if state is ExposureState.POSSIBLE:
+            reason = reason or Interruption.EVIDENCE
+        candidate = None if reason else Evaluation(profile, tuple(rows), True)
+        if candidate and not candidate.covers(required):
+            candidate = None
+            reason = Interruption.EVIDENCE
+        return ParallelReport(candidate, reason, state, spent)
+
+    if type(ceiling) is not int or ceiling < 0:
+        return close(Interruption.COST)
+    if not isinstance(required, frozenset) or not required:
+        return close(Interruption.EVIDENCE)
+    try:
+        if isolated() is not True:
+            return close(Interruption.AUTHORITY)
+        for event in events:
+            if type(event) is not Observation:
+                return close(Interruption.EFFECT)
+            if type(event.spent) is not int or event.spent < 0:
+                return close(Interruption.COST)
+            spent += event.spent
+            if spent > ceiling:
+                return close(Interruption.COST)
+            if isolated() is not True:
+                return close(Interruption.AUTHORITY)
+            if (
+                type(event.case) is not ControlCase
+                or event.case not in required
+                or event.case in seen
+                or event.preserved is not True
+                or not event.covers_window(datetime.now(UTC))
+            ):
+                return close(Interruption.EVIDENCE)
+            seen.add(event.case)
+            rows.append(event)
+        if isolated() is not True:
+            return close(Interruption.AUTHORITY)
+    except OSError, ValueError, TypeError:
+        return close(Interruption.EVIDENCE)
+    return close(None)
 
 
 @dataclass(frozen=True, slots=True)

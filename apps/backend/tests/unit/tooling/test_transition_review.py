@@ -1,0 +1,197 @@
+"""C26 desk checks with two independent, synthetic operator inputs."""
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from tooling import transition_review as tr
+
+NOW = 1_800_000_000
+Item = dict[str, Any]
+READY = tr.Review(response="rollback_review", retirement="reader_review")
+
+
+def documents() -> tuple[Item, Item]:
+    cut = {
+        "owner": "1" * 64,
+        "release": "2" * 64,
+        "generation": 2,
+        "frontier": 99,
+        "observed_at": NOW - 1,
+        "expires_at": NOW + 1,
+        "previous_reader": 2,
+    }
+    annual = {"identity": "a" * 64, "minimum_reader": 2}
+    expected: dict[str, list[Item]] = {key: [] for key in tr.FAMILIES}
+    actual: dict[str, list[Item]] = {key: [] for key in tr.FAMILIES}
+    expected["suspended"] = [annual]
+    actual["suspended"] = [
+        dict(annual, state="isolated", reader=2, proof="3" * 64, recovery="4" * 64)
+    ]
+    return (
+        {"cut": cut, "first_incompatible_write": None, "expected": expected},
+        {
+            "cut": cut.copy(),
+            "first_incompatible_write": None,
+            "actual": actual,
+            "actions_fenced": 51,
+            "writers_drained": 55,
+            "credentials_retired": 56,
+            "destinations_closed": 57,
+            "previous_constraints_preserved": True,
+            "recovery_proof": "5" * 64,
+        },
+    )
+
+
+def check(pair: tuple[Item, Item], now: int = NOW) -> tr.Review:
+    return tr.review(json.dumps(pair[0]).encode(), json.dumps(pair[1]).encode(), now=now)
+
+
+def test_first_incompatible_fact_is_a_one_way_boundary_even_on_binary_failure() -> None:
+    inventory, live = pair = documents()
+    assert check(pair) == READY
+    live["first_incompatible_write"] = 20
+    forward = tr.Review(response="forward_only", retirement="reader_review")
+    assert check(pair) == forward
+    inventory["first_incompatible_write"] = 20
+    assert check(pair) == forward
+    for erased in (None, 19, 21):
+        live["first_incompatible_write"] = erased
+        assert check(pair) == tr.HOLD
+    for late in (55, 100):
+        inventory["first_incompatible_write"] = live["first_incompatible_write"] = late
+        assert check(pair) == tr.HOLD
+
+
+@pytest.mark.parametrize("loss", ["constraint", "reader"])
+def test_previous_binary_must_preserve_rights_and_every_version(loss: str) -> None:
+    inventory, live = pair = documents()
+    if loss == "reader":
+        for doc in pair:
+            doc["cut"]["previous_reader"] = 1
+    else:
+        live["previous_constraints_preserved"] = False
+    assert check((inventory, live)).response == "forward_only"
+
+
+@pytest.mark.parametrize("family", sorted(tr.FAMILIES))
+def test_no_idle_period_discharges_a_dependency_in_any_family(family: str) -> None:
+    inventory, live = pair = documents()
+    dependency = {"identity": "b" * 64, "minimum_reader": 1}
+    inventory["expected"][family].append(dependency)
+    pending = dict(dependency, state="pending")
+    live["actual"][family].append(pending)
+    for doc in pair:
+        doc["cut"]["observed_at"] = NOW - 365 * 86400
+    assert check(pair) == tr.HOLD
+    pending.update(state="transferred", target="c" * 64, proof="d" * 64, reader=1)
+    assert check(pair) == READY
+    pending.update(target=dependency["identity"])
+    assert check(pair) == tr.HOLD
+
+
+@pytest.mark.parametrize(
+    ("state", "extra", "ok"),
+    [
+        ("drained", {}, True),
+        ("drained", {"proof": None}, False),
+        ("isolated", {"reader": 2}, False),
+        ("isolated", {"reader": 1, "recovery": "d" * 64}, False),
+        ("denied", {}, False),
+        ("denied", {"recovery": "d" * 64}, True),
+        ("transferred", {"target": "c" * 64, "reader": 1}, False),
+        ("transferred", {"target": "c" * 64, "reader": 3}, True),
+        ("transferred", {"reader": 3}, False),
+        ("pending", {}, False),
+    ],
+)
+def test_each_exit_requires_its_own_proof(state: str, extra: Item, ok: bool) -> None:
+    inventory, live = pair = documents()
+    row = dict(inventory["expected"]["suspended"][0], state=state, proof="e" * 64)
+    row.update(extra)
+    live["actual"]["suspended"] = [row]
+    assert check(pair) == (READY if ok else tr.HOLD)
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("actions_fenced", None),
+        ("writers_drained", 51),
+        ("writers_drained", 100),
+        ("actions_fenced", True),
+        ("previous_constraints_preserved", 1),
+        ("recovery_proof", None),
+        ("unknown", "private"),
+    ],
+)
+def test_missing_or_unordered_fences_never_open_rollback(key: str, value: object) -> None:
+    inventory, live = documents()
+    live[key] = value
+    assert check((inventory, live)) == tr.HOLD
+
+
+@pytest.mark.parametrize("key", ["credentials_retired", "destinations_closed"])
+@pytest.mark.parametrize("position", [None, 55, 100])
+def test_outbound_authority_must_end_after_drain_before_reader_review(
+    key: str, position: int | None
+) -> None:
+    inventory, live = documents()
+    live[key] = position
+    assert check((inventory, live)) == tr.Review(response="rollback_review")
+
+
+def test_same_number_of_rows_does_not_establish_identity_or_coverage() -> None:
+    for side, key in enumerate(("expected", "actual")):
+        for broken in ("identity", "version", "duplicate", "missing", "extra"):
+            pair = documents()
+            groups = pair[side][key]
+            rows = groups["suspended"]
+            if broken == "identity":
+                rows[0]["identity"] = "f" * 64
+            elif broken == "version":
+                rows[0]["minimum_reader"] = 1
+            elif broken == "duplicate":
+                rows.append(rows[0].copy())
+            elif broken == "missing":
+                del groups["copies"]
+            else:
+                groups["unexpected"] = []
+            assert check(pair) == tr.HOLD
+
+
+def test_cut_is_shared_fresh_and_exclusive_at_expiry() -> None:
+    pair = documents()
+    assert check(pair, NOW - 2) == tr.HOLD
+    assert check(pair, NOW - 1) == READY
+    assert check(pair, NOW + 1) == tr.HOLD
+    for key, value in pair[1]["cut"].items():
+        changed = documents()
+        changed[1]["cut"][key] = value + 1 if isinstance(value, int) else "f" * 64
+        assert check(changed) == tr.HOLD
+
+
+def test_operator_command_is_bounded_and_only_reports_decisions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr("time.time", lambda: NOW)
+    inventory, live = documents()
+    source = tmp_path / "owner"
+    target = tmp_path / "cut"
+    source.write_text(json.dumps(inventory))
+    args = ["--inventory", str(source), "--evidence", str(target)]
+    assert tr.main(args) == 1
+    assert json.loads(capsys.readouterr().out) == tr.HOLD.model_dump()
+    data = json.dumps(live).encode()
+    target.write_bytes(data)
+    assert tr.main(args) == 0
+    assert json.loads(capsys.readouterr().out) == READY.model_dump()
+    for payload in (b'{"actions_fenced":51,' + data[1:], b"\xff", data + b" " * tr.LIMITS.size):
+        target.write_bytes(payload)
+        assert tr.main(args) == 1
+        output = capsys.readouterr()
+        assert not output.err
+        assert json.loads(output.out) == tr.HOLD.model_dump()
+        assert target.read_bytes() == payload
