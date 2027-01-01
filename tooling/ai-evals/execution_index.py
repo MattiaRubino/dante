@@ -342,7 +342,14 @@ def inventories(
     """Resolve the union once, with complete requirement and parameter sets per catalog."""
     if not prefixes or len(set(prefixes)) != len(prefixes):
         raise ValueError("expected distinct catalogs")
-    cases = analyse(*load_sources())
+    return _resolve_catalogs(prefixes, analyse(*load_sources()), selectors)
+
+
+def _resolve_catalogs(
+    prefixes: tuple[str, ...],
+    cases: dict[str, Scenario],
+    selectors: dict[str, tuple[str, ...]] | None = None,
+) -> dict[str, tuple[Witness, ...]]:
     batch: list[Link] = []
     for prefix in prefixes:
         links = declarations(prefix, selectors=selectors)
@@ -355,6 +362,47 @@ def inventories(
     for witness in witnesses:
         groups[witness.link.catalog].append(witness)
     return {prefix: tuple(group) for prefix, group in groups.items()}
+
+
+def coverage_index() -> dict[str, object]:
+    """Describe the approved inventory, without treating any mapping as an executed trial."""
+    cases = analyse(*load_sources())
+    prefixes = tuple(sorted({key.partition("-")[0] for key in cases}))
+    if set(prefixes) != MANIFESTS.keys():
+        raise ValueError("execution catalogs differ from the acceptance catalog")
+    groups = _resolve_catalogs(prefixes, cases)
+    obligations = {(k, c) for k, case in cases.items() for c in case.contracts}
+    pending = {(k, c) for k, c in obligations if k in DEFERRED}
+    linked: set[tuple[str, str]] = set()
+    # Group only identical traces, never the obligations using them. A parameter
+    # fingerprint names a single target, enforced across the union by resolve().
+    parameters: set[str] = set()
+    points: set[tuple[str, int, str]] = set()
+    bindings = 0
+    links = 0
+    for witnesses in groups.values():
+        for w in witnesses:
+            link = w.link
+            linked.add((link.scenario, link.contract))
+            links += 1
+            bindings += len(link.required)
+            parameters.update(link.required)
+            points.update((pin, w.line, link.expression) for pin in link.required)
+    if linked != obligations - pending:
+        raise ValueError("unaccounted scenario obligations")
+    return {
+        "schema": "dante-execution-index-v1",
+        "scenarios": len(cases),
+        "indexed": len({k for k, _ in linked}),
+        "obligations": len(obligations),
+        "indexed_obligations": len(linked),
+        "observer_links": links,
+        "parameter_bindings": bindings,
+        "distinct_parameters": len(parameters),
+        "distinct_assertion_points": len(points),
+        "deferred": {key: cases[key].revision for key in sorted(DEFERRED)},
+        "in_progress": sorted(key for key, case in cases.items() if case.status == "IN PROGRESS"),
+    }
 
 
 def _timings_valid(values: object) -> bool:
@@ -609,12 +657,19 @@ def revision() -> tuple[str, bool]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("group", choices=[*GROUPS, "review"])
+    parser.add_argument("group", choices=[*GROUPS, "review", "inventory"])
     parser.add_argument(
-        "paths", type=Path, nargs="+", help="new output file, or all reports for review"
+        "paths", type=Path, nargs="*", help="new output file, or all reports for review"
     )
     parser.add_argument("--catalog", choices=MANIFESTS, action="append")
     args = parser.parse_args()
+    if args.group == "inventory":
+        if args.catalog or args.paths:
+            parser.error("inventory covers every catalog and does not accept paths")
+        print(json.dumps(coverage_index(), sort_keys=True))
+        return 0
+    if not args.paths:
+        parser.error("expected report paths")
     before = revision()
     prefixes = tuple(args.catalog or ["AC25"])
     selectors: dict[str, tuple[str, ...]] = {}

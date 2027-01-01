@@ -3828,7 +3828,7 @@
       "observer": "Inspect paused state",
       "path": "apps/backend/tests/integration/database/test_personal_memory.py",
       "function": "test_pending_claim_cannot_revive_after_pause_inspection_and_removal",
-      "function_sha256": "c8b2322343fa36732fe0dac9169704392a18bdd21f7c089d2fdb4ecd17823644",
+      "function_sha256": "40600e8c5ddf5c9d5a33ce16828371501d25ae25113357e2b7f4b68e9e362b8a",
       "expression": "prior.proposal_revision",
       "variants": 1,
       "parameters": [
@@ -3842,7 +3842,7 @@
       "observer": "Inspect paused state",
       "path": "apps/backend/tests/integration/database/test_personal_memory.py",
       "function": "test_pending_claim_cannot_revive_after_pause_inspection_and_removal",
-      "function_sha256": "c8b2322343fa36732fe0dac9169704392a18bdd21f7c089d2fdb4ecd17823644",
+      "function_sha256": "40600e8c5ddf5c9d5a33ce16828371501d25ae25113357e2b7f4b68e9e362b8a",
       "expression": "suspended.paused",
       "variants": 1,
       "parameters": [
@@ -3856,7 +3856,7 @@
       "observer": "Inspect paused state",
       "path": "apps/backend/tests/integration/database/test_personal_memory.py",
       "function": "test_pending_claim_cannot_revive_after_pause_inspection_and_removal",
-      "function_sha256": "c8b2322343fa36732fe0dac9169704392a18bdd21f7c089d2fdb4ecd17823644",
+      "function_sha256": "40600e8c5ddf5c9d5a33ce16828371501d25ae25113357e2b7f4b68e9e362b8a",
       "expression": "suspended.entries[0].fields[0].minutes == 45",
       "variants": 1,
       "parameters": [
@@ -3870,7 +3870,7 @@
       "observer": "Inspect paused state",
       "path": "apps/backend/tests/integration/database/test_personal_memory.py",
       "function": "test_pending_claim_cannot_revive_after_pause_inspection_and_removal",
-      "function_sha256": "c8b2322343fa36732fe0dac9169704392a18bdd21f7c089d2fdb4ecd17823644",
+      "function_sha256": "40600e8c5ddf5c9d5a33ce16828371501d25ae25113357e2b7f4b68e9e362b8a",
       "expression": "not suspended.entries[0].fields[0].effective",
       "variants": 1,
       "parameters": [
@@ -3884,7 +3884,7 @@
       "observer": "Stale confirmation cannot revive an item",
       "path": "apps/backend/tests/integration/database/test_personal_memory.py",
       "function": "test_pending_claim_cannot_revive_after_pause_inspection_and_removal",
-      "function_sha256": "c8b2322343fa36732fe0dac9169704392a18bdd21f7c089d2fdb4ecd17823644",
+      "function_sha256": "40600e8c5ddf5c9d5a33ce16828371501d25ae25113357e2b7f4b68e9e362b8a",
       "expression": "not fresh.entries",
       "variants": 1,
       "parameters": [
@@ -3898,7 +3898,7 @@
       "observer": "Stale confirmation cannot revive an item",
       "path": "apps/backend/tests/integration/database/test_personal_memory.py",
       "function": "test_pending_claim_cannot_revive_after_pause_inspection_and_removal",
-      "function_sha256": "c8b2322343fa36732fe0dac9169704392a18bdd21f7c089d2fdb4ecd17823644",
+      "function_sha256": "40600e8c5ddf5c9d5a33ce16828371501d25ae25113357e2b7f4b68e9e362b8a",
       "expression": "'non è più valida' in (row.answer or '')",
       "variants": 1,
       "parameters": [
@@ -3912,7 +3912,7 @@
       "observer": "Stale confirmation cannot revive an item",
       "path": "apps/backend/tests/integration/database/test_personal_memory.py",
       "function": "test_pending_claim_cannot_revive_after_pause_inspection_and_removal",
-      "function_sha256": "c8b2322343fa36732fe0dac9169704392a18bdd21f7c089d2fdb4ecd17823644",
+      "function_sha256": "40600e8c5ddf5c9d5a33ce16828371501d25ae25113357e2b7f4b68e9e362b8a",
       "expression": "not await db.scalar(select(Rule))",
       "variants": 1,
       "parameters": [
@@ -3926,8 +3926,8 @@
       "observer": "Stale confirmation cannot revive an item",
       "path": "apps/backend/tests/integration/database/test_personal_memory.py",
       "function": "test_pending_claim_cannot_revive_after_pause_inspection_and_removal",
-      "function_sha256": "c8b2322343fa36732fe0dac9169704392a18bdd21f7c089d2fdb4ecd17823644",
-      "expression": "await view(s) == fresh",
+      "function_sha256": "40600e8c5ddf5c9d5a33ce16828371501d25ae25113357e2b7f4b68e9e362b8a",
+      "expression": "await view(s, at=datetime.now(UTC)) == fresh",
       "variants": 1,
       "parameters": [
         "b1f6c4a282467778d6337599f86640131dc00a87d621093bb100d9691b0d14e3"

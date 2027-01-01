@@ -6146,6 +6146,10 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 
 **Prima di AC09 e AC10 su `0d345eef5`.** Proteggere nel laboratorio i quattro rinvii già approvati, [chat temporanea](#ammissione-turno) e [ingresso documenti](#letture-h10). Verificarne identità, versione, stato e riferimento nel registro. Rifiutare sia omissioni non deliberate sia rapporti che nascondono rinvii. Osservare tutti gli altri casi dei capitoli [09](../../architecture/ai/43-low-level-design/09-accettazione.md) e [10](../../architecture/ai/43-low-level-design/10-14-accettazione.md). Rafforzare nel [proprietario PostgreSQL](../../../apps/backend/tests/integration/database/test_personal_memory.py) il confronto fra accordo e disaccordo di condizioni contemporanee e l’assenza di mutazioni dopo conflitto di chiave. D1 resta invariata. Per i casi parziali mantenere distinti i limiti relativi alle fonti esterne e alla custodia indipendente. Prove circoscritte al motore e agli ingressi attivi.
 
+**AC09-39, prima esecuzione su `fac871635`.** Gruppo AC09–10 respinto, 112 PASS e 1 FAIL in 310,95 s (`temp/batch-09-fac871635.log`). La prova di sospensione registrava la prima regola al 14 gennaio 2027 prima di una lettura in chat all’ora effettiva del 1° gennaio. Il rifiuto della lettura anteriore alla generazione è previsto. Usare l’orologio UTC effettivo anche per le scritture e le verifiche di Profilo in questa prova. Controllare separatamente il rifiuto della regressione temporale per attività e per entrambi i tipi di serie. Ripetere l’intero gruppo.
+
+**Prima del riepilogo G30.** Aggiungere al laboratorio un conteggio statico riproducibile su tutti i cataloghi. Rifiutare omissioni anche di un catalogo intero. Distinguere le coppie normative, i collegamenti agli osservatori, i parametri e i punti di asserzione condivisi. Non avviare esecuzioni o attribuire esiti alle dichiarazioni dell’indice.
+
 <a id="riscontri-decisioni"></a>
 
 ### Tappa 5 · Asserzioni sulle decisioni e sui loro effetti

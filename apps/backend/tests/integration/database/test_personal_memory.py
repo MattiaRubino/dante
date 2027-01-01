@@ -4247,7 +4247,8 @@ async def test_pending_claim_cannot_revive_after_pause_inspection_and_removal(
 ) -> None:
     s = scene
     target = activity(s)
-    await issue(s, edit(target, None, duration(45)))
+    # Admission uses the live UTC clock. Keep all profile operations on that clock.
+    await issue(s, edit(target, None, duration(45)), datetime.now(UTC))
     msg = ChatSend(id=uuid7(), request=uuid7(), question="Per Inglese preferisco 60 minuti")
     initial = await _legacy_pending(s, target, msg)
     async with s.factory.begin() as db:
@@ -4256,9 +4257,11 @@ async def test_pending_claim_cannot_revive_after_pause_inspection_and_removal(
         assert prior.proposal_revision
         saved_revision = prior.proposal_revision
     pause = await issue(
-        s, MemoryChange(request=uuid7(), expected=saved_revision, action="PAUSE", zone=ZONE)
+        s,
+        MemoryChange(request=uuid7(), expected=saved_revision, action="PAUSE", zone=ZONE),
+        datetime.now(UTC),
     )
-    suspended = await view(s)
+    suspended = await view(s, at=datetime.now(UTC))
     assert suspended.paused
     assert suspended.entries[0].fields[0].minutes == 45
     assert not suspended.entries[0].fields[0].effective
@@ -4272,9 +4275,14 @@ async def test_pending_claim_cannot_revive_after_pause_inspection_and_removal(
             zone=ZONE,
             confirm_erasure=True,
         ),
+        datetime.now(UTC),
     )
-    await issue(s, MemoryChange(request=uuid7(), expected=gone.applied, action="RESUME", zone=ZONE))
-    fresh = await view(s)
+    await issue(
+        s,
+        MemoryChange(request=uuid7(), expected=gone.applied, action="RESUME", zone=ZONE),
+        datetime.now(UTC),
+    )
+    fresh = await view(s, at=datetime.now(UTC))
     assert not fresh.entries
     answer = ChatSend(id=msg.id, request=uuid7(), head=initial, parent=initial, question="Confermo")
     async with s.factory.begin() as db:
@@ -4284,7 +4292,7 @@ async def test_pending_claim_cannot_revive_after_pause_inspection_and_removal(
         assert row
         assert "non è più valida" in (row.answer or "")
         assert not await db.scalar(select(Rule))
-    assert await view(s) == fresh
+    assert await view(s, at=datetime.now(UTC)) == fresh
 
 
 @pytest.mark.parametrize(

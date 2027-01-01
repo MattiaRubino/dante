@@ -1112,3 +1112,40 @@ def test_only_versioned_owner_deferrals_can_be_absent_and_never_report_success()
             assert not ix.review_reports([{**report, **forged}], prefix, (one,), ("clean", False))
         del report["deferred"]
         assert not ix.review_reports([report], prefix, (one,), ("clean", False))
+
+
+def test_index_counts_requirements_separately_from_reused_observations(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import execution_index as ix
+    from acceptance_catalog import analyse, load_sources
+
+    cases = analyse(*load_sources())
+    monkeypatch.setattr(sys, "argv", ["execution_index.py", "inventory"])
+    monkeypatch.setattr(pytest, "main", lambda *args, **kwargs: pytest.fail("unexpected run"))
+    assert ix.main() == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["schema"] == "dante-execution-index-v1"
+    assert data["scenarios"] == len(cases) == 484
+    assert data["indexed"] == 480
+    assert data["deferred"] == {k: c.revision for k, c in cases.items() if c.status == "TODO"}
+    assert data["in_progress"] == sorted(k for k, c in cases.items() if c.status == "IN PROGRESS")
+    assert data["obligations"] == 597
+    assert data["indexed_obligations"] == 591
+    links = [link for prefix in ix.MANIFESTS for link in ix.declarations(prefix)]
+    assert data["observer_links"] == len(links)
+    assert data["parameter_bindings"] == sum(len(link.required) for link in links)
+    assert data["distinct_parameters"] == len({p for link in links for p in link.required})
+    assert (
+        data["distinct_parameters"] < data["distinct_assertion_points"] < data["parameter_bindings"]
+    )
+    assert "complete" not in data
+    assert "attempts" not in data
+    for extra in (["--catalog", "AC09"], ["another.json"]):
+        monkeypatch.setattr(sys, "argv", ["execution_index.py", "inventory", *extra])
+        with pytest.raises(SystemExit) as error:
+            ix.main()
+        assert error.value.code == 2
+    monkeypatch.delitem(ix.MANIFESTS, "AC08")
+    with pytest.raises(ValueError, match="execution catalogs"):
+        ix.coverage_index()
