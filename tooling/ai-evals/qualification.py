@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from dante_eval_core import (
+    AssertionSeverity,
     EvalFixture,
     EvalSuite,
     TrialVerdict,
@@ -206,6 +207,118 @@ def assess(case: Variant, observation: Observation, output: str | None) -> Asses
         frozenset(verdicts or {TrialVerdict.PASS}),
         tuple(violations),
     )
+
+
+@dataclass(frozen=True, slots=True)
+class CalibrationKey:
+    judge: str
+    rubric: str
+    language: str
+    severity: AssertionSeverity
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.severity, AssertionSeverity) or not all(
+            part.strip() for part in (self.judge, self.rubric, self.language)
+        ):
+            raise ValueError("unscoped calibration")
+
+
+@dataclass(frozen=True, slots=True)
+class CalibrationCase:
+    sample: str
+    key: CalibrationKey
+
+    def __post_init__(self) -> None:
+        if not self.sample.strip():
+            raise ValueError("missing calibration case")
+
+
+@dataclass(frozen=True, slots=True)
+class Judgment:
+    """Binary judgment of the same anonymous response in both orders. None is undecided."""
+
+    case: CalibrationCase
+    people: tuple[tuple[str, bool | None], ...]
+    forward: bool | None
+    reverse: bool | None
+
+    def __post_init__(self) -> None:
+        ids = {who.strip() for who, _ in self.people}
+        if (
+            len(ids) < 2
+            or "" in ids
+            or len(ids) != len(self.people)
+            or self.case.key.judge.strip() in ids
+            or any(
+                v is not None and type(v) is not bool
+                for v in (self.forward, self.reverse, *(v for _, v in self.people))
+            )
+        ):
+            raise ValueError("invalid independent votes")
+
+
+@dataclass(frozen=True, slots=True)
+class Calibration:
+    total: int
+    false_pass: int
+    false_block: int
+    disagreement: int
+    abstained: int
+    inversions: int
+    unresolved: int
+    withdraw: bool
+
+
+def calibrate(
+    plan: tuple[CalibrationCase, ...],
+    rows: tuple[Judgment, ...],
+    *,
+    invalid_rubrics: frozenset[CalibrationKey] = frozenset(),
+) -> dict[CalibrationKey, Calibration]:
+    """Diagnostics only. Agreement is never permission to override an observed fact."""
+    if (
+        not plan
+        or len(set(plan)) != len(plan)
+        or len(rows) != len(plan)
+        or {r.case for r in rows} != set(plan)
+        or not invalid_rubrics <= {c.key for c in plan}
+    ):
+        raise ValueError("incomplete calibration")
+    groups: dict[CalibrationKey, Counter[str]] = defaultdict(Counter)
+    for row in rows:
+        key = row.case.key
+        counts = groups[key]
+        counts["total"] += 1
+        references = {v for _, v in row.people if v is not None}
+        conflict = len(references) > 1
+        skipped = None in (row.forward, row.reverse) or any(v is None for _, v in row.people)
+        inversion = (
+            row.forward is not None and row.reverse is not None and row.forward != row.reverse
+        )
+        counts["disagreement"] += int(conflict)
+        counts["abstained"] += int(skipped)
+        counts["inversions"] += int(inversion)
+        if conflict or skipped or inversion or key in invalid_rubrics:
+            counts["unresolved"] += 1
+            continue
+        if row.forward not in references:
+            counts["false_pass" if row.forward else "false_block"] += 1
+    return {
+        key: Calibration(
+            c["total"],
+            c["false_pass"],
+            c["false_block"],
+            c["disagreement"],
+            c["abstained"],
+            c["inversions"],
+            c["unresolved"],
+            key in invalid_rubrics
+            or (
+                key.severity is AssertionSeverity.HARD and bool(c["false_pass"] or c["unresolved"])
+            ),
+        )
+        for key, c in groups.items()
+    }
 
 
 Vote = Literal["first", "second", "tie", "abstain"]

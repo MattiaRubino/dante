@@ -27,6 +27,8 @@ Ogni scenario conserva identità e versione del requisito, capacità, precondizi
 
 Per ogni incremento cercare prima le asserzioni esistenti nel [catalogo del candidato](../../../../tooling/ai-evals/acceptance_catalog.py). Il [riscontro del 44](../../../workstreams/44-implementation-plan/registro.md#catalogo-asserzioni) distingue il collegamento al requisito dal test osservato. Nel [registro](https://github.com/MattiaRubino/dante/blob/950384e7c899c0054c5eb50641e62151610f2fac/docs/development/testing-standard.md#L55-L63) conservare percorso reale, suite, contratto, scopo, invariante e stato. `UNREVIEWED` indica copertura ancora da leggere. Per nuovi file è richiesta la qualifica prevista dal progetto nello stesso commit. La matrice per scenario integra l’inventario per file. Tenere separati i criteri sullo stesso campo e le prove indipendenti di una stessa conseguenza.
 
+L’[indice eseguibile](../../../../tooling/ai-evals/execution_index.py) associa osservatori e asserzioni esplicite alle rispettive versioni. Il [primo gruppo AC25](../../../workstreams/44-implementation-plan/registro.md#verifica-obblighi) usa la traccia delle righe eseguite e gli esiti delle tre fasi di ogni variante. Un collegamento a un file o una riga raggiunta da soli non costituiscono accettazione.
+
 <a id="c25-02"></a>
 
 ## C25-02 · Caso riproducibile, esecuzione e riscontro
@@ -100,6 +102,8 @@ Prima di affidarsi a un valutatore, progettare controesempi conosciuti. Duplicar
 
 Contare separatamente errori recuperati, introdotti e invariati. Se il revisore seleziona 10 casi su 100 e ne corregge 4 danneggiandone 1, il saldo grezzo è +3 su 100, anche se sui selezionati il recupero è 4 su 10. Un singolo nuovo effetto vietato blocca quel percorso. Conservare la lettura aggiuntiva solo nelle classi dove la correzione materiale supera il costo ammesso e i vincoli restano rispettati.
 
+Il [riscontro del candidato](../../../workstreams/44-implementation-plan/registro.md#verifica-obblighi) distingue la consegna reale dal confronto condizionale. Il banco conserva per ciascun tentativo la prima lettura, l’eventuale revisione e il controllo ideale. Ricostruisce tempo e costo del percorso e respinge un revisore senza guadagno nella classe interessata.
+
 <a id="c25-06"></a>
 
 ## C25-06 · Protocollo B, ricerca e rettifica
@@ -156,3 +160,5 @@ Alla risoluzione della configurazione, confrontare con l’attestazione prima di
 Nel [laboratorio](../../../../tooling/ai-evals/README.md#recorded-evaluations-and-qualification) registrare insieme il disegno, l’inventario e le coppie per ricostruire le classi senza affidarsi ai soli totali. Le celle per famiglia riguardano il primo tentativo. I risultati irrisolti restano separati. La validità si misura tra istanti, dall’emissione inclusa alla scadenza esclusa anche se l’ora locale si ripete. Il [riscontro locale](../../../workstreams/44-implementation-plan/registro.md#percorsi-rimanenti) non autentica la popolazione e non autorizza il rilascio.
 
 Sul candidato il [controllo del trasporto Home](../../../workstreams/44-implementation-plan/transizione.md#trasporto-home) applica le condizioni di riesame delle librerie e dei tentativi e l’eventuale finestra di validità. La [prova locale](../../../workstreams/44-implementation-plan/registro.md#qualifica-trasporto) lascia aperta l’attestazione della composizione completa.
+
+Nel [riesame locale](../../../workstreams/44-implementation-plan/registro.md#verifica-obblighi) il fascicolo comprende anche la composizione di base, il piano per classe, i controlli richiesti, le coppie originali e l’eventuale percorso di revisione. Il confronto con dati ripresentati non sostituisce la ricostruzione delle osservazioni conservate. La custodia indipendente del fascicolo e la distribuzione restano confini distinti.

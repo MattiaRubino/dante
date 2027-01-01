@@ -6636,7 +6636,7 @@
       "path": "tooling/ai-evals/tests/test_qualification.py",
       "suite": "tooling-prototype",
       "contract_id": "P-AI",
-      "purpose": "Exercise preservation of synthetic case identities across parametrization, exact effect counts, independent observer failure, order reversal, typed JSON and append-only regrading through the direct runner. Validate 43/44 scenario, contract and evidence bindings, dependency versions, per-assertion regrading and complete budget-stopped trial plans without provider access. Require a reviewed assertion, qualified owner and full parameter observations for each AC25 link. Probe missing phases, deselection and revision drift.",
+      "purpose": "Exercise preservation of synthetic case identities across parametrization, exact effect counts, independent observer failure, order reversal, typed JSON and append-only regrading through the direct runner. Validate 43/44 scenario, contract and evidence bindings, dependency versions, per-assertion regrading and complete budget-stopped trial plans without provider access. Require a reviewed assertion, qualified owner and full parameter observations for each AC25 link. Probe missing phases, deselection and revision drift. Verify blind calibration against separate synthetic reference votes per language, severity and rubric, keeping disagreements inconclusive.",
       "invariant": "A missing witness, duplicate effect, unsupported action claim or changed input cannot be converted into a successful assessment by a textual preference or a second score.",
       "status": "QUALIFIED"
     },

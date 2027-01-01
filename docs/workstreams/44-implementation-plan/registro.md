@@ -6128,6 +6128,24 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 - **Controllo aggiuntivo.** Dal 14 gennaio 2027 alle 11 UTC in Europe/Rome, per ogni intero da 1 a 1440 in entrambe le lingue ruotare le sei permutazioni fra verbo di ricerca, minuti e settimana corrente. Ripetere con una restrizione serale IT o un’eccezione di giorno EN. Verificati 2880 casi positivi e 2880 esclusioni su `home_plan` per l’ingresso positivo, `partition`, `build` e `restricted` per entrambi. Mediana su sette serie da 250 chiamate a `home_plan` con sorgente preparata da 1440 minuti, 103,32 µs IT e 111,16 µs EN. Esclusi I/O e database.
 - **Stato a quella revisione.** Per AC12-01 e C12-03 vedere il successivo [obiettivo settimanale](#obiettivo-settimana). Nessuna decisione implicita su attività o totale personale in assenza di riferimento. Tappa 3 a 162/179, insieme 634/906. E2E e B14 non eseguiti.
 
+<a id="verifica-obblighi"></a>
+
+### Tappa 5 · Evidenza eseguibile e valutazione dei percorsi
+
+**Prima delle prove su `29a322e82`.** G30, C25-01/02/03/04/05/08/09. Per la comprensione verificare prima la consegna reale in Home su richieste sintetiche di spostamento singolo IT/EN (`natural-move` e `natural-move-en`, una chiamata ammessa per prova entro 0,10 USD ciascuna). Confrontare con il controllo a struttura nota. Anteprima vincolata al bersaglio, nessuna modifica anticipata, nessun secondo invio al riuso. Aprire il confronto tra modelli e revisore solo in presenza del difetto ripetuto stabilito dal 42. Nessuna promozione da questo campione.
+
+Per il laboratorio verificare che la prova eseguibile resti legata a scenario, contratto, osservatore e versione effettiva. Un caso mancante o modificato, un tentativo inconcludente, una prova di un altro gruppo o un danno indipendente impediscono di concludere favorevolmente. Tenere separati dati di sviluppo, misure riservate, decisioni di utilizzo e verifiche di esercizio.
+
+**Seconde richieste prima dei controlli locali.** Le prime due hanno riconosciuto i quattro elementi. Aggiungere `early` e `early-en` già previsti da Home, massimo una chiamata ciascuno entro 0,10 USD per caso, per verificare insieme protezione della serie, condizione di disponibilità e sola anteprima dopo l’indicazione dell’orario. In questo caso non deve rimanere alcuna proposta eseguibile.
+
+**Controlli discriminanti.** Prima di estendere la prova di adozione, aggiungere una seconda attività omonima in un altro orario dello stesso giorno libero per lo spostamento. Rifiutare la risoluzione ambigua anche con orario di arrivo libero. Spostare la seconda attività a un altro giorno o variare soltanto il nome deve invece permettere l’anteprima. In tutti i casi verificare separatamente il calendario, l’assenza di ricevute e il pannello. Confermare anche la separazione fra comando e preferenza nei due ordini IT/EN. Nel laboratorio ricostruire il confronto del revisore dalle singole coppie, inclusi casi non selezionati, tempi e costi di entrambe le letture. Un errore del consumatore rimane visibile anche se il tentativo del modello è inconcludente.
+
+**Incidente nella preparazione dello scenario.** Prima della correzione, isolare la lettura iniziale di agenda. Forzare l’ammissione nel futuro rispetto all’uso. Atteso rifiuto 403 e nessuna risposta utilizzabile. Nella sola preparazione positiva su agenda vuota, usare il medesimo tempo monotono per ammissione, uso e pubblicazione. Ripetere insieme i controlli di ambiguità, obsolescenza e indipendenza.
+
+**Prima del riesame della decisione.** Provare la sostituzione integrale del campione a pari cardinalità, la sostituzione di base, risultati o soglie, la sottrazione di una verifica obbligatoria e l’omissione del revisore. Ricostruire gli ostacoli dai dati trattenuti e dai nuovi dati, senza perdite in caso di divergenza. Misurare il beneficio del revisore per classe. Per l’incertezza verificare coppie simmetriche, mancanti, assenza di disaccordi ed esempio del 43 con cento famiglie. Nessuna inferenza statistica sui casi normativi o sulle quattro richieste Home.
+
+**Prima della raccolta AC25.** Dichiarare per ognuno dei venti scenari osservatore e asserzione puntuale, inclusi i confini di servizio. Registrare esclusivamente le prove scelte e distinguere ciascun parametro. Verificare che un cambio del requisito o dell’asserzione, un’assenza di copertura, un file non qualificato, una selezione incompleta, una fase mancante o un esito atteso negativo non producano un riscontro positivo. Prima della calibrazione provare disaccordo umano, inversione, astensione, falsi positivi e negativi su dati sintetici per lingua e gravità. Non attribuire a persone giudizi di prova.
+
 <a id="riesame-partizioni"></a>
 
 ### Tappa 5 · Passaggio dei dati e dei lavori

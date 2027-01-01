@@ -16,7 +16,6 @@ from typing import Any
 
 import pytest
 from acceptance_catalog import ROOT, Scenario, analyse, load_sources
-from coverage import Coverage
 from dante_eval_core import unique_object
 from qualification import fingerprint
 
@@ -176,6 +175,8 @@ class Observation:
     @pytest.hookimpl(wrapper=True)
     def pytest_runtest_call(self, item: pytest.Item) -> Iterator[None]:
         # Only the test body, never setup, import, another parameter or a later teardown.
+        from coverage import Coverage
+
         trace = Coverage(config_file=False, data_file=None, include=[str(item.path)])
         try:
             with trace.collect():

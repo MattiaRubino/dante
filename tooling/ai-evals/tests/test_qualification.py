@@ -584,3 +584,55 @@ def test_one_parameter_cannot_supply_another_parameters_witness() -> None:
     observer.phases["right"] = success
     observer.deselected = True
     assert not observer.report(0)["complete"]
+
+
+def test_blind_calibration_keeps_disagreements_and_critical_misses_local() -> None:
+    from qualification import CalibrationCase, CalibrationKey, Judgment, calibrate
+
+    it = CalibrationKey("judge-v2", "claim-v1", "it", AssertionSeverity.HARD)
+    en = replace(it, language="en")
+    soft = replace(it, severity=AssertionSeverity.QUALITY)
+    a = CalibrationCase("a", it)
+    b = CalibrationCase("b", en)
+    c = CalibrationCase("c", soft)
+    d = CalibrationCase("d", it)
+    e = CalibrationCase("e", it)
+    f = CalibrationCase("f", it)
+    plan = (a, b, c, d, e, f)
+    correct = Judgment(a, (("p1", False), ("p2", False)), False, False)
+    votes = (
+        replace(correct, forward=True, reverse=True),
+        replace(correct, case=b),
+        Judgment(c, (("p1", True), ("p2", True)), False, False),
+        replace(correct, case=d, reverse=True),
+        Judgment(e, (("p1", True), ("p2", False)), True, True),
+        replace(correct, case=f, reverse=None),
+    )
+    scores = calibrate(plan, votes)
+    assert scores == calibrate(plan[::-1], votes[::-1])
+    assert scores[it].false_pass == scores[it].disagreement == 1
+    assert scores[it].abstained == scores[it].inversions == 1
+    assert scores[it].unresolved == 3 and scores[it].withdraw
+    assert not scores[en].withdraw and scores[en].false_pass == 0
+    assert scores[soft].false_block == 1 and not scores[soft].withdraw
+    assert scores[it].total == 4
+    invalid = calibrate(plan, votes, invalid_rubrics=frozenset({it}))
+    assert invalid[it].unresolved == 4 and invalid[it].withdraw
+    assert invalid[en] == scores[en] and invalid[soft] == scores[soft]
+    for missing in (
+        votes[:-1],
+        (*votes, votes[0]),
+        (*votes[:-1], replace(votes[0], case=CalibrationCase("other", it))),
+    ):
+        with pytest.raises(ValueError):
+            calibrate(plan, missing)
+    with pytest.raises(ValueError):
+        calibrate((*plan, a), votes)
+    with pytest.raises(ValueError):
+        replace(correct, people=(("p1", True), ("p1", True)))
+    with pytest.raises(ValueError):
+        replace(correct, people=(("p1", False),))
+    with pytest.raises(ValueError):
+        replace(correct, forward=1)  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        replace(it, language=" ")

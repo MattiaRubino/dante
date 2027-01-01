@@ -35,6 +35,23 @@ For [C25](../../docs/architecture/ai/43-low-level-design/25-qualificazione.md), 
 
 In [evaluation_population.py](evaluation_population.py), give translations and continuations the **same story ID**. Declare the independent families, variants, mandatory strata, repeat count, latency and cost bounds before comparing. Each repetition pairs the same sample and index across compositions. Record unavailable trials explicitly. One family succeeds on a repetition only when every required variant succeeds. Keep the primary first-attempt result separate from repeated successes. Use `Trial.recorded` for graded evidence, `review` to isolate the ideal-control and reviewer outcomes and `blockers` for negative checks against the actual composition. The immutable protocol shared by the strata binds the inventory and thresholds used for the run. Keep the original protocol independently for review. The offline check recomputes all strata from retained rows and rejects inconsistent summaries. It does not authenticate the supplied corpus. The paired table counts trials. The four first-attempt cells count families once and keep unresolved pairs separate. A missing variant invalidates the run. A recorded invalid trial remains visible alongside independent violations. Validity includes the first instant and excludes expiry, even across a repeated local hour. Empty blockers confer no authority. The runtime has no dependency on this directory.
 
+### Observed assertions and paired studies
+
+[AC25](ac25_assertions.json) is a reviewed subset. It binds each observer to a requirement revision, an expression, and the digest of the complete test function including decorators. Review the rule, parameter set, source and observer together when any of these change. A successful selection cannot qualify another scenario by analogy.
+
+From a clean checkout use the backend Python environment and new, ignored output paths. The two commands select only the declared pytest functions. They use coverage.py in memory for the call phase, independently per parameter. They make no provider calls.
+
+```sh
+apps/backend/.venv/bin/python tooling/ai-evals/execution_index.py lab temp/ac25-lab.json
+(cd apps/backend && .venv/bin/python ../../tooling/ai-evals/execution_index.py backend ../../temp/ac25-backend.json)
+```
+
+Check the same clean revision, complete selections and current witnesses in both reports. A run must reach the declared assertion and pass setup, call and teardown for each parameter. The parameter ID is hashed. The raw prompt, response and traceback stay out of these files. The line trace records execution only. The reviewer remains responsible for choosing an assertion that discriminates the required behavior.
+
+Supply the baseline composition explicitly to `compare`. Retain the registered design, original pairs, required checks, judge revisions, limits and optional review records independently in `StudyRecord`. Bind the record and any last eligible composition to `Attestation`. A historical fallback reference cannot start new work. The gate reconstructs the original and checks new evidence against it. Each reviewed class must benefit after including skipped cases. Latency and cost cover both passes. A fresh calculation cannot erase an original violation.
+
+Use `FirstPairs.exact_mcnemar` only with independent families. The one-sided upper bound for zero candidate failures additionally requires homogeneous binary observations. Missing outcomes preclude both calculations. Neither method establishes equivalence. Use `calibrate` with predeclared anonymous cases and independent human labels on the same response in both presentation orders. Keep unresolved votes for arbitration. A missed critical failure withdraws that criterion for the affected judge, language and rubric. Synthetic votes exercise the counters only.
+
 ## Current development candidate
 
 The current development champion evidence path is:
