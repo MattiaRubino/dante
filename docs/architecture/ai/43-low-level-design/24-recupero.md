@@ -151,6 +151,8 @@ Per profili a tetto condiviso ricostruire consumo confermato più massima esposi
 
 **Riconnessione del client web.** Per i comandi di [Notifiche](../../../../apps/web/src/app-shell/ui/notifications.tsx) e [Suggerimenti](../../../../apps/web/src/features/home/ui/orientation/suggestions.tsx) eseguire un solo tentativo al gesto. Disabilitare anche l’attesa automatica della rete prima del primo invio. Alla riconnessione è consentito aggiornare la vista autorizzata. La [prova del client](../../../workstreams/44-implementation-plan/registro.md#superfici-private) non attesta la revoca della generazione precedente su dispositivi o nodi esterni.
 
+Se l'orologio arretra durante la pubblicazione, il [controllo transazionale](20-accesso.md#c20-05) respinge la pagina anche se appartiene alla generazione corretta. Una presa già confermata prima del contatto resta in corso. Non usare l'errore di pubblicazione come autorizzazione a contattare nuovamente la sorgente.
+
 <a id="c24-07"></a>
 
 ## C24-07 · Ordine di riapertura e pressione sull’arretrato
@@ -234,3 +236,5 @@ Fornire solo attestazioni attuali già autenticate, una per ciascun responsabile
 - `RECONCILED` richiede la fine della riconciliazione verificata e nessun esito ignoto. Restano visibili le perdite accertate.
 
 Nessuno dei tre esiti autorizza autonomamente scritture, invii o riattivazioni. [Prove del candidato e limite operativo](../../../workstreams/44-implementation-plan/registro.md#esiti-da-rivedere).
+
+Per le [approvazioni firmate](../../../../apps/backend/src/dante/platform/recovery/endorsements.py) verificare una prova positiva per ciascun incarico richiesto, con chiave pubblica prevista, emittente, destinatario, ruolo e intervallo autorizzato. Il documento `recovery-review-v1` contiene l'impronta della revisione attesa e del rapporto completo, inclusi [manifesto](19-persistenza.md#c19-09), responsabilità, generazione, misure e posizioni da seguire. Rifiutare omissioni, duplicati e sostituzioni. Ricontrollare l'autorità corrente e il tempo dopo la verifica delle firme, poi ricalcolare l'esito. Una firma locale dimostra il funzionamento del ricevente. La responsabilità operativa richiede i titolari effettivi.

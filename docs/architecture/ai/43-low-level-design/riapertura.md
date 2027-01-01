@@ -55,6 +55,10 @@ Il [runbook esistente](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa39
 3. Confrontare la sequenza con i comandi e i punti di controllo del titolare. L’[impronta v1](../../../../apps/backend/src/dante/modules/memory/recovery.py) usa SHA-256 con prefisso `dante.personal-withdrawals.v1` e righe JSON in ASCII, chiavi ordinate, senza spazi, ciascuna terminata da LF come il prefisso. Due righe di intestazione, numero di operazioni e una riga per posizione da zero. Ogni riga operativa lega famiglia, comando tipizzato, revisione assegnata, istante UTC al microsecondo e formato della ricevuta. Non trasmettere queste righe nel documento firmato.
 4. Dopo il commit verificare la stessa attestazione e ricontrollare la copia in una nuova transazione. Una perdita di risposta o un cambiamento impone quarantena. Non compensare una cancellazione. Il solo successo locale non attesta custodia fuori host, copertura di tutti i produttori o autorizzazione alla riapertura.
 
+**Acquisizione sul primario.** Il [produttore delle prove](../../../../apps/backend/src/dante/modules/memory/withdrawal_source.py) confronta sotto blocco il punto affidato al custode con lo stato dell'utente. Il custode registra la preparazione legata a quel punto e al comando esatto prima della scrittura del titolare. Anche in caso di risposta persa, rileggere in una nuova transazione il risultato persistito, il formato della ricevuta e il nuovo punto. Non ripetere il comando. Per una pausa poi superata dalla revoca occorre la prova raccolta prima della revoca.
+
+Prima di firmare il segmento confrontare ogni passo con la chiusura del custode nello stesso ordine, esigere continuità fra punti e validare anche l'intero lotto. La custodia durevole e l'esclusione degli altri produttori spettano al servizio indipendente. Il produttore locale non registra da solo le transizioni fuori host.
+
 <a id="riconciliazione"></a>
 
 ## Algoritmo di ricostruzione

@@ -153,6 +153,8 @@ Tra la decisione durevole di uscita e la rete resta un intervallo. Il processo d
 
 Un rifiuto esplicito, integro e riconducibile al profilo prova l’arrivo dei dati anche senza contatori validi. In [chat_attempt](../../../database/dictionary/tables/chat_attempt.json) `refused` con tutti i contatori nulli conserva la riserva. Una prova monetaria parziale o finale aggiorna il saldo secondo H22. Il rifiuto non autorizza la pubblicazione, nemmeno dopo la rettifica. Il timeout mantiene esposizione possibile e costo incerto. Un errore HTTP di ammissione da solo non attesta un rifiuto del modello. [Prove e limiti](../../../workstreams/44-implementation-plan/registro.md#uscita-e-diagnosi).
 
+Nel [giornale del connettore](../../../../apps/backend/src/dante/modules/integrations/journal.py) il secondo campione di tempo deve essere almeno pari a quello iniziale della transazione. Due controlli separati della scadenza del mandato non bastano. Se il tempo arretra, annullare la presa prima dell'invio oppure impedire la pubblicazione e la consegna di una lettura già preparata. L'arresto locale resta disponibile. Per la verifica di ammissibilità delle versioni Home vale il [doppio controllo del profilo](18-gateway.md#c18-09).
+
 <a id="c20-06"></a>
 
 ## C20-06 · Revoca, stop e ripresa

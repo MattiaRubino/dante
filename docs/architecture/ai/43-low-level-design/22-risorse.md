@@ -159,6 +159,10 @@ Ripresa dell’[esempio R10](https://github.com/MattiaRubino/dante/blob/f602a800
 | Ricevuta valida tardiva e chiusura | 0 | 0 | 0,0063648 | 0,0063648 |
 | Stessa ricevuta riconsegnata | 0 | 0 | 0,0063648 | 0,0063648 |
 
+**Estratto di progetto.** Il [verificatore](../../../../apps/backend/src/dante/modules/chat/accounting_evidence.py) accetta lo scopo dedicato `statement` per un periodo già chiuso, con inizio incluso e fine esclusa. Confrontare in UTC anche i limiti del mandato durante l'ora ripetuta. Servono due impronte distinte, quella dell'inventario completo e quella delle attribuzioni temporali ordinate. Ogni posizione, anche fuori periodo, richiede il proprio istante di fatturazione attestato. Il tempo della quota interna non lo sostituisce.
+
+Il [confronto per periodo](../../../../apps/backend/src/dante/modules/chat/project_statement.py) sottrae dal dichiarato il confermato e il saldo di apertura del periodo selezionato. Conservare lo scarto con il segno e distinguere riserve, esposizione, operazioni pendenti, contestazioni e profili illeggibili. Anche con scarto nullo rimangono necessarie le prove per tentativo. Nessuna imputazione automatica, liberazione di fondi o autorizzazione alla ripresa.
+
 <a id="c22-07"></a>
 
 ## C22-07 · Lavori lunghi, limiti e cambio di profilo
