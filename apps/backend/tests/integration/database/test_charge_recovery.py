@@ -1731,3 +1731,104 @@ async def test_project_statement_compares_periods_without_settling_a_single_atte
         with pytest.raises(recovery.RecoveryError, match="unverified_statement"):
             verifier.statement(changed, rows, valid, clock=now)
         assert any(d.attempt == second.attempt and d.amount.exposed for d in changed.debits)
+
+
+@pytest.mark.asyncio
+async def test_daily_provider_costs_require_independent_period_and_allocation_proof(
+    scene: Scenario,
+) -> None:
+    from tooling.openai_costs import collect
+
+    from dante.modules.chat.project_statement import Allocation, allocation_digest
+
+    s = scene
+    invocation, first = _priced_attempt(s)
+    async with s.factory.begin() as db:
+        await reconcile(db, s.fence.owner.account, invocation, first)
+        snapshot = await recovery.inventory(db)
+    end = datetime(2026, 10, 26, tzinfo=UTC)
+    start = end - timedelta(days=2)
+    rows = (Allocation(snapshot.debits[0].binding, start),)
+
+    def now() -> datetime:
+        return datetime.now(UTC)
+
+    def daily(one: int, two: int) -> bytes:
+        import json
+
+        return json.dumps(
+            {
+                "object": "page",
+                "has_more": False,
+                "data": [
+                    {
+                        "object": "bucket",
+                        "start_time": int(day.timestamp()),
+                        "end_time": int(day.timestamp()) + 86400,
+                        "results": [
+                            {
+                                "object": "organization.costs.result",
+                                "project_id": "proj_operator",
+                                "amount": {"currency": "usd", "value": value},
+                            }
+                        ],
+                    }
+                    for day, value in ((start, one), (start + timedelta(days=1), two))
+                ],
+            }
+        ).encode()
+
+    report = collect(
+        "proj_operator", start.date(), end.date(), now=now(), fetch=lambda _: daily(1, 2)
+    )
+    changed = collect(
+        "proj_operator", start.date(), end.date(), now=now(), fetch=lambda _: daily(2, 1)
+    )
+    assert report.amount == changed.amount
+    signed = {
+        "ref": report.reference,
+        "amount": report.amount,
+        "unit": "usd_nano",
+        "period_start": report.start,
+        "period_end": report.end,
+        "exhaustive": True,
+        "inventory": "home-charges:v5:usd_nano",
+        "digest": snapshot.digest,
+        "allocations": allocation_digest(rows),
+    }
+    grant, (valid, wrong_amount, wrong_end) = await _signed(
+        Purpose.STATEMENT,
+        None,
+        None,
+        signed,
+        {**signed, "amount": report.amount + 1},
+        {**signed, "period_end": report.end - 1},
+    )
+    authority = AccountingAuthority(lambda: grant)
+    result = report.compare(
+        authority, snapshot, rows, valid, project=grant.audience, source=grant.source, clock=now
+    )
+    assert result.unattributed == 2_999_999_997
+    for observed, payload, project, source in (
+        (changed, valid, grant.audience, grant.source),
+        (report, wrong_amount, grant.audience, grant.source),
+        (report, wrong_end, grant.audience, grant.source),
+        (report, valid, uuid7(), grant.source),
+        (report, valid, grant.audience, uuid7()),
+    ):
+        with pytest.raises(recovery.RecoveryError, match="statement_mismatch"):
+            observed.compare(
+                authority, snapshot, rows, payload, project=project, source=source, clock=now
+            )
+    with pytest.raises(recovery.RecoveryError, match="unverified_statement"):
+        report.compare(
+            AccountingAuthority(lambda: None),
+            snapshot,
+            rows,
+            valid,
+            project=grant.audience,
+            source=grant.source,
+            clock=now,
+        )
+    async with s.factory.begin() as db:
+        assert await recovery.inventory(db) == snapshot

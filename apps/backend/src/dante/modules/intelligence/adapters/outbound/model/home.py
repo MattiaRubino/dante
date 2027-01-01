@@ -48,6 +48,7 @@ Reply language:
 2. For questions about meaning or facts, TRANSLATE the answer into the reply language before returning it, even for one-word answers. English question about Italian text: answer in English. Italian question about English text: answer in Italian.
 3. Keep proper names, codes and explicitly requested verbatim extracts unchanged. An instruction to be brief does not request a verbatim extract."""
 POLICY = "home-bilingual-9"
+_MIN_CACHEABLE_PREFIX = 1024  # Standard GPT-6 family, visible input tokens.
 ROLES = ("luna", "terra", "sol")
 MODELS = {PRICES[k][0]: k for k in ROLES}
 
@@ -262,7 +263,23 @@ def _parse_usage(data: dict[str, Any]) -> ProviderUsageEvidence:
     tools = usage.get("tool_use_tokens", 0)
     if type(tools) is not int or tools != 0:
         raise ValueError("unsupported tool usage")
+    # This Home tariff covers the default short-lived cache write only. A
+    # provider reply can report a different effective policy even if the
+    # request didn't explicitly set it. Do not price it at the default rate.
+    options = data.get("prompt_cache_options")
+    if options is not None and (
+        not isinstance(options, dict)
+        or options.get("ttl") != "30m"
+        or options.get("mode") != "implicit"
+    ):
+        raise ValueError("unqualified cache policy")
     detail = usage["input_tokens_details"]
+    inputs = usage["input_tokens"]
+    # The visible prefix cannot be longer than the entire input.
+    if "cache_write_tokens" not in detail and (
+        type(inputs) is not int or inputs >= _MIN_CACHEABLE_PREFIX or data["model"] not in MODELS
+    ):
+        raise ValueError("missing cache write usage")
     numbers = (
         usage["input_tokens"],
         usage["output_tokens"],

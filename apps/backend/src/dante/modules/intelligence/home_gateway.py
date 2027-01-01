@@ -175,6 +175,12 @@ def route_size(
 
 
 @dataclass(frozen=True, slots=True)
+class MeasuredDispatch:
+    profile: Manifest
+    wire_bytes: int
+
+
+@dataclass(frozen=True, slots=True)
 class Admission:
     scope: Mandate
     profiles: tuple[Manifest, ...]
@@ -212,7 +218,9 @@ class Admission:
                 return False
         return self.scope == expected
 
-    def resolve(self, digest: str, *, previous: str | None = None) -> Manifest | None:
+    def resolve(
+        self, digest: str, *, previous: str | None = None, spent: int = 0
+    ) -> Manifest | None:
         if not self.profiles or self.first != self.profiles[0].digest:
             return None
         if self.revisions and self.revisions != _review_steps(self.scope, _REVIEWS, self.profiles):
@@ -230,7 +238,9 @@ class Admission:
                 and previous is None
                 and self.scope.pinned == digest
                 and self.scope.max_invocations == 1
-                and pinned.eligible(self.scope, self.task, datetime.now(UTC), ordinal=1, spent=0)
+                and pinned.eligible(
+                    self.scope, self.task, datetime.now(UTC), ordinal=1, spent=spent
+                )
                 else None
             )
         current = catalogue()
@@ -242,17 +252,22 @@ class Admission:
             return None
         selected = next((p for p in self.profiles if p.digest == digest), None)
         if selected is None or not selected.eligible(
-            self.scope, self.task, datetime.now(UTC), ordinal=1 + int(previous is not None), spent=0
+            self.scope,
+            self.task,
+            datetime.now(UTC),
+            ordinal=1 + int(previous is not None),
+            spent=spent,
         ):
             return None
         return selected
 
     def dispatch(
         self, request: ProviderInvocationRequest, *, previous: str | None, spent: int
-    ) -> Manifest | None:
-        profile = self.resolve(request.route_config_identity.content_sha256, previous=previous)
-        now = datetime.now(UTC)
-        if not profile or not profile.matches(request, self.scope, now):
+    ) -> MeasuredDispatch | None:
+        digest = request.route_config_identity.content_sha256
+        started = datetime.now(UTC)
+        profile = self.resolve(digest, previous=previous, spent=spent)
+        if not profile or not profile.matches(request, self.scope, started):
             return None
         try:
             size = route_size(
@@ -260,16 +275,15 @@ class Admission:
             )
         except ValueError:
             return None
-        if not profile.permits(
-            self.scope,
-            self.task,
-            now,
-            ordinal=1 + int(previous is not None),
-            spent=spent,
-            wire_bytes=size,
+        if (
+            not profile.fits(size)
+            or self.resolve(digest, previous=previous, spent=spent) != profile
         ):
             return None
-        return profile
+        finished = datetime.now(UTC)
+        if finished < started or not profile.matches(request, self.scope, finished):
+            return None
+        return MeasuredDispatch(profile, size)
 
 
 async def _preview(_: ProviderInvocationRequest) -> bool:

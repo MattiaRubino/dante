@@ -419,19 +419,16 @@ class Ledger:
             entries = await attempts(db, row)
             if len(entries) >= 2 or [a.attempt_ref for a in entries] != self.claimed:
                 return False
-            profile = job.plan.admission.dispatch(
+            measured = job.plan.admission.dispatch(
                 request,
                 previous=entries[0].route if entries else None,
                 spent=row.charge if entries else 0,
             )
-            if profile is None or not gateway.enabled():
+            if measured is None or not gateway.enabled():
                 return False
+            profile = measured.profile
             projection = job.plan.composition.project(
-                profile,
-                gateway.route_size(
-                    profile.model, request.rendered_input, request.history, destination=profile
-                ),
-                datetime.now(UTC),
+                profile, measured.wire_bytes, datetime.now(UTC)
             )
             if projection is None:
                 record(Signal.STALE)

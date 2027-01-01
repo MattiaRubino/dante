@@ -325,7 +325,12 @@ def test_bound_attempt_must_still_match_frozen_manifest_and_revision_budget(
     primary, review = plan.profiles
     scope = plan.scope
     until = req.deadline
-    assert plan.dispatch(req, previous=primary.digest, spent=34720000) == review
+    approved = plan.dispatch(req, previous=primary.digest, spent=34720000)
+    assert approved is not None
+    assert approved.profile == review
+    assert approved.wire_bytes == gw.route_size(
+        review.model, req.rendered_input, req.history, destination=review
+    )
     assert plan.dispatch(req, previous=primary.digest, spent=34720001) is None
     restricted = replace(scope, requires_verified_cache=True)
     assert not review.matches(req, restricted, datetime.now(UTC))
@@ -996,3 +1001,97 @@ def test_nano_usd_bounds_and_rounding_are_independent_of_decimal_context() -> No
                     nano_usd(Decimal(outside), reserve=reserve)
         assert nano_usd(Decimal("1e-1000"), reserve=True) == 1
         assert nano_usd(Decimal("-0e-1000"), reserve=True) == 0
+
+
+@pytest.mark.parametrize("event", ["budget", "revoked", "expired", "rewind"])
+def test_dispatch_binds_one_measurement_to_current_budget_and_time(
+    monkeypatch: pytest.MonkeyPatch,
+    event: str,
+) -> None:
+    plan, req = _review_request()
+    primary, review = plan.profiles
+    remaining = plan.scope.ceiling - review.maximum
+    measured = []
+    original = gw.route_size
+    clock = req.deadline - timedelta(seconds=5)
+
+    class ProbeClock:
+        @staticmethod
+        def now(tz: object) -> datetime:
+            assert tz is UTC
+            return clock
+
+    def change(*args: Any, **kwargs: Any) -> int:
+        nonlocal clock
+        measured.append(original(*args, **kwargs))
+        if event == "revoked":
+            monkeypatch.setattr(gw, "_REVIEWS", ())
+        if event == "expired":
+            clock = req.deadline
+        if event == "rewind":
+            clock -= timedelta.resolution
+        return measured[-1]
+
+    monkeypatch.setattr(gw, "datetime", ProbeClock)
+    monkeypatch.setattr(gw, "route_size", change)
+    assert (
+        plan.dispatch(req, previous=primary.digest, spent=remaining + int(event == "budget"))
+        is None
+    )
+    assert len(measured) == int(event != "budget")
+
+
+@pytest.mark.parametrize("model", tuple(home.MODELS))
+@pytest.mark.parametrize("size", [1023, 1024, 1025, home.INPUT])
+def test_home_cost_requires_cache_write_evidence_when_eligible(model: str, size: int) -> None:
+    detail: dict[str, Any] = {"cached_tokens": 0}
+    message: dict[str, Any] = {
+        "type": "message",
+        "role": "assistant",
+        "content": [{"type": "output_text", "text": "ok"}],
+    }
+    data: dict[str, Any] = {
+        "model": model,
+        "status": "completed",
+        "service_tier": "default",
+        "output": [message],
+        "usage": {
+            "input_tokens": size,
+            "output_tokens": 4,
+            "total_tokens": size + 4,
+            "input_tokens_details": detail,
+            "output_tokens_details": {"reasoning_tokens": 0},
+        },
+    }
+    if size < 1024:
+        assert home.parse_response(data, model).usage.cache_write_tokens == 0
+    else:
+        with pytest.raises(ValueError, match="cache"):
+            home.parse_response(data, model)
+    detail["cache_write_tokens"] = 0
+    assert home.parse_response(data, model).finish == "stop"
+    if size >= 1024:
+        detail.update(cached_tokens=1024, cache_write_tokens=size - 1024)
+        rate = home.rate(model)
+        reply = home.parse_response(data, model)
+        assert (
+            rate.cost(reply.usage)
+            == 1024 * rate.cached_usd + (size - 1024) * rate.write_usd + 4 * rate.output_usd
+        )
+    data["prompt_cache_options"] = {"mode": "implicit", "ttl": "30m"}
+    assert home.parse_response(data, model).finish == "stop"
+    other: object
+    for other in (
+        {"mode": "implicit", "ttl": "12h"},
+        {"mode": "implicit"},
+        [],
+        {"mode": "unknown", "ttl": "30m"},
+    ):
+        data["prompt_cache_options"] = other
+        with pytest.raises(ValueError, match="cache"):
+            home.parse_response(data, model)
+    message["content"] = [{"type": "refusal", "refusal": "No"}]
+    refusal = home.parse_response(data, model)
+    assert refusal.finish == "refused"
+    assert refusal.usage.state is ProviderUsageState.UNKNOWN
+    assert home.rate(model).cost(refusal.usage) is None
