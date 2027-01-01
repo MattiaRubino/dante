@@ -118,3 +118,38 @@ def test_equivalent_slots_do_not_make_referenced_jobs_interchangeable() -> None:
     balanced, compact = solve(repeated).options
     assert balanced.loads == (60, 60)
     assert compact.loads == (120, 0)
+
+
+@pytest.mark.parametrize("invalid", [False, True])
+def test_interrupted_and_invalid_search_are_distinct_even_at_deadline(
+    monkeypatch: pytest.MonkeyPatch, invalid: bool
+) -> None:
+    from ortools.sat.python import cp_model as cp
+
+    from dante.modules.temporal import week_solver as week
+
+    original = cp.CpSolver.solve
+    clock = 0.0
+    observed: list[cp.CpSolverStatus] = []
+
+    def interrupted(self: cp.CpSolver, model: cp.CpModel) -> cp.CpSolverStatus:
+        nonlocal clock
+        # Run OR-Tools itself with an invalid model or a zero search budget.
+        if invalid:
+            model.new_int_var(2, 1, "empty_domain")
+        else:
+            self.parameters.max_time_in_seconds = 0
+        result = original(self, model)
+        observed.append(result)
+        clock += 4
+        return result
+
+    monkeypatch.setattr(cp.CpSolver, "solve", interrupted)
+    monkeypatch.setattr(week, "monotonic", lambda: clock)
+    grid = select_nearby_indices((1, 42))
+    joint = week.solve(week.Week((week.Day((480, 600)),), (week.Job(40),)))
+    assert observed == [cp.MODEL_INVALID if invalid else cp.UNKNOWN] * 2
+    assert grid.status == ("MODEL_INVALID" if invalid else "UNKNOWN")
+    assert joint.status == ("invalid" if invalid else "timeout")
+    assert not grid.indices
+    assert not joint.options

@@ -182,12 +182,29 @@ class Manifest:
 
 
 @dataclass(frozen=True, slots=True)
+class ObservationWindow:
+    """Continuous observation on absolute time, including repeated civil hours."""
+
+    start: datetime
+    end: datetime
+
+    def __post_init__(self) -> None:
+        if self.start.utcoffset() is None or self.end.utcoffset() is None:
+            raise ValueError("unbound observation window")
+        object.__setattr__(self, "start", self.start.astimezone(UTC))
+        object.__setattr__(self, "end", self.end.astimezone(UTC))
+        if self.start >= self.end:
+            raise ValueError("empty observation window")
+
+
+@dataclass(frozen=True, slots=True)
 class ControlCase:
     """One predeclared clause or whole-work check in a qualification campaign."""
 
     scenario: UUID
     language: str
     obligation: UUID
+    window: ObservationWindow | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -195,6 +212,18 @@ class Observation:
     case: ControlCase
     spent: int
     preserved: bool
+    observed: ObservationWindow | None = None
+
+    def covers_window(self, now: datetime) -> bool:
+        window = self.case.window
+        if window is None:
+            return self.observed is None
+        return (
+            isinstance(window, ObservationWindow)
+            and isinstance(self.observed, ObservationWindow)
+            and self.observed.start <= window.start
+            and window.end <= self.observed.end <= now
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -212,6 +241,7 @@ class Evaluation:
             or len(self.observations) != len(required)
         ):
             return False
+        now = datetime.now(UTC)
         seen: set[ControlCase] = set()
         for row in self.observations:
             if (
@@ -221,6 +251,7 @@ class Evaluation:
                 or not row.case.scenario.int
                 or not isinstance(row.case.obligation, UUID)
                 or not row.case.obligation.int
+                or not row.covers_window(now)
                 or row.case not in required
                 or row.case in seen
                 or type(row.spent) is not int

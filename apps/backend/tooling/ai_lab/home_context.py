@@ -227,11 +227,12 @@ async def run_case(
                 or req.history != plan.history
                 or req.rendered_input != plan.turn.text
                 or req.work_id != plan.turn.work.work_id
-                or plan.admission.dispatch(req, previous=None, spent=0) != primary
             ):
                 return False
-            size = gw.route_size(req.provider_model, req.rendered_input, req.history)
-            if plan.composition.project(primary, size, datetime.now(UTC)) is None:
+            measured = plan.admission.dispatch(req, previous=None, spent=0)
+            if measured is None or measured.profile != primary:
+                return False
+            if plan.composition.project(primary, measured.wire_bytes, datetime.now(UTC)) is None:
                 return False
             return batch.admit(req, primary.combined_tokens, CAP) is None
 

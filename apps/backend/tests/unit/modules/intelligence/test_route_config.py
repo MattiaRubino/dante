@@ -202,3 +202,20 @@ def test_snapshot_rejects_identity_not_bound_to_artifact_bytes() -> None:
             document=loaded.document,
             artifact_bytes=loaded.artifact_bytes,
         )
+
+
+@pytest.mark.parametrize("version", [True, False])
+def test_file_and_packaged_routes_reject_boolean_revisions(version: bool, tmp_path: Path) -> None:
+    from dante.modules.intelligence.route_config import parse_route_config
+
+    revisions = tuple(_REVISIONS_ROOT.glob("*.json"))
+    assert revisions
+    for artifact in revisions:
+        snapshot = load_route_config(_REVISIONS_ROOT, artifact.stem)
+        doc = json.loads(snapshot.artifact_bytes)
+        doc["schema_version"] = version
+        path = _write_artifact(tmp_path, artifact.stem, doc)
+        with pytest.raises(RouteConfigLoadError, match="must be an integer"):
+            load_route_config(tmp_path, artifact.stem)
+        with pytest.raises(RouteConfigLoadError, match="must be an integer"):
+            parse_route_config(path.read_bytes(), artifact.stem)

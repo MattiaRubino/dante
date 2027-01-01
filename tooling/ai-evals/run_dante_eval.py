@@ -22,6 +22,7 @@ from dante_eval_core import (
     grade_output,
     load_suite,
 )
+from qualification import request_id
 
 _TOOL_ROOT: Final = Path(__file__).resolve().parent
 _DEFAULT_SUITE: Final = _TOOL_ROOT / "fixtures" / "mini-baseline-v3.json"
@@ -133,10 +134,8 @@ def _emit(document: dict[str, Any]) -> None:
 
 def _write_report(path: Path, document: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
-    )
+    with path.open("x", encoding="utf-8") as target:
+        target.write(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
 
 
 def _candidate_from_environment(candidate_id: str) -> Any:
@@ -201,6 +200,8 @@ async def _execute(args: argparse.Namespace) -> int:
         _emit({"status": "READY", "plan": plan})
         return 0
 
+    if args.report is not None and args.report.exists():
+        raise FileExistsError("choose a new path for the evaluation report")
     budget = BudgetGuard(
         max_calls=args.max_calls,
         max_cost_eur=args.max_cost_eur,
@@ -303,6 +304,7 @@ async def _execute(args: argparse.Namespace) -> int:
                 "family": fixture.family,
                 "locale": fixture.locale,
                 "execution_state": "COMPLETED",
+                "input_sha256": request_id(fixture),
                 "verdict": grade.verdict.value,
                 "latency_ms": result.latency_ms,
                 "provider_request_id": result.provider_request_id,

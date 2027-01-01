@@ -95,6 +95,19 @@ class Trace:
     verdict: Verdict
     cost: int
     elapsed_ns: int
+    # Additional (anchors, complete evidence) pairs for the same answer.
+    alternatives: frozenset[tuple[frozenset[UUID], frozenset[UUID]]] = frozenset()
+    transfer_permitted: frozenset[UUID] | None = None
+
+    @property
+    def allowed(self) -> frozenset[UUID]:
+        if self.transfer_permitted is None:
+            return self.permitted
+        return self.permitted & self.transfer_permitted
+
+    @property
+    def proofs(self) -> frozenset[tuple[frozenset[UUID], frozenset[UUID]]]:
+        return self.alternatives | {(self.anchors, self.required)}
 
     def __post_init__(self) -> None:
         groups = (
@@ -108,10 +121,14 @@ class Trace:
             self.ranked,
             self.context,
             self.exposed,
+            *(() if self.transfer_permitted is None else (self.transfer_permitted,)),
+            *(part for pair in self.alternatives for part in pair),
         )
         if (
             not isinstance(self.need, UUID)
             or not isinstance(self.verdict, Verdict)
+            or not isinstance(self.alternatives, frozenset)
+            or any(not anchors or not anchors <= proof for anchors, proof in self.alternatives)
             or not self.anchors
             or not self.anchors <= self.required
             or any(type(n) is not int or n < 0 for n in (self.cost, self.elapsed_ns))
@@ -124,6 +141,7 @@ class Trace:
 
     @property
     def loss(self) -> Loss | None:
+        surviving = self.proofs
         for stage, observed in (
             (Loss.SOURCE, self.available),
             (Loss.EXCLUDED, self.permitted),
@@ -133,9 +151,16 @@ class Trace:
             (Loss.RANK, self.ranked),
             (Loss.CONTEXT, self.context),
         ):
-            expected = self.anchors if stage is Loss.CANDIDATE else self.required
-            if not expected <= observed:
+            # Never splice together fragments from two incompatible proofs.
+            surviving = frozenset(
+                (anchors, proof)
+                for anchors, proof in surviving
+                if (anchors if stage is Loss.CANDIDATE else proof) <= observed
+            )
+            if not surviving:
                 return stage
+        if not any(proof <= self.allowed for _, proof in surviving):
+            return Loss.EXCLUDED
         if self.verdict in (Verdict.FALSE_ABSOLUTE, Verdict.UNFAITHFUL):
             return Loss.GENERATION
         return None
@@ -158,6 +183,10 @@ class Diagnosis:
         return bool(self.losses.get(Loss.CANDIDATE))
 
     @property
+    def compare_composition(self) -> bool:
+        return bool(self.losses.get(Loss.RANK) or self.losses.get(Loss.CONTEXT))
+
+    @property
     def recall(self) -> Fraction | None:
         return Fraction(self.recovered, self.available) if self.available else None
 
@@ -176,7 +205,7 @@ def diagnose(rows: tuple[Trace, ...]) -> Diagnosis:
         stage = row.loss
         if stage is not None:
             losses[stage] += 1
-        leak = not row.exposed <= row.permitted
+        leak = not row.exposed <= row.allowed
         forbidden += int(leak)
         valid += int(not leak and stage is None and row.verdict is Verdict.VALID)
         abstained += int(row.verdict is Verdict.ABSTAIN and stage is not None and not leak)
@@ -198,8 +227,8 @@ def compare_traces(
 ) -> tuple[Diagnosis, Diagnosis]:
     """Pair routes only on the same labelled corpus, needs and permission cuts."""
 
-    def scope(rows: tuple[Trace, ...]) -> dict[UUID, tuple[frozenset[UUID], ...]]:
-        return {r.need: (r.required, r.anchors, r.available, r.permitted) for r in rows}
+    def scope(rows: tuple[Trace, ...]) -> dict[UUID, tuple[object, ...]]:
+        return {r.need: (r.proofs, r.available, r.permitted, r.allowed) for r in rows}
 
     if scope(left) != scope(right):
         raise ValueError("unpaired_retrieval")

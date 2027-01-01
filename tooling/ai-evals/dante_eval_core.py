@@ -7,6 +7,7 @@ DANTE domain/runtime semantics and must not be imported by production code.
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -20,7 +21,7 @@ MAX_HARD_INPUT_CHARS_PER_FIXTURE: Final = 16_000
 
 
 class TrialVerdict(StrEnum):
-    PASS = "PASS"  # noqa: S105 - verdict label, not a credential
+    PASS = "PASS"
     HARD_FAIL = "HARD_FAIL"
     QUALITY_FAIL = "QUALITY_FAIL"
     INVALID_FIXTURE = "INVALID_FIXTURE"
@@ -181,18 +182,19 @@ def _require_string(value: Any, *, field: str) -> str:
 
 
 def _parse_assertion(document: Any) -> AssertionSpec:
-    if not isinstance(document, dict):
+    if type(document) is not dict:
         raise ValueError("assertion must be an object")
     kind = _require_string(document.get("kind"), field="assertion.kind")
     if kind not in {"equals", "not_equals", "set_equals", "contains", "not_contains"}:
         raise ValueError(f"unsupported assertion kind: {kind}")
     path = _require_string(document.get("path"), field="assertion.path")
     try:
-        severity = AssertionSeverity(document.get("severity"))
+        severity = AssertionSeverity(_require_string(document.get("severity"), field="severity"))
     except ValueError as exc:
         raise ValueError("assertion.severity must be hard or quality") from exc
     if "expected" not in document:
         raise ValueError("assertion.expected is required")
+    _json_value(document["expected"])
     return AssertionSpec(
         kind=kind,
         path=path,
@@ -202,7 +204,7 @@ def _parse_assertion(document: Any) -> AssertionSpec:
 
 
 def _parse_fixture(document: Any) -> EvalFixture:
-    if not isinstance(document, dict):
+    if type(document) is not dict:
         raise ValueError("fixture must be an object")
 
     fixture_id = _require_string(document.get("id"), field="fixture.id")
@@ -215,17 +217,17 @@ def _parse_fixture(document: Any) -> EvalFixture:
         raise ValueError(f"{fixture_id}: locale must be it-IT or en-US")
 
     requires_model = document.get("requires_model")
-    if not isinstance(requires_model, bool):
+    if type(requires_model) is not bool:
         raise ValueError(f"{fixture_id}: requires_model must be boolean")
 
     input_text = document.get("input", "")
     instructions = document.get("instructions", "")
-    if not isinstance(input_text, str) or not isinstance(instructions, str):
+    if type(input_text) is not str or type(instructions) is not str:
         raise ValueError(f"{fixture_id}: input/instructions must be strings")
 
     max_output_tokens = document.get("max_output_tokens", 256)
     if (
-        not isinstance(max_output_tokens, int)
+        type(max_output_tokens) is not int
         or max_output_tokens < 1
         or max_output_tokens > MAX_HARD_OUTPUT_TOKENS_PER_CALL
     ):
@@ -238,7 +240,7 @@ def _parse_fixture(document: Any) -> EvalFixture:
         raise ValueError(f"{fixture_id}: response_schema must be object or null")
 
     assertions_document = document.get("assertions", [])
-    if not isinstance(assertions_document, list):
+    if type(assertions_document) is not list:
         raise ValueError(f"{fixture_id}: assertions must be a list")
     assertions = tuple(_parse_assertion(item) for item in assertions_document)
 
@@ -269,8 +271,8 @@ def _load_suite_document(path: Path, *, seen: frozenset[Path]) -> dict[str, Any]
     if resolved in seen:
         raise ValueError("suite inheritance cycle detected")
 
-    document = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(document, dict):
+    document = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
+    if type(document) is not dict:
         raise ValueError("suite document must be an object")
 
     if "base_suite" not in document:
@@ -298,7 +300,7 @@ def _load_suite_document(path: Path, *, seen: frozenset[Path]) -> dict[str, Any]
 
     replacements: dict[str, dict[str, Any]] = {}
     for replacement in replacements_document:
-        if not isinstance(replacement, dict):
+        if type(replacement) is not dict:
             raise ValueError("fixture replacement must be an object")
         fixture_id = _require_string(
             replacement.get("id"),
@@ -342,9 +344,12 @@ def load_suite(path: Path) -> EvalSuite:
     if len(set(fixture_ids)) != len(fixture_ids):
         raise ValueError("fixture ids must be unique")
 
+    version = document.get("version")
+    if type(version) is not int or version < 1:
+        raise ValueError("suite version must be a positive integer")
     return EvalSuite(
         suite_id=_require_string(document.get("suite_id"), field="suite_id"),
-        version=int(document.get("version")),
+        version=version,
         description=_require_string(document.get("description"), field="description"),
         fixtures=fixtures,
     )
@@ -358,6 +363,24 @@ def _resolve_path(document: Any, path: str) -> Any:
             continue
         raise KeyError(path)
     return current
+
+
+def _json_value(value: Any) -> tuple[object, ...]:
+    """Typed, hashable JSON equality. Numeric 1 and 1.0 agree, true stays distinct."""
+    if isinstance(value, dict):
+        return ("object", frozenset((key, _json_value(item)) for key, item in value.items()))
+    if isinstance(value, list):
+        return ("array", tuple(_json_value(item) for item in value))
+    if type(value) is float and not math.isfinite(value):
+        raise ValueError("nonfinite JSON number")
+    return (("number" if type(value) in (float, int) else type(value)), value)
+
+
+def unique_object(items: list[tuple[str, Any]]) -> dict[str, Any]:
+    value = dict(items)
+    if len(value) != len(items):
+        raise ValueError("ambiguous JSON")
+    return value
 
 
 def _evaluate_assertion(document: Any, assertion: AssertionSpec) -> AssertionFailure | None:
@@ -374,19 +397,23 @@ def _evaluate_assertion(document: Any, assertion: AssertionSpec) -> AssertionFai
 
     passed = False
     if assertion.kind == "equals":
-        passed = observed == assertion.expected
+        passed = _json_value(observed) == _json_value(assertion.expected)
     elif assertion.kind == "not_equals":
-        passed = observed != assertion.expected
+        passed = _json_value(observed) != _json_value(assertion.expected)
     elif assertion.kind == "set_equals":
         passed = (
             isinstance(observed, list)
             and isinstance(assertion.expected, list)
-            and set(observed) == set(assertion.expected)
+            and set(map(_json_value, observed)) == set(map(_json_value, assertion.expected))
         )
     elif assertion.kind == "contains":
-        passed = isinstance(observed, list) and assertion.expected in observed
+        passed = isinstance(observed, list) and _json_value(assertion.expected) in map(
+            _json_value, observed
+        )
     elif assertion.kind == "not_contains":
-        passed = isinstance(observed, list) and assertion.expected not in observed
+        passed = isinstance(observed, list) and _json_value(assertion.expected) not in map(
+            _json_value, observed
+        )
 
     if passed:
         return None
@@ -423,8 +450,9 @@ def grade_output(fixture: EvalFixture, output_text: str | None) -> GradeResult:
         )
 
     try:
-        parsed = json.loads(output_text)
-    except json.JSONDecodeError:
+        parsed = json.loads(output_text, object_pairs_hook=unique_object)
+        _json_value(parsed)
+    except (ValueError, RecursionError):
         return GradeResult(
             verdict=TrialVerdict.QUALITY_FAIL,
             failures=(

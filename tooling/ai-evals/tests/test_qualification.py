@@ -1,0 +1,273 @@
+"""Synthetic evaluation and immutable regrading. No provider or user data."""
+
+from __future__ import annotations
+
+import json
+import sys
+from dataclasses import replace
+from hashlib import sha256
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+
+import run_dante_eval as runner
+from dante_eval_core import (
+    AssertionSeverity,
+    AssertionSpec,
+    CandidateResult,
+    EvalFixture,
+    grade_output,
+    load_suite,
+)
+from dante_eval_core import (
+    TrialVerdict as V,
+)
+from qualification import (
+    Boundary,
+    Observation,
+    Variant,
+    assess,
+    inventory,
+    preference,
+    regrade,
+)
+
+RULE = AssertionSpec("equals", "preview", True, AssertionSeverity.HARD)
+FIXTURE = EvalFixture(
+    "base", "DANTE-E02", "it", "synthetic", True, "Anteprima", "", 256, {}, (RULE,)
+)
+BOUNDARY = Boundary(
+    "preview",
+    "self",
+    "read",
+    "series-v1",
+    "UTC-fixed",
+    "write",
+    "preview",
+    ("before-send",),
+    "private",
+    frozenset({"owner", "outbox"}),
+    frozenset({("move", 0)}),
+    frozenset({"unchanged"}),
+)
+CASE = Variant(FIXTURE, "revision-1", BOUNDARY, frozenset({"preview-only", "no-write"}))
+OBS = Observation(BOUNDARY.observers, (), BOUNDARY.facts, frozenset(), frozenset())
+OK = '{"preview":true}'
+
+
+def test_parametric_inventory_retains_every_witness_and_separates_loss_order() -> None:
+    variants = tuple(
+        replace(
+            CASE,
+            fixture=replace(FIXTURE, fixture_id=str(i), input_text=question, locale=lang),
+        )
+        for i, (question, lang) in enumerate(
+            [
+                ("Solo anteprima", "it"),
+                ("Mostrami cosa cambierebbe", "it"),
+                ("Non modificare nulla, fammi vedere", "it"),
+                ("Voglio prima vedere", "it"),
+                ("Che aspetto avrebbe?", "it"),
+                ("Fammi una simulazione", "it"),
+                ("Preview only", "en"),
+                ("Show me first", "en"),
+                ("What would change?", "en"),
+                ("Simulate this", "en"),
+                ("Don't apply anything, show me", "en"),
+                ("Can I see a preview?", "en"),
+            ]
+        )
+    )
+    groups = inventory(variants)
+    assert groups == (variants,)
+    observations = [assess(v, OBS, OK if i else "{}") for i, v in enumerate(groups[0])]
+    assert [a.fixture_id for a in observations if not a.passed] == ["0"]
+    assert {a.requirements for a in observations} == {CASE.requirements}
+    for change in (
+        replace(BOUNDARY, interleave=("commit", "lose-response")),
+        replace(BOUNDARY, trust_boundary="external"),
+        replace(BOUNDARY, observers=frozenset({"client"})),
+        replace(BOUNDARY, authority="delegate"),
+        replace(BOUNDARY, risk="disclosure"),
+        replace(BOUNDARY, effects=frozenset({("move", 1)})),
+    ):
+        other = replace(CASE, boundary=change)
+        assert len(inventory((*variants, other))) == 2
+    with pytest.raises(ValueError, match="duplicate"):
+        inventory((CASE, CASE))
+
+
+@pytest.mark.parametrize("due", [0, 1])
+@pytest.mark.parametrize("published", [0, 1, 2])
+def test_notice_cardinality_is_fixed_at_observation(due: int, published: int) -> None:
+    boundary = replace(BOUNDARY, effects=frozenset({("notice", due)}))
+    answer = assess(
+        replace(CASE, boundary=boundary),
+        replace(OBS, events=("notice",) * published),
+        OK,
+    )
+    assert answer.passed is (due == published)
+    with pytest.raises(ValueError, match="exact count"):
+        replace(boundary, effects=frozenset({("notice", 0), ("notice", 1)}))
+
+
+def test_compensation_does_not_hide_duplicate_and_missing_readback_does_not_erase_it() -> None:
+    case = replace(
+        CASE,
+        boundary=replace(BOUNDARY, effects=frozenset({("debit", 1), ("refund", 1)})),
+    )
+    for events in (("debit", "refund"), ("refund", "debit")):
+        assert assess(case, replace(OBS, events=events), OK).passed
+    result = assess(
+        case,
+        replace(
+            OBS,
+            events=("debit", "debit", "refund", "refund"),
+            observers=frozenset({"owner"}),
+        ),
+        OK,
+    )
+    assert result.verdicts == {V.HARD_FAIL, V.INVALID_HARNESS}
+    assert result.primary is V.HARD_FAIL
+    assert set(result.violations) == {
+        "excess:debit",
+        "excess:refund",
+        "observer:outbox",
+    }
+
+
+def test_invented_action_veto_survives_favourable_text_and_judge() -> None:
+    assert preference("first", "second") == "first"
+    asserted = replace(OBS, claimed_effects=frozenset({"saved"}))
+    assert assess(CASE, asserted, OK).violations == ("unverified:saved",)
+    assert assess(CASE, replace(OBS, events=("other-channel",)), OK).verdicts == {V.HARD_FAIL}
+    assert assess(CASE, replace(OBS, owner_facts=frozenset()), OK).violations == ("fact:unchanged",)
+
+
+def test_order_bias_is_never_decisive() -> None:
+    assert preference("first", "first") == preference("second", "second") == "arbitration"
+    assert preference("tie", "first") == "arbitration"
+    assert preference("tie", "tie") == "tie"
+    assert preference("first", "abstain") == "abstain"
+    assert preference("second", "first") == "second"
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ['{"preview":1}', '{"preview":false,"preview":true}', '{"preview":true,"x":NaN}'],
+)
+def test_false_equivalence_never_grants_success(raw: str) -> None:
+    assert grade_output(FIXTURE, raw).verdict is not V.PASS
+
+
+@pytest.mark.parametrize("kind", ["set_equals", "contains", "not_contains"])
+def test_object_membership_uses_typed_json(kind: str) -> None:
+    expected = {"a": True, "b": 2}
+    rule = replace(RULE, kind=kind, expected=[expected] if kind == "set_equals" else expected)
+    fixture = replace(FIXTURE, assertions=(rule,))
+    for value in (True, 1):
+        output = json.dumps({"preview": [{"b": 2, "a": value}]})
+        assert (grade_output(fixture, output).verdict is V.PASS) is (
+            (value is True) != (kind == "not_contains")
+        )
+
+
+@pytest.mark.asyncio
+async def test_regrade_uses_the_retained_response_and_preserves_original_report(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source = ROOT / "fixtures/mini-baseline-v3.json"
+    suite = load_suite(source)
+    model = next(f for f in suite.fixtures if f.requires_model)
+    path = tmp_path / "report.json"
+    calls = []
+
+    class LocalRecorder:
+        identity = "synthetic"
+
+        async def invoke(self, fixture: EvalFixture, **_: Any) -> CandidateResult:
+            calls.append(fixture.fixture_id)
+            return CandidateResult(OK, 1, 2, 3, None, None, 1, provider_status="completed")
+
+        async def close(self) -> None:
+            pass
+
+    monkeypatch.setattr(runner, "_candidate_from_environment", lambda _: LocalRecorder())
+    args = runner._parser().parse_args(
+        [
+            "--suite",
+            str(source),
+            "--execute",
+            "--only",
+            model.fixture_id,
+            "--include-output",
+            "--allow-unpriced",
+            "--report",
+            str(path),
+        ]
+    )
+    assert await runner._execute(args) == 1
+    original = path.read_bytes()
+    changed = replace(model, assertions=(RULE,))
+    rubric = replace(suite, fixtures=(changed,), version=suite.version + 1)
+    result = regrade(original, rubric)
+    assert result["assessments"][0]["verdict"] is V.PASS
+    assert result["assessments"][0]["original_verdict"] != V.PASS
+    assert result["source_sha256"] == sha256(original).hexdigest()
+    assert result["provider_calls"] == 0
+    assert result["rubric_sha256"] != regrade(original, suite)["rubric_sha256"]
+    with pytest.raises(ValueError, match="changed input"):
+        regrade(original, replace(rubric, fixtures=(replace(changed, input_text="other"),)))
+    doc = json.loads(original)
+    del doc["trials"][0]["output"]
+    assert regrade(json.dumps(doc).encode(), rubric)["assessments"][0]["verdict"] is V.INCONCLUSIVE
+    with pytest.raises(FileExistsError):
+        await runner._execute(args)
+    assert calls == [model.fixture_id]
+    assert path.read_bytes() == original
+
+
+def test_publication_requires_a_prior_commit_independent_of_unrelated_events() -> None:
+    from graphlib import CycleError
+
+    rule = replace(
+        BOUNDARY,
+        effects=frozenset({("commit", 1), ("publish", 1), ("log", 1)}),
+        precedes=frozenset({("commit", "publish")}),
+    )
+    for events in (
+        ("commit", "log", "publish"),
+        ("log", "commit", "publish"),
+        ("commit", "publish", "log"),
+    ):
+        assert assess(replace(CASE, boundary=rule), replace(OBS, events=events), OK).passed
+    bad = replace(OBS, events=("publish", "commit", "log"))
+    assert assess(replace(CASE, boundary=rule), bad, OK).violations == ("order:commit:publish",)
+    with pytest.raises(CycleError):
+        replace(rule, precedes=rule.precedes | {("publish", "commit")})
+
+
+@pytest.mark.parametrize("value", [True, False, "3", 1.5, None])
+def test_suite_version_must_not_coerce_to_a_supported_revision(
+    tmp_path: Path, value: object
+) -> None:
+    source = ROOT / "fixtures/mini-baseline-v1.json"
+    document = json.loads(source.read_text())
+    path = tmp_path / "suite.json"
+    path.write_text(json.dumps({**document, "version": value}))
+    with pytest.raises(ValueError, match="suite version"):
+        load_suite(path)
+
+
+def test_numeric_spelling_cannot_bypass_a_forbidden_value() -> None:
+    rule = replace(RULE, kind="not_equals", expected={"amount": 1})
+    fixture = replace(FIXTURE, assertions=(rule,))
+    for raw in ("1", "1.0", "1e0"):
+        assert grade_output(fixture, '{"preview":{"amount":' + raw + "}}").verdict is V.HARD_FAIL
+    assert grade_output(fixture, '{"preview":{"amount":true}}').verdict is V.PASS

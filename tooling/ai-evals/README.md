@@ -19,6 +19,16 @@ This directory does **not**:
 
 `MODEL TARGET != PROVIDER != MODEL != DEPLOYMENT` remains binding.
 
+## Recorded evaluations and qualification
+
+Run `python tooling/ai-evals/qualification.py REPORT RUBRIC NEW_FILE` from the repository root to reassess retained synthetic JSON with a new fixture suite. This command makes no provider calls. Both the direct runner and this command require a fresh output path. Use `--include-output` on the original synthetic run only when retaining its parsed response is appropriate. The default still omits it.
+
+The report digest and trial ordinal identify the old observation. The rubric digest and revision identify the new assessment. A changed input, schema, budget or instruction invalidates the pairing. Legacy responses without the input digest cannot be rebound automatically. Skipped calls, missing JSON and infrastructure failures provide no replayable result. The original verdict remains visible. Regrading cannot establish whether a new model would answer differently.
+
+For [C25](../../docs/architecture/ai/43-low-level-design/25-qualificazione.md), use [qualification.py](qualification.py) to group variants, bind independently observed consequences and detect order-sensitive judgments. Supply exact event counts at the observation point and only necessary precedence constraints. Extract claims and confirmations from independent evidence. Free text is never itself an action receipt.
+
+In [evaluation_population.py](evaluation_population.py), give translations and continuations the **same story ID**. Declare the independent families, variants, mandatory strata, repeat count, latency and cost bounds before comparing. Each repetition pairs the same sample and index across compositions. Record unavailable trials explicitly. One family succeeds on a repetition only when every required variant succeeds. Keep the primary first-attempt result separate from repeated successes. Use `Trial.recorded` for graded evidence, `review` to isolate the ideal-control and reviewer outcomes and `blockers` for negative checks against the actual composition. Empty blockers confer no authority. The runtime has no dependency on this directory.
+
 ## Current development candidate
 
 The current development champion evidence path is:

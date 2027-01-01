@@ -2198,7 +2198,7 @@
       "path": "apps/backend/tests/test_candidate_solver.py",
       "suite": "backend-contract-or-unit",
       "contract_id": "P-OTHER",
-      "purpose": "Compare single-grid and joint week selection with exact enumeration, fixed work, mandatory rest, daily limits, minimum gaps, ranking, precedence, clock precision and timeout.",
+      "purpose": "Compare single-grid and joint week selection with exact enumeration, fixed work, mandatory rest, daily limits, minimum gaps, ranking, precedence, clock precision and timeout. Exercise real CP-SAT invalid-model and interrupted-search outcomes at the weekly deadline and on the fixed grid.",
       "invariant": "Never sacrifice hard bounds for preferences or certify a truncated or unverified search.",
       "status": "QUALIFIED"
     },
@@ -2692,7 +2692,7 @@
       "path": "apps/backend/tests/unit/modules/intelligence/test_dialogue_lab.py",
       "suite": "backend-unit",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Exercise route isolation, token limits, SDK serialization, mocked Responses, paired and twelve-turn dialogue history, independent batches and spending, synthetic Home context probes, a fixed discussion batch with manual review, an isolated translation of a mixed example and open-ended clarification screens with a single admitted attempt, durable recovery, GPU sampling, retrieval ties and vector counts with distractors, reference answers and ledger reconciliation. Measure stage losses and complete evidence groups on paired, permission-equivalent retrieval samples without exporting private references. Check weighted rank fusion within the authorized corpus, mandatory corrections and vector compatibility. Bound local execution by the effective deadline and share quarantine across clients. Check cancellation, memory loss, partial transport and fresh startup. Exercise isolated vector generation replacement and invalidate obsolete permissions, model spaces and source revisions before ranking. Pin the verified physical slot layout, shared parallel admission, cancellation and memory limits for the offline hardware lab. Reject ambiguous raw JSON and mixed outputs before text projection.",
+      "purpose": "Exercise route isolation, token limits, SDK serialization, mocked Responses, paired and twelve-turn dialogue history, independent batches and spending, synthetic Home context probes, a fixed discussion batch with manual review, an isolated translation of a mixed example and open-ended clarification screens with a single admitted attempt, durable recovery, GPU sampling, retrieval ties and vector counts with distractors, reference answers and ledger reconciliation. Measure stage losses and complete evidence groups on paired, permission-equivalent retrieval samples without exporting private references. Check weighted rank fusion within the authorized corpus, mandatory corrections and vector compatibility. Bound local execution by the effective deadline and share quarantine across clients. Check cancellation, memory loss, partial transport and fresh startup. Exercise isolated vector generation replacement and invalidate obsolete permissions, model spaces and source revisions before ranking. Pin the verified physical slot layout, shared parallel admission, cancellation and memory limits for the offline hardware lab. Reject ambiguous raw JSON and mixed outputs before text projection. Retain complete alternative proof sets and recheck visibility at transfer independently of the final wording. Require the measured Home dispatch before any reservation and reuse its destination-bound byte count.",
       "invariant": "Tests use no network or credentials. Dispatch requires authorization and a persisted reservation. No silent retry, stored prompt, lost reservation or duplicate settlement.",
       "status": "QUALIFIED"
     },
@@ -2821,12 +2821,10 @@
     {
       "path": "apps/backend/tests/unit/modules/intelligence/test_route_config.py",
       "suite": "backend-unit",
-      "contract_id": "P-OTHER",
-      "candidate_behavior": "route config py",
-      "purpose": "",
-      "invariant": "",
-      "status": "UNREVIEWED",
-      "audit_note": "Needs contract/assertion review, rejection cases, and executable evidence; filename alone is not proof."
+      "contract_id": "AI-DIALOGUE",
+      "purpose": "Check revision and exact-byte binding, inactive candidates, typed legacy and current provider fields, duplicate and undeclared keys, boolean versions and invalid artifact paths on both loading paths.",
+      "invariant": "Only an explicitly supported schema with a matching revision and artifact identity may be resolved. Reading a historical or inactive profile cannot enable its use.",
+      "status": "QUALIFIED"
     },
     {
       "path": "apps/backend/tests/unit/modules/intelligence/test_semantic_query.py",
@@ -6213,7 +6211,7 @@
       "path": "apps/backend/tests/unit/modules/intelligence/test_gateway.py",
       "suite": "backend-unit",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Exercise Home gateway eligibility, normalized counters and pre-dispatch checks including late schema, tool, size and orphan output changes. Verify the final body of all six Home interpretation compositions against approved schema and prompt identities, typed JSON settings and exact input before credential access. Inspect the exact bytes at the HTTP boundary for each Home interpretation and dialogue, and stop consuming a response on first excess without parsing a prefix. Distingue dal guasto il rifiuto di chiamate e risultati orfani anche su risposta completa con testo apparentemente utilizzabile.  Reject a tariff or context change after admission and unsupported cache retention across the active profiles. Reject cache-dependent mandates independently of response storage for every Home route, language and revision. Reject partial or interrupted envelopes before interpreting content. Veto an upgrade for any missing obligation and recheck rollback against the live mandate. Bind Home envelopes to the frozen pricing ledger across languages, reject unpriced tool usage, test exact residual balances, disputed receipts and checkpoint rollback. Verify the deployment-owned review graph again at handoff and compare ambiguous-hour deadlines as instants in both directions. Bound lexical coverage checks to one per authorized Home projection without caching dynamic evidence. Exercise nanodollar boundaries, fractional reservations, exact settlement and overflow under low Decimal precision. Veto a changed or ineligible rollback reference before preparing either projection. A rejected candidate cannot prevent a permitted rollback. Validate the remaining review budget before measuring private text and recheck time, version and review eligibility after the single measurement. Verify exact cache write charges, unqualified lifetimes and unknown charges on refusals at the threshold for each Home model.",
+      "purpose": "Exercise Home gateway eligibility, normalized counters and pre-dispatch checks including late schema, tool, size and orphan output changes. Verify the final body of all six Home interpretation compositions against approved schema and prompt identities, typed JSON settings and exact input before credential access. Inspect the exact bytes at the HTTP boundary for each Home interpretation and dialogue, and stop consuming a response on first excess without parsing a prefix. Distingue dal guasto il rifiuto di chiamate e risultati orfani anche su risposta completa con testo apparentemente utilizzabile.  Reject a tariff or context change after admission and unsupported cache retention across the active profiles. Reject cache-dependent mandates independently of response storage for every Home route, language and revision. Reject partial or interrupted envelopes before interpreting content. Veto an upgrade for any missing obligation and recheck rollback against the live mandate. Bind Home envelopes to the frozen pricing ledger across languages, reject unpriced tool usage, test exact residual balances, disputed receipts and checkpoint rollback. Verify the deployment-owned review graph again at handoff and compare ambiguous-hour deadlines as instants in both directions. Bound lexical coverage checks to one per authorized Home projection without caching dynamic evidence. Exercise nanodollar boundaries, fractional reservations, exact settlement and overflow under low Decimal precision. Veto a changed or ineligible rollback reference before preparing either projection. A rejected candidate cannot prevent a permitted rollback. Validate the remaining review budget before measuring private text and recheck time, version and review eligibility after the single measurement. Verify exact cache write charges, unqualified lifetimes and unknown charges on refusals at the threshold for each Home model. Vary the region behind each named Home profile without widening any transfer or review mandate. Reject ambiguous nested fields and boolean versions. Block inactive lab compositions on promotion and rollback and require complete elapsed observation windows per language, including repeated civil hours.",
       "invariant": "No unqualified binding, ambiguous usage, off-profile destination or automatic retry may cross the Home boundary.",
       "status": "QUALIFIED"
     },
@@ -6623,6 +6621,22 @@
       "contract_id": "AI-DIALOGUE",
       "purpose": "Verify closed UTC project cost collection with synthetic OpenAI pages, decimal amounts, pagination, isolated credentials and bounded HTTP responses.",
       "invariant": "Only contiguous daily project totals in exact USD nanounits can be compared with independent accounting evidence. No model key, redirects or inferred zero.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "tooling/ai-evals/tests/test_qualification.py",
+      "suite": "tooling-prototype",
+      "contract_id": "P-AI",
+      "purpose": "Exercise preservation of synthetic case identities across parametrization, exact effect counts, independent observer failure, order reversal, typed JSON and append-only regrading through the direct runner.",
+      "invariant": "A missing witness, duplicate effect, unsupported action claim or changed input cannot be converted into a successful assessment by a textual preference or a second score.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "tooling/ai-evals/tests/test_evaluation_population.py",
+      "suite": "tooling-prototype",
+      "contract_id": "P-AI",
+      "purpose": "Compare repeated, paired synthetic outcomes by story and mandatory stratum, diagnose consumer and reviewer failures, and preserve engineering evidence against composition and time changes.",
+      "invariant": "A contaminated family, missing pair, critical harm, incomplete admission or expired attestation cannot justify deployment, regardless of better aggregate results.",
       "status": "QUALIFIED"
     }
   ]

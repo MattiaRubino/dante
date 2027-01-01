@@ -463,13 +463,15 @@ def review_selection(
     required = (target,) if rollback else (review.reference.profile, target)
     now = datetime.now(UTC)
     for profile in required:
-        if not profile.eligible(scope, review.task, now, ordinal=1, spent=0):
-            return None
+        # A lab artifact may have no live binding. Check membership before
+        # interpreting its route as a single-destination Home manifest.
         kind = home_profile(scope.purpose)
         if kind:
             if qualified(kind, scope.language) != profile:
                 return None
         elif profile not in _QUALIFIED:
+            return None
+        if not profile.eligible(scope, review.task, now, ordinal=1, spent=0):
             return None
     admissions = []
     for profile in required:

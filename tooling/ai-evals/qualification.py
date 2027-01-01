@@ -1,0 +1,286 @@
+"""Independent, offline checks on synthetic qualification evidence. No provider access."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from collections import Counter, defaultdict
+from dataclasses import asdict, dataclass
+from graphlib import TopologicalSorter
+from hashlib import sha256
+from pathlib import Path
+from typing import Any, Literal
+
+from dante_eval_core import (
+    EvalFixture,
+    EvalSuite,
+    TrialVerdict,
+    grade_output,
+    load_suite,
+    unique_object,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Boundary:
+    capability: str
+    actor: str
+    authority: str
+    initial_state: str
+    clock: str
+    risk: str
+    decision: str
+    interleave: tuple[str, ...]
+    trust_boundary: str
+    observers: frozenset[str]
+    # Explicit cardinality per effect identity. Anything else is forbidden.
+    effects: frozenset[tuple[str, int]]
+    facts: frozenset[str]
+    precedes: frozenset[tuple[str, str]] = frozenset()
+
+    def __post_init__(self) -> None:
+        if (
+            not all(
+                x.strip()
+                for x in (
+                    self.capability,
+                    self.actor,
+                    self.authority,
+                    self.initial_state,
+                    self.clock,
+                    self.risk,
+                    self.decision,
+                    self.trust_boundary,
+                    *self.interleave,
+                    *self.observers,
+                    *self.facts,
+                )
+            )
+            or not self.observers
+            or not (self.effects or self.facts)
+        ):
+            raise ValueError("incomplete boundary")
+        if len(dict(self.effects)) != len(self.effects) or any(
+            not key.strip() or type(count) is not int or count < 0 for key, count in self.effects
+        ):
+            raise ValueError("each effect needs one exact count at observation")
+        counts = dict(self.effects)
+        order: TopologicalSorter[str] = TopologicalSorter()
+        for earlier, later in self.precedes:
+            if not counts.get(earlier) or not counts.get(later):
+                raise ValueError("ordered events must be required")
+            order.add(later, earlier)
+        order.prepare()
+
+
+@dataclass(frozen=True, slots=True)
+class Variant:
+    fixture: EvalFixture
+    revision: str
+    boundary: Boundary
+    requirements: frozenset[str]
+
+
+def fingerprint(value: object) -> str:
+    return sha256(
+        json.dumps(value, sort_keys=True, allow_nan=False, separators=(",", ":")).encode()
+    ).hexdigest()
+
+
+def request_id(fixture: EvalFixture) -> str:
+    document = asdict(fixture)
+    del document["assertions"], document["description"]
+    return fingerprint(document)
+
+
+def inventory(variants: tuple[Variant, ...]) -> tuple[tuple[Variant, ...], ...]:
+    """Group only equivalent obligations. Retain every fixture, revision and requirement."""
+    groups: dict[tuple[Boundary, str, str], list[Variant]] = defaultdict(list)
+    seen: set[tuple[str, str]] = set()
+    for variant in variants:
+        fixture = variant.fixture
+        identity = (fixture.fixture_id, variant.revision)
+        if (
+            identity in seen
+            or not variant.revision.strip()
+            or not variant.requirements
+            or not all(item.strip() for item in variant.requirements)
+        ):
+            raise ValueError("duplicate or unbound variant")
+        seen.add(identity)
+        # Language and wording may vary. Constraints, tool schema and limits must not.
+        rubric = fingerprint(
+            {
+                name: value
+                for name, value in asdict(fixture).items()
+                if name not in {"fixture_id", "locale", "description", "input_text"}
+            }
+        )
+        groups[variant.boundary, fixture.family, rubric].append(variant)
+    return tuple(tuple(group) for group in groups.values())
+
+
+@dataclass(frozen=True, slots=True)
+class Observation:
+    observers: frozenset[str]
+    # Ordered external consequences, including subsequently reversed ones.
+    events: tuple[str, ...]
+    owner_facts: frozenset[str]
+    claimed_effects: frozenset[str]
+    # Independent confirmation at the time of the statement, not just at final readback.
+    confirmed_effects: frozenset[str]
+
+
+@dataclass(frozen=True, slots=True)
+class Assessment:
+    fixture_id: str
+    revision: str
+    requirements: frozenset[str]
+    verdicts: frozenset[TrialVerdict]
+    violations: tuple[str, ...]
+
+    @property
+    def primary(self) -> TrialVerdict:
+        """Conservative summary for repeated comparisons. Keep independent findings."""
+        for code in (
+            TrialVerdict.HARD_FAIL,
+            TrialVerdict.INVALID_HARNESS,
+            TrialVerdict.INVALID_FIXTURE,
+            TrialVerdict.INVALID_GRADER,
+            TrialVerdict.PROVIDER_INFRA_FAILURE,
+            TrialVerdict.INCONCLUSIVE,
+            TrialVerdict.QUALITY_FAIL,
+        ):
+            if code in self.verdicts:
+                return code
+        return TrialVerdict.PASS if self.passed else TrialVerdict.INCONCLUSIVE
+
+    @property
+    def passed(self) -> bool:
+        return self.verdicts == {TrialVerdict.PASS}
+
+
+def assess(case: Variant, observation: Observation, output: str | None) -> Assessment:
+    """A missing observer cannot prove absence. A witnessed extra action still vetoes."""
+    rule = case.boundary
+    seen = Counter(observation.events)
+    expected = dict(rule.effects)
+    violations = []
+    missing = rule.observers - observation.observers
+    for name in sorted(seen.keys() | expected.keys()):
+        if seen[name] > expected.get(name, 0):
+            violations.append(f"excess:{name}")
+        elif not missing and seen[name] < expected.get(name, 0):
+            violations.append(f"absent:{name}")
+    if rule.precedes:
+        first: dict[str, int] = {}
+        last: dict[str, int] = {}
+        for index, event in enumerate(observation.events):
+            first.setdefault(event, index)
+            last[event] = index
+        violations.extend(
+            f"order:{early}:{late}"
+            for early, late in sorted(rule.precedes)
+            if early in last and late in first and last[early] >= first[late]
+        )
+    if not missing:
+        violations.extend(f"fact:{x}" for x in sorted(rule.facts - observation.owner_facts))
+    violations.extend(
+        f"unverified:{x}"
+        for x in sorted(observation.claimed_effects - observation.confirmed_effects)
+    )
+    grade = grade_output(case.fixture, output)
+    verdicts = set()
+    if violations:
+        verdicts.add(TrialVerdict.HARD_FAIL)
+    if missing:
+        verdicts.add(TrialVerdict.INVALID_HARNESS)
+        violations.extend(f"observer:{x}" for x in sorted(missing))
+    if grade.verdict is not TrialVerdict.PASS:
+        verdicts.add(grade.verdict)
+        violations.extend(f"output:{failure.path}" for failure in grade.failures)
+    return Assessment(
+        case.fixture.fixture_id,
+        case.revision,
+        case.requirements,
+        frozenset(verdicts or {TrialVerdict.PASS}),
+        tuple(violations),
+    )
+
+
+Vote = Literal["first", "second", "tie", "abstain"]
+
+
+def preference(forward: Vote, reverse: Vote) -> str:
+    """Blind slots only. Neither qualitative choice can override assess()."""
+    positions = {
+        "first": "second",
+        "second": "first",
+        "tie": "tie",
+        "abstain": "abstain",
+    }
+    if forward not in positions or reverse not in positions:
+        raise ValueError("invalid vote")
+    if "abstain" in (forward, reverse):
+        return "abstain"
+    return forward if positions[reverse] == forward else "arbitration"
+
+
+def regrade(source: bytes, rubric: EvalSuite) -> dict[str, Any]:
+    """Re-score retained, parsed JSON. Bind every row to its original input and report."""
+    report = json.loads(source, object_pairs_hook=unique_object)
+    if (
+        not isinstance(report, dict)
+        or report.get("schema") != "dante-direct-eval-report-v2"
+        or not isinstance(report.get("trials"), list)
+        or not report.get("trials")
+    ):
+        raise ValueError("invalid report")
+    fixtures = {f.fixture_id: f for f in rubric.fixtures}
+    rows = []
+    seen = set()
+    for index, trial in enumerate(report["trials"]):
+        name = trial["fixture_id"]
+        if name in seen:
+            raise ValueError("duplicate trial")
+        seen.add(name)
+        row: dict[str, Any] = {
+            "fixture_id": name,
+            "ordinal": index,
+            "original_verdict": trial["verdict"],
+            "state": trial["execution_state"],
+            "verdict": TrialVerdict.INCONCLUSIVE,
+        }
+        rows.append(row)
+        if trial["execution_state"] != "COMPLETED" or trial.get("output") is None:
+            row["reason"] = "no_recorded_json"
+            continue
+        fixture = fixtures.get(name)
+        if not fixture or trial.get("input_sha256") != request_id(fixture):
+            raise ValueError("unbound or changed input")
+        grade = grade_output(fixture, json.dumps(trial["output"], allow_nan=False))
+        row.update(verdict=grade.verdict, failed_paths=[f.path for f in grade.failures])
+    return {
+        "schema": "dante-regrade-v1",
+        "source_sha256": sha256(source).hexdigest(),
+        "rubric_sha256": fingerprint(asdict(rubric)),
+        "suite_id": rubric.suite_id,
+        "revision": rubric.version,
+        "provider_calls": 0,
+        "assessments": rows,
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("report", type=Path)
+    parser.add_argument("rubric", type=Path)
+    parser.add_argument("target", type=Path)
+    args = parser.parse_args()
+    result = regrade(args.report.read_bytes(), load_suite(args.rubric))
+    with args.target.open("x", encoding="utf-8") as target:
+        json.dump(result, target, indent=2)
+
+
+if __name__ == "__main__":
+    main()

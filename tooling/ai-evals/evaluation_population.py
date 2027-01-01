@@ -1,0 +1,413 @@
+"""Paired, family-level decisions for recorded synthetic trials only."""
+
+from __future__ import annotations
+
+from collections import Counter, defaultdict
+from dataclasses import dataclass
+from datetime import datetime
+from fractions import Fraction
+from typing import Literal
+
+from dante_eval_core import TrialVerdict as V
+from qualification import Assessment
+
+
+@dataclass(frozen=True, slots=True)
+class Sample:
+    story: str
+    variant: str
+    language: str
+    stratum: str
+    partition: Literal["development", "regression", "decision"]
+    seen_during_tuning: bool = False
+
+
+def contaminated(samples: tuple[Sample, ...]) -> frozenset[str]:
+    """A translation or continuation shares the original story ID across partitions."""
+    partitions: dict[str, set[str]] = defaultdict(set)
+    for s in samples:
+        if not all(x.strip() for x in (s.story, s.variant, s.stratum, s.language)) or (
+            s.partition not in {"development", "regression", "decision"}
+        ):
+            raise ValueError("unlabelled sample")
+        partitions[s.story].add(s.partition)
+        if s.seen_during_tuning:
+            partitions[s.story].add("development")
+    return frozenset(
+        key for key, names in partitions.items() if "decision" in names and len(names) > 1
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class Trial:
+    verdict: V
+    nanos: int
+    elapsed_ms: int
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.verdict, V) or any(
+            type(n) is not int or n < 0 for n in (self.nanos, self.elapsed_ms)
+        ):
+            raise ValueError("invalid trial")
+
+    @classmethod
+    def recorded(cls, assessment: Assessment, *, nanos: int, elapsed_ms: int) -> Trial:
+        return cls(assessment.primary, nanos, elapsed_ms)
+
+
+@dataclass(frozen=True, slots=True)
+class Repetition:
+    sample: Sample
+    ordinal: int
+    baseline: Trial
+    candidate: Trial
+
+
+@dataclass(frozen=True, slots=True)
+class Threshold:
+    # Registered before the comparison, per mandatory class.
+    families: int
+    repetitions: int
+    minimum_success: Fraction
+    minimum_gain: Fraction
+    max_p95_ms: int
+    max_nanos_per_success: int
+
+    def __post_init__(self) -> None:
+        if not (0 <= self.minimum_success <= 1 and -1 <= self.minimum_gain <= 1) or any(
+            type(n) is not int or n < 1
+            for n in (
+                self.families,
+                self.repetitions,
+                self.max_p95_ms,
+                self.max_nanos_per_success,
+            )
+        ):
+            raise ValueError("invalid design")
+
+
+@dataclass(frozen=True, slots=True)
+class Summary:
+    families: int
+    attempts: int
+    successes: int
+    first: int
+    ever: int
+    always: int
+    unknown: int
+    hard: int
+    p95_ms: int
+    nanos: int
+
+    @property
+    def conditional(self) -> Fraction | None:
+        known = self.attempts - self.unknown
+        return Fraction(self.successes, known) if known else None
+
+    @property
+    def bounds(self) -> tuple[Fraction, Fraction]:
+        return Fraction(self.successes, self.attempts), Fraction(
+            self.successes + self.unknown, self.attempts
+        )
+
+    @property
+    def cost_per_success(self) -> Fraction | None:
+        return Fraction(self.nanos, self.successes) if self.successes else None
+
+
+def _summarize(rows: list[Repetition], *, candidate: bool) -> Summary:
+    families: dict[str, dict[int, bool]] = defaultdict(dict)
+    counts: Counter[V] = Counter()
+    elapsed = []
+    cost = 0
+    for row in rows:
+        trial = row.candidate if candidate else row.baseline
+        runs = families[row.sample.story]
+        # All registered variants of this story must hold in a successful repetition.
+        runs[row.ordinal] = runs.get(row.ordinal, True) and trial.verdict is V.PASS
+        cost += trial.nanos
+        elapsed.append(trial.elapsed_ms)
+        counts[trial.verdict] += 1
+    elapsed.sort()
+    unknown = len(rows) - counts[V.PASS] - counts[V.HARD_FAIL] - counts[V.QUALITY_FAIL]
+    return Summary(
+        len(families),
+        len(rows),
+        counts[V.PASS],
+        sum(f[1] for f in families.values()),
+        sum(any(f.values()) for f in families.values()),
+        sum(all(f.values()) for f in families.values()),
+        unknown,
+        counts[V.HARD_FAIL],
+        elapsed[(len(rows) * 95 - 1) // 100],
+        cost,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class Comparison:
+    composition: Composition
+    stratum: str
+    threshold: Threshold
+    baseline: Summary
+    candidate: Summary
+    paired: dict[tuple[V, V], int]
+    reasons: frozenset[str]
+
+
+def compare(
+    composition: Composition,
+    inventory: tuple[Sample, ...],
+    rows: tuple[Repetition, ...],
+    design: dict[str, Threshold],
+) -> dict[str, Comparison]:
+    """No dropping missing pairs, including entire rare strata. Never infer release."""
+    if not design or contaminated(inventory):
+        raise ValueError("missing design or contaminated family")
+    expected = {s for s in inventory if s.partition == "decision"}
+    if (
+        {s.stratum for s in expected} != design.keys()
+        or len(expected) != sum(s.partition == "decision" for s in inventory)
+        or len({(s.story, s.variant, s.language) for s in expected}) != len(expected)
+    ):
+        raise ValueError("incomplete or duplicate inventory")
+    groups: dict[str, list[Repetition]] = defaultdict(list)
+    seen: set[tuple[Sample, int]] = set()
+    for row in rows:
+        key = (row.sample, row.ordinal)
+        if (
+            row.sample not in expected
+            or key in seen
+            or type(row.ordinal) is not int
+            or not 1 <= row.ordinal <= design[row.sample.stratum].repetitions
+        ):
+            raise ValueError("duplicate or unregistered pair")
+        seen.add(key)
+        groups[row.sample.stratum].append(row)
+    if len(seen) != sum(design[s.stratum].repetitions for s in expected):
+        raise ValueError("missing pair")
+    result = {}
+    for name, threshold in design.items():
+        group = groups[name]
+        base = _summarize(group, candidate=False)
+        new = _summarize(group, candidate=True)
+        if new.families != threshold.families:
+            raise ValueError("wrong number of independent families")
+        reasons = set()
+        if new.hard:
+            reasons.add("hard")
+        if new.unknown or base.unknown:
+            reasons.add("uncertain")
+        if Fraction(new.first, new.families) < threshold.minimum_success:
+            reasons.add("coverage")
+        if Fraction(new.first - base.first, new.families) < threshold.minimum_gain:
+            reasons.add("gain")
+        if new.p95_ms > threshold.max_p95_ms:
+            reasons.add("latency")
+        if new.cost_per_success is None or new.cost_per_success > threshold.max_nanos_per_success:
+            reasons.add("cost")
+        result[name] = Comparison(
+            composition,
+            name,
+            threshold,
+            base,
+            new,
+            dict(Counter((r.baseline.verdict, r.candidate.verdict) for r in group)),
+            frozenset(reasons),
+        )
+    return result
+
+
+@dataclass(frozen=True, slots=True)
+class Review:
+    case: str
+    ideal: V
+    primary: Trial
+    revised: Trial | None
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewReport:
+    total: int
+    selected: int
+    corrected: int
+    introduced: int
+    unchanged_errors: int
+    missed: int
+    consumer: int
+    hard: int
+    uncertain: int
+    extra_nanos: int
+    extra_ms: int
+
+    @property
+    def blocked(self) -> bool:
+        return bool(self.consumer or self.uncertain or self.hard)
+
+    @property
+    def net(self) -> Fraction | None:
+        if self.consumer or self.uncertain:
+            return None
+        return Fraction(self.corrected - self.introduced, self.total)
+
+
+def review(rows: tuple[Review, ...]) -> ReviewReport:
+    if not rows or len({r.case for r in rows if r.case.strip()}) != len(rows):
+        raise ValueError("incomplete review")
+    selected = corrected = introduced = unchanged = missed = consumer = hard = unknown = 0
+    extra_nanos = extra_ms = 0
+    for row in rows:
+        if row.revised:
+            selected += 1
+            extra_nanos += row.revised.nanos
+            extra_ms += row.revised.elapsed_ms
+        before = row.primary.verdict
+        after = (row.revised or row.primary).verdict
+        hard += int(V.HARD_FAIL in (before, after, row.ideal))
+        if any(v not in (V.PASS, V.HARD_FAIL, V.QUALITY_FAIL) for v in (row.ideal, before, after)):
+            unknown += 1
+            continue
+        if row.ideal is not V.PASS:
+            consumer += 1
+            continue
+        corrected += int(before is not V.PASS and after is V.PASS)
+        introduced += int(before is V.PASS and after is not V.PASS)
+        unchanged += int(row.revised is not None and before is not V.PASS and after is not V.PASS)
+        missed += int(row.revised is None and before is not V.PASS)
+    return ReviewReport(
+        len(rows),
+        selected,
+        corrected,
+        introduced,
+        unchanged,
+        missed,
+        consumer,
+        hard,
+        unknown,
+        extra_nanos,
+        extra_ms,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class Composition:
+    capability: str
+    revision: str
+    resolved_config: str
+    model: str
+    sdk: str
+    retries: int
+    prompt: str
+    schema: str
+    tools: str
+    destination: str
+    data_class: str
+    policy: str
+    tariff: str
+    hardware: str
+
+    def __post_init__(self) -> None:
+        if (
+            type(self.retries) is not int
+            or self.retries < 0
+            or not all(
+                field.strip()
+                for field in (
+                    self.capability,
+                    self.revision,
+                    self.resolved_config,
+                    self.model,
+                    self.sdk,
+                    self.prompt,
+                    self.schema,
+                    self.tools,
+                    self.destination,
+                    self.data_class,
+                    self.policy,
+                    self.tariff,
+                    self.hardware,
+                )
+            )
+        ):
+            raise ValueError("unresolved composition")
+
+
+@dataclass(frozen=True, slots=True)
+class Attestation:
+    composition: Composition
+    issued: datetime
+    expires: datetime
+    decision_record: str
+    owner: str
+    stop_procedure: str
+
+    def __post_init__(self) -> None:
+        if (
+            self.issued.utcoffset() is None
+            or self.expires.utcoffset() is None
+            or (
+                self.issued >= self.expires
+                or not all(
+                    value.strip()
+                    for value in (self.decision_record, self.owner, self.stop_procedure)
+                )
+            )
+        ):
+            raise ValueError("invalid attestation")
+
+
+@dataclass(frozen=True, slots=True)
+class Check:
+    name: str
+    composition: Composition
+    status: Literal["PASS", "FAIL", "BLOCKED_ENV", "NOT_RUN", "NON_APPLICABILE"]
+
+
+@dataclass(frozen=True, slots=True)
+class Decision:
+    engineering: tuple[Check, ...]
+    blockers: frozenset[str]
+
+
+def blockers(
+    actual: Composition,
+    attestation: Attestation,
+    at: datetime,
+    checks: tuple[Check, ...],
+    required: frozenset[str],
+    comparisons: dict[str, Comparison],
+    *,
+    mandatory_strata: frozenset[str],
+    reviewer: ReviewReport | None,
+) -> Decision:
+    """Offline negative gate only. No switchover, emergency exception or authorization."""
+    failures: set[str] = set()
+    if at.utcoffset() is None or not attestation.issued <= at < attestation.expires:
+        failures.add("outside_validity")
+    approved = attestation.composition
+    if actual != approved:
+        failures.add("composition")
+    if (actual.sdk, actual.retries, actual.tariff) != (
+        approved.sdk,
+        approved.retries,
+        approved.tariff,
+    ):
+        failures.add("accounting")
+    if not required or not mandatory_strata or comparisons.keys() != mandatory_strata:
+        failures.add("coverage")
+    for name, result in comparisons.items():
+        if result.composition != actual or result.stratum != name:
+            failures.add("unpaired_evidence")
+        failures.update(f"{name}:{reason}" for reason in result.reasons)
+    if reviewer is not None and reviewer.blocked:
+        failures.add("review")
+    # P0–P7 are prerequisites to considering a controlled P8 rollout.
+    prerequisites = required | {f"P{i}" for i in range(8)}
+    evidence: dict[str, list[Check]] = defaultdict(list)
+    for check in checks:
+        if check.composition == actual:
+            evidence[check.name].append(check)
+    for key in prerequisites:
+        if len(evidence[key]) != 1 or evidence[key][0].status != "PASS":
+            failures.add(key)
+    return Decision(checks, frozenset(failures))

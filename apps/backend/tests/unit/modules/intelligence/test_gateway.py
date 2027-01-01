@@ -1095,3 +1095,161 @@ def test_home_cost_requires_cache_write_evidence_when_eligible(model: str, size:
     assert refusal.finish == "refused"
     assert refusal.usage.state is ProviderUsageState.UNKNOWN
     assert home.rate(model).cost(refusal.usage) is None
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_same_name_new_region_invalidates_home_before_private_projection(
+    monkeypatch: pytest.MonkeyPatch, language: str
+) -> None:
+    from dante.modules.intelligence.contracts.route_config import RouteConfigSnapshot
+    from dante.modules.intelligence.route_config import RouteConfigLoadError, parse_route_config
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    monkeypatch.setenv("DANTE_ENV", "local")
+    routes = tuple(gw.interpretation(profile, language) for profile in HOME_PROFILES)
+    monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", ",".join(p.digest for p in routes))
+    original = home.snapshot
+    review, req = _review_request()
+    assert review.resolve(req.route_config_identity.content_sha256, previous=review.first)
+
+    for target in (*gw.catalogue(), *routes):
+        interpreting = target in routes
+        destination = target if interpreting else None
+        task = Task.EXTRACTION if interpreting else Task.DIALOGUE
+        policy = gw.policy_for(
+            "?", language, False, extracting=interpreting, destination=destination
+        )
+        scope = replace(
+            gw.mandate(uuid7(), language, datetime.now(UTC) + timedelta(minutes=1), destination),
+            pinned=target.digest,
+        )
+        admission = gw.select(scope, policy, task, "?", ())
+        assert admission
+        revision = target.route.identity.revision
+        document = json.loads(target.route.artifact_bytes)
+        binding = document["provider_binding_definitions"][0]
+        binding["region"] = "elsewhere"
+        raw = json.dumps(document).encode()
+        changed = parse_route_config(raw, revision)
+        assert changed.identity != target.route.identity
+        assert changed.document.provider_binding_definitions[0].region == "elsewhere"
+        assert changed.document.provider_bindings == target.route.document.provider_bindings
+        duplicated = raw.replace(b'"region":', b'"region":"other","region":', 1)
+        with pytest.raises(RouteConfigLoadError, match="duplicate JSON key"):
+            parse_route_config(duplicated, revision)
+        for version in (True, False):
+            with pytest.raises(RouteConfigLoadError, match="must be an integer"):
+                parse_route_config(
+                    json.dumps({**document, "schema_version": version}).encode(), revision
+                )
+
+        def resolve(
+            *args: Any,
+            prior: RouteConfigSnapshot = target.route,
+            update: RouteConfigSnapshot = changed,
+            **kwargs: Any,
+        ) -> RouteConfigSnapshot:
+            current = original(*args, **kwargs)
+            return update if current.identity == prior.identity else current
+
+        with monkeypatch.context() as patch:
+            patch.setattr(home, "snapshot", resolve)
+            patch.setattr(home, "wire_size", lambda _: pytest.fail("unapproved measurement"))
+            assert gw.select(scope, policy, task, "?", ()) is None
+            assert admission.resolve(target.digest) is None
+            if target.digest == req.route_config_identity.content_sha256:
+                assert review.dispatch(req, previous=review.first, spent=0) is None
+
+
+def test_inactive_conformance_candidate_cannot_be_promoted_or_used_for_rollback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from pathlib import Path
+
+    from dante.modules.intelligence.application.gateway import (
+        ControlCase,
+        Evaluation,
+        Observation,
+        ProfileReview,
+    )
+    from dante.modules.intelligence.route_config import load_route_config
+
+    config = load_route_config(
+        Path(__file__).resolve().parents[4] / "config/intelligence/revisions",
+        "openai-terra-candidate-v1",
+    )
+    live = gw.catalogue()[0]
+    inactive = replace(live, route=config)
+    cases = frozenset(ControlCase(uuid7(), lang, uuid7()) for lang in live.languages)
+    reference = Evaluation(live, tuple(Observation(c, 1, True) for c in cases), True)
+    proposed = replace(reference, profile=inactive)
+    scope = gw.mandate(uuid7(), "it", datetime.now(UTC) + timedelta(minutes=1))
+    policy = gw.policy_for("?", "it", False)
+    monkeypatch.setattr(home, "wire_size", lambda _: pytest.fail("unexpected projection"))
+    for rollback in (False, True):
+        prior, candidate = (proposed, reference) if rollback else (reference, proposed)
+        review = ProfileReview(Task.DIALOGUE, cases, prior, candidate)
+        assert gw.review_selection(review, scope, policy, "?", (), rollback=rollback) is None
+
+
+def test_profile_review_waits_for_each_complete_observation_window(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from zoneinfo import ZoneInfo
+
+    from dante.modules.intelligence.application.gateway import (
+        ControlCase,
+        Evaluation,
+        Observation,
+        ObservationWindow,
+        ProfileReview,
+    )
+
+    rome = ZoneInfo("Europe/Rome")
+    first = datetime(2025, 10, 26, 2, 15, tzinfo=rome)
+    second = first.replace(fold=1)
+    repeated = ObservationWindow(first, second)
+    assert repeated.end - repeated.start == timedelta(hours=1)
+    prior = ObservationWindow(repeated.start - timedelta(hours=12), repeated.start)
+    with pytest.raises(ValueError, match="empty"):
+        ObservationWindow(second, first)
+    with pytest.raises(ValueError, match="unbound"):
+        ObservationWindow(first.replace(tzinfo=None), second)
+
+    cheap, base, _ = gw.catalogue()
+    scenario, obligation = uuid7(), uuid7()
+    cases = tuple(
+        ControlCase(scenario, lang, obligation, window)
+        for lang in ("it", "en")
+        for window in (prior, repeated)
+    )
+    observations = tuple(Observation(c, 1, True, c.window) for c in cases)
+    reference = Evaluation(base, observations, True)
+    candidate = Evaluation(cheap, observations, True)
+    review = ProfileReview(Task.DIALOGUE, frozenset(cases), reference, candidate)
+    scope = gw.mandate(uuid7(), "it", datetime.now(UTC) + timedelta(minutes=1))
+    policy = gw.policy_for("?", "it", False)
+    assert gw.review_selection(review, scope, policy, "?", (), rollback=False) == cheap
+
+    monkeypatch.setattr(home, "wire_size", lambda _: pytest.fail("unobserved profile projected"))
+    for i, sample in enumerate(observations):
+        if sample.case.window != repeated:
+            continue
+        for incomplete in (
+            None,
+            prior,
+            replace(repeated, start=repeated.start + timedelta(microseconds=1)),
+            replace(repeated, end=repeated.end - timedelta(microseconds=1)),
+            replace(repeated, end=datetime.now(UTC) + timedelta(days=1)),
+        ):
+            results = (
+                *observations[:i],
+                replace(sample, observed=incomplete),
+                *observations[i + 1 :],
+            )
+            incomplete_review = replace(review, candidate=replace(candidate, observations=results))
+            assert (
+                gw.review_selection(incomplete_review, scope, policy, "?", (), rollback=False)
+                is None
+            )
+            assert incomplete_review.eligible(rollback=True) == base

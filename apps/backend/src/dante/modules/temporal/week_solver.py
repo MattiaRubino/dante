@@ -656,6 +656,9 @@ def search(
         m.minimize(target)
         solver.parameters.max_time_in_seconds = remaining
         status = solver.solve(m)
+        # A construction failure remains actionable even if the deadline just elapsed.
+        if status == cp.MODEL_INVALID:
+            return Result("invalid")
         if monotonic() >= deadline or status in (cp.UNKNOWN, cp.FEASIBLE):
             return Result("timeout")
         if status == cp.INFEASIBLE:

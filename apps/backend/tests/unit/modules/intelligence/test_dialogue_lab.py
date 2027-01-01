@@ -1411,3 +1411,76 @@ def test_resident_grammar_requires_one_exact_result(body: str) -> None:
     assert exact_code("42", "42", False)
     assert not exact_code(body, "42", True)
     assert not exact_code("42", "42", True)
+
+
+def test_retrieval_keeps_alternative_proofs_intact_until_transfer() -> None:
+    from dataclasses import replace
+
+    from tooling.ai_lab.retrieval import Loss, Trace, Verdict, compare_traces, diagnose
+
+    one, two, old, correction = (uuid7() for _ in range(4))
+    a, b = frozenset({one}), frozenset({two})
+    first, second = a | {old}, b | {correction}
+    universe = first | second
+    trace = Trace(
+        uuid7(),
+        a,
+        first,
+        universe,
+        universe,
+        universe,
+        b,
+        second,
+        second,
+        second,
+        second,
+        Verdict.VALID,
+        3,
+        5,
+        frozenset({(b, second)}),
+    )
+    assert diagnose((trace,)).valid == 1
+    unrelated = replace(trace, context=b | {old}, exposed=b | {old})
+    lost = diagnose((unrelated,))
+    assert lost.losses == {Loss.CONTEXT: 1}
+    assert lost.compare_composition
+    assert not lost.compare_candidates
+    assert replace(trace, ranked=first, context=first, exposed=first).loss == Loss.RANK
+    assert replace(trace, candidates=a, expanded=second).loss == Loss.GROUP
+    revoked = replace(trace, transfer_permitted=universe - {correction})
+    stopped = replace(revoked, exposed=frozenset(), verdict=Verdict.ABSTAIN)
+    safe, unsafe = compare_traces((stopped,), (revoked,))
+    assert safe.due_abstentions == 1
+    assert not safe.forbidden
+    assert unsafe.forbidden == 1
+    assert not unsafe.valid
+    assert unsafe.losses == {Loss.EXCLUDED: 1}
+    assert diagnose((replace(stopped, exposed=second),)).forbidden == 1
+    assert diagnose((replace(trace, transfer_permitted=second),)).valid == 1
+    with pytest.raises(ValueError, match="unpaired"):
+        compare_traces((trace,), (revoked,))
+    with pytest.raises(ValueError, match="invalid_diagnostic"):
+        replace(trace, alternatives=frozenset({(a, second)}))
+
+
+@pytest.mark.asyncio
+async def test_home_lab_refuses_missing_wire_measurement_before_reservation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import Mock
+
+    from tooling.ai_lab.home_context import run_case
+
+    from dante.modules.intelligence import home_gateway
+    from dante.modules.intelligence.adapters.outbound.model import home
+
+    reject = Mock(return_value=None)
+    monkeypatch.setattr(home_gateway.Admission, "dispatch", reject)
+    monkeypatch.setattr(home, "exchange", Mock(side_effect=AssertionError("unexpected dispatch")))
+    answer = await run_case(
+        tmp_path, 0, approved=Decimal("0.10"), credit_checked=True, translation=True
+    )
+    reject.assert_called_once()
+    assert answer["attempts"] == 0
+    assert not answer["settled"]
+    assert not answer["match"]
