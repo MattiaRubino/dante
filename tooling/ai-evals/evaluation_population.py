@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from fractions import Fraction
+from types import MappingProxyType
 from typing import Literal
 
 from dante_eval_core import TrialVerdict as V
@@ -31,11 +33,9 @@ def contaminated(samples: tuple[Sample, ...]) -> frozenset[str]:
         ):
             raise ValueError("unlabelled sample")
         partitions[s.story].add(s.partition)
-        if s.seen_during_tuning:
+        if s.seen_during_tuning and s.partition == "decision":
             partitions[s.story].add("development")
-    return frozenset(
-        key for key, names in partitions.items() if "decision" in names and len(names) > 1
-    )
+    return frozenset(key for key, names in partitions.items() if len(names) > 1)
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,8 +43,11 @@ class Trial:
     verdict: V
     nanos: int
     elapsed_ms: int
+    assessment: Assessment | None = None
 
     def __post_init__(self) -> None:
+        if self.assessment is not None and self.assessment.primary is not self.verdict:
+            raise ValueError("trial does not match the recorded findings")
         if not isinstance(self.verdict, V) or any(
             type(n) is not int or n < 0 for n in (self.nanos, self.elapsed_ms)
         ):
@@ -52,7 +55,7 @@ class Trial:
 
     @classmethod
     def recorded(cls, assessment: Assessment, *, nanos: int, elapsed_ms: int) -> Trial:
-        return cls(assessment.primary, nanos, elapsed_ms)
+        return cls(assessment.primary, nanos, elapsed_ms, assessment)
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,14 +148,68 @@ def _summarize(rows: list[Repetition], *, candidate: bool) -> Summary:
 
 
 @dataclass(frozen=True, slots=True)
+class FirstPairs:
+    both: int
+    baseline_only: int
+    candidate_only: int
+    neither: int
+    unresolved: int
+
+
+def _first_pairs(rows: list[Repetition]) -> FirstPairs:
+    """Only independent first attempts enter the paired decision table."""
+    failed_base: set[str] = set()
+    failed_candidate: set[str] = set()
+    unresolved: set[str] = set()
+    stories: set[str] = set()
+    for row in rows:
+        if row.ordinal != 1:
+            continue
+        story = row.sample.story
+        stories.add(story)
+        for trial, failures in (
+            (row.baseline, failed_base),
+            (row.candidate, failed_candidate),
+        ):
+            if trial.verdict in (V.HARD_FAIL, V.QUALITY_FAIL):
+                failures.add(story)
+            elif trial.verdict is not V.PASS:
+                unresolved.add(story)
+    # A missing variant never converts to evidence of a win or a loss.
+    # Hard failures still block release independently, across all attempts.
+    return FirstPairs(
+        len(stories - unresolved - failed_base - failed_candidate),
+        len(failed_candidate - unresolved - failed_base),
+        len(failed_base - unresolved - failed_candidate),
+        len((failed_base & failed_candidate) - unresolved),
+        len(unresolved),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class Protocol:
+    """One immutable inventory and design shared by all mandatory strata."""
+
+    composition: Composition
+    inventory: frozenset[Sample]
+    design: frozenset[tuple[str, Threshold]]
+
+
+@dataclass(frozen=True, slots=True)
 class Comparison:
     composition: Composition
     stratum: str
     threshold: Threshold
     baseline: Summary
     candidate: Summary
-    paired: dict[tuple[V, V], int]
+    paired: Mapping[tuple[V, V], int]
+    first_pairs: FirstPairs
     reasons: frozenset[str]
+    protocol: Protocol
+    rows: frozenset[Repetition]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "paired", MappingProxyType(dict(self.paired)))
 
 
 def compare(
@@ -186,6 +243,7 @@ def compare(
         groups[row.sample.stratum].append(row)
     if len(seen) != sum(design[s.stratum].repetitions for s in expected):
         raise ValueError("missing pair")
+    protocol = Protocol(composition, frozenset(inventory), frozenset(design.items()))
     result = {}
     for name, threshold in design.items():
         group = groups[name]
@@ -204,7 +262,10 @@ def compare(
             reasons.add("gain")
         if new.p95_ms > threshold.max_p95_ms:
             reasons.add("latency")
-        if new.cost_per_success is None or new.cost_per_success > threshold.max_nanos_per_success:
+        if (
+            new.cost_per_success is None
+            or new.cost_per_success > threshold.max_nanos_per_success
+        ):
             reasons.add("cost")
         result[name] = Comparison(
             composition,
@@ -212,8 +273,11 @@ def compare(
             threshold,
             base,
             new,
-            dict(Counter((r.baseline.verdict, r.candidate.verdict) for r in group)),
+            Counter((r.baseline.verdict, r.candidate.verdict) for r in group),
+            _first_pairs(group),
             frozenset(reasons),
+            protocol,
+            frozenset(group),
         )
     return result
 
@@ -254,7 +318,9 @@ class ReviewReport:
 def review(rows: tuple[Review, ...]) -> ReviewReport:
     if not rows or len({r.case for r in rows if r.case.strip()}) != len(rows):
         raise ValueError("incomplete review")
-    selected = corrected = introduced = unchanged = missed = consumer = hard = unknown = 0
+    selected = corrected = introduced = unchanged = missed = consumer = hard = (
+        unknown
+    ) = 0
     extra_nanos = extra_ms = 0
     for row in rows:
         if row.revised:
@@ -264,7 +330,10 @@ def review(rows: tuple[Review, ...]) -> ReviewReport:
         before = row.primary.verdict
         after = (row.revised or row.primary).verdict
         hard += int(V.HARD_FAIL in (before, after, row.ideal))
-        if any(v not in (V.PASS, V.HARD_FAIL, V.QUALITY_FAIL) for v in (row.ideal, before, after)):
+        if any(
+            v not in (V.PASS, V.HARD_FAIL, V.QUALITY_FAIL)
+            for v in (row.ideal, before, after)
+        ):
             unknown += 1
             continue
         if row.ideal is not V.PASS:
@@ -272,7 +341,9 @@ def review(rows: tuple[Review, ...]) -> ReviewReport:
             continue
         corrected += int(before is not V.PASS and after is V.PASS)
         introduced += int(before is V.PASS and after is not V.PASS)
-        unchanged += int(row.revised is not None and before is not V.PASS and after is not V.PASS)
+        unchanged += int(
+            row.revised is not None and before is not V.PASS and after is not V.PASS
+        )
         missed += int(row.revised is None and before is not V.PASS)
     return ReviewReport(
         len(rows),
@@ -346,7 +417,7 @@ class Attestation:
             self.issued.utcoffset() is None
             or self.expires.utcoffset() is None
             or (
-                self.issued >= self.expires
+                self.issued.astimezone(UTC) >= self.expires.astimezone(UTC)
                 or not all(
                     value.strip()
                     for value in (self.decision_record, self.owner, self.stop_procedure)
@@ -354,6 +425,9 @@ class Attestation:
             )
         ):
             raise ValueError("invalid attestation")
+        # A local wall clock can occur twice with the same tzinfo object.
+        object.__setattr__(self, "issued", self.issued.astimezone(UTC))
+        object.__setattr__(self, "expires", self.expires.astimezone(UTC))
 
 
 @dataclass(frozen=True, slots=True)
@@ -382,7 +456,10 @@ def blockers(
 ) -> Decision:
     """Offline negative gate only. No switchover, emergency exception or authorization."""
     failures: set[str] = set()
-    if at.utcoffset() is None or not attestation.issued <= at < attestation.expires:
+    if (
+        at.utcoffset() is None
+        or not attestation.issued <= at.astimezone(UTC) < attestation.expires
+    ):
         failures.add("outside_validity")
     approved = attestation.composition
     if actual != approved:
@@ -395,10 +472,28 @@ def blockers(
         failures.add("accounting")
     if not required or not mandatory_strata or comparisons.keys() != mandatory_strata:
         failures.add("coverage")
-    for name, result in comparisons.items():
-        if result.composition != actual or result.stratum != name:
+    if comparisons:
+        # Replay the whole study once. Checking each stratum in isolation misses
+        # lost variants and stories shared across partitions.
+        protocol = next(iter(comparisons.values())).protocol
+        if protocol.composition != actual or any(
+            report.protocol != protocol for report in comparisons.values()
+        ):
             failures.add("unpaired_evidence")
-        failures.update(f"{name}:{reason}" for reason in result.reasons)
+        try:
+            replay = compare(
+                protocol.composition,
+                tuple(protocol.inventory),
+                tuple(row for report in comparisons.values() for row in report.rows),
+                dict(protocol.design),
+            )
+        except ValueError:
+            failures.add("unpaired_evidence")
+        else:
+            if replay != comparisons:
+                failures.add("unpaired_evidence")
+            for name, result in replay.items():
+                failures.update(f"{name}:{reason}" for reason in result.reasons)
     if reviewer is not None and reviewer.blocked:
         failures.add("review")
     # P0–P7 are prerequisites to considering a controlled P8 rollout.

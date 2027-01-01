@@ -9,6 +9,7 @@ import {
 } from '@testing-library/react';
 import { i18n } from '../../../../bootstrap/i18n';
 import Conversation from './conversation';
+import * as timelineRuntime from '../../../temporal/timeline-runtime-boundary';
 import { invalidateTemporalTimelineRead } from '../../../temporal/timeline-invalidation';
 import { Thread } from './thread';
 import { Options } from './controls';
@@ -789,4 +790,157 @@ it('leaves protected text editable and opens permissions without forwarding the 
     window.removeEventListener('dante:open-health-permissions', open);
     sessionStorage.removeItem(key);
   }
+});
+
+describe('Home conversation continuity', () => {
+  const key = 'dante.chat.' + session.auth_session_ref;
+  const props = {
+    session,
+    collapsed: false,
+    wide: true,
+    onResize: vi.fn(),
+    onToggleCollapsed: vi.fn(),
+  };
+  async function prepare() {
+    await i18n.changeLanguage('en');
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    const original = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'scrollTo',
+    );
+    HTMLElement.prototype.scrollTo = vi.fn();
+    return () => {
+      cleanup();
+      if (original)
+        Object.defineProperty(HTMLElement.prototype, 'scrollTo', original);
+      else Reflect.deleteProperty(HTMLElement.prototype, 'scrollTo');
+      sessionStorage.removeItem(key);
+      vi.restoreAllMocks();
+    };
+  }
+  it('discards the pending quote and draft on branch withdrawal before a late read', async () => {
+    const dispose = await prepare();
+    try {
+      sessionStorage.setItem(key, id + ':' + turn);
+      let notify: ((event: MessageEvent<unknown>) => void) | null = null;
+      vi.stubGlobal(
+        'BroadcastChannel',
+        class {
+          constructor(name: string) {
+            expect(name).toBe(key);
+          }
+          set onmessage(handler: (event: MessageEvent<unknown>) => void) {
+            notify = handler;
+          }
+          close() {}
+          postMessage() {}
+        },
+      );
+      const branch = fixture();
+      branch.turns.pop();
+      branch.tip = turn;
+      let release!: (response: Response) => void;
+      const response = new Promise<Response>((resolve) => {
+        release = resolve;
+      });
+      let quoteSignal: AbortSignal | null | undefined;
+      const sent = vi.fn();
+      let reads = 0;
+      const { fetcher } = transport({});
+      fetcher.mockImplementation((url, init) => {
+        const path = url instanceof Request ? url.url : url.toString();
+        if (path.endsWith('/library'))
+          return Promise.resolve(Response.json({ items: [], more: false }));
+        if (path.endsWith('/window')) {
+          if (++reads === 1) return Promise.resolve(Response.json(branch));
+          quoteSignal = init?.signal;
+          return response;
+        }
+        sent(path);
+        return Promise.resolve(Response.json({}, { status: 409 }));
+      });
+      const view = render(createElement(Conversation, props));
+      fireEvent.click(await view.findByRole('button', { name: 'Quote reply' }));
+      const field = view.getByRole('textbox');
+      fireEvent.change(field, { target: { value: 'Reconsider this' } });
+      fireEvent.keyDown(field, { key: 'Enter' });
+      await waitFor(() => expect(quoteSignal?.aborted).toBe(false));
+      await act(async () => {
+        notify?.(new MessageEvent('message', { data: { deleted: id } }));
+        release(Response.json(branch));
+        await response;
+      });
+      expect(quoteSignal?.aborted).toBe(true);
+      expect(sent).not.toHaveBeenCalled();
+      expect(sessionStorage.getItem(key)).toBeNull();
+      expect(view.queryByDisplayValue('Reconsider this')).toBeNull();
+      expect(view.queryAllByText('First')).toHaveLength(0);
+    } finally {
+      dispose();
+    }
+  });
+
+  it.each([true, false])(
+    'keeps the original send zone only on an identical retry (edited=%s)',
+    async (edited) => {
+      const dispose = await prepare();
+      try {
+        const runtime = {
+          state: { status: 'loading' as const },
+          refresh: vi.fn(),
+          viewZoneId: 'Asia/Kathmandu',
+          setViewZoneId: vi.fn(),
+          reviseSchedule: vi.fn(),
+          unscheduleSchedule: vi.fn(),
+          undoScheduleUnschedule: vi.fn(),
+        };
+        vi.spyOn(
+          timelineRuntime,
+          'useOptionalTemporalTimelineRuntime',
+        ).mockReturnValue(runtime);
+        const { fetcher } = transport({});
+        const sends: Record<string, unknown>[] = [];
+        fetcher.mockImplementation((url, init) => {
+          const path = url instanceof Request ? url.url : url.toString();
+          if (path.endsWith('/send') && typeof init?.body === 'string')
+            sends.push(JSON.parse(init.body) as Record<string, unknown>);
+          return Promise.reject(new TypeError('offline'));
+        });
+        const view = render(createElement(Conversation, props));
+        const field = view.getByRole('textbox');
+        fireEvent.change(field, { target: { value: 'My agenda tomorrow' } });
+        fireEvent.keyDown(field, { key: 'Enter' });
+        await view.findByDisplayValue('My agenda tomorrow');
+        expect(sends).toHaveLength(1);
+        expect(sends[0]).toMatchObject({ view_zone_id: runtime.viewZoneId });
+        vi.mocked(
+          timelineRuntime.useOptionalTemporalTimelineRuntime,
+        ).mockReturnValue({ ...runtime, viewZoneId: 'America/St_Johns' });
+        view.rerender(createElement(Conversation, props));
+        if (edited)
+          fireEvent.change(field, { target: { value: 'My agenda today' } });
+        fireEvent.keyDown(field, { key: 'Enter' });
+        await view.findByDisplayValue(
+          edited ? 'My agenda today' : 'My agenda tomorrow',
+        );
+        expect(sends).toHaveLength(2);
+        if (edited) {
+          expect(sends[1]).toMatchObject({
+            view_zone_id: 'America/St_Johns',
+            question: 'My agenda today',
+          });
+          expect(sends[1]?.request).not.toBe(sends[0]?.request);
+        } else expect(sends[1]).toEqual(sends[0]);
+      } finally {
+        dispose();
+      }
+    },
+  );
 });

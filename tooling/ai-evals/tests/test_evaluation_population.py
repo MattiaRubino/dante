@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from fractions import Fraction
 from pathlib import Path
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -20,6 +21,7 @@ from dante_eval_core import TrialVerdict as V
 from evaluation_population import (
     Attestation,
     Check,
+    Comparison,
     Composition,
     Repetition,
     Review,
@@ -31,7 +33,7 @@ from evaluation_population import (
     contaminated,
     review,
 )
-from qualification import Boundary, Observation, Variant, assess
+from qualification import Assessment, Boundary, Observation, Variant, assess
 
 PASS = Trial(V.PASS, 2, 10)
 FAIL = Trial(V.QUALITY_FAIL, 2, 10)
@@ -57,7 +59,8 @@ BUILD = Composition(
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 PROOF = Attestation(BUILD, NOW, NOW + timedelta(days=1), "record", "owner", "stop")
 CHECKS = tuple(
-    Check(name, BUILD, "PASS") for name in (*[f"P{i}" for i in range(8)], "focused", "acceptance")
+    Check(name, BUILD, "PASS")
+    for name in (*[f"P{i}" for i in range(8)], "focused", "acceptance")
 )
 
 
@@ -73,7 +76,9 @@ def test_contaminated_translations_and_continuations_are_not_new_families(
         compare(BUILD, (SAMPLE, other), (), {"ordinary": DEFAULT})
 
 
-@pytest.mark.parametrize("successes,k", [((3, 2, 0), 3), ((2, 0, 1, 1, 1), 2), ((1,), 1)])
+@pytest.mark.parametrize(
+    "successes,k", [((3, 2, 0), 3), ((2, 0, 1, 1, 1), 2), ((1,), 1)]
+)
 def test_family_denominators_are_independent_of_trial_order(
     successes: tuple[int, ...], k: int
 ) -> None:
@@ -88,7 +93,9 @@ def test_family_denominators_are_independent_of_trial_order(
     assert result.candidate.attempts == k * len(samples)
     assert result.candidate.successes == sum(successes)
     assert result.candidate.families == len(samples)
-    assert result.candidate.first == result.candidate.ever == sum(n > 0 for n in successes)
+    assert (
+        result.candidate.first == result.candidate.ever == sum(n > 0 for n in successes)
+    )
     assert result.candidate.always == sum(n == k for n in successes)
     assert result.paired[V.QUALITY_FAIL, V.PASS] == sum(successes)
     assert compare(BUILD, samples, rows[::-1], design)["ordinary"] == result
@@ -156,7 +163,9 @@ def test_ideal_preview_that_changes_state_localizes_the_consumer_fault() -> None
         frozenset(),
     )
     case = Variant(fixture, "r", rule, frozenset({"read-only"}))
-    observation = Observation(rule.observers, ("change",), frozenset(), frozenset(), frozenset())
+    observation = Observation(
+        rule.observers, ("change",), frozenset(), frozenset(), frozenset()
+    )
     # Inject a valid structured proposal directly. Readback still observes a write.
     preview = AssertionSpec("equals", "action", "preview", AssertionSeverity.HARD)
     ideal = assess(
@@ -211,7 +220,9 @@ def decision(
     ).blockers
 
 
-def test_adapter_conformance_does_not_replace_production_composition_or_acceptance() -> None:
+def test_adapter_conformance_does_not_replace_production_composition_or_acceptance() -> (
+    None
+):
     assert not decision()
     assert {"P5", "P6", "P7"} <= decision(checks=CHECKS[:4])
     for i, check in enumerate(CHECKS):
@@ -225,7 +236,12 @@ def test_adapter_conformance_does_not_replace_production_composition_or_acceptan
         NOW,
         checks,
         frozenset({"focused", "acceptance"}),
-        compare(BUILD, (SAMPLE,), (Repetition(SAMPLE, 1, PASS, PASS),), {"ordinary": DEFAULT}),
+        compare(
+            BUILD,
+            (SAMPLE,),
+            (Repetition(SAMPLE, 1, PASS, PASS),),
+            {"ordinary": DEFAULT},
+        ),
         mandatory_strata=frozenset({"ordinary"}),
         reviewer=None,
     )
@@ -234,7 +250,9 @@ def test_adapter_conformance_does_not_replace_production_composition_or_acceptan
     assert report.engineering[-1].status == "BLOCKED_ENV"
 
 
-def test_retries_and_expiration_require_new_evidence_without_rewriting_history() -> None:
+def test_retries_and_expiration_require_new_evidence_without_rewriting_history() -> (
+    None
+):
     for build in (
         replace(BUILD, sdk="next"),
         replace(BUILD, retries=1),
@@ -251,7 +269,10 @@ def test_retries_and_expiration_require_new_evidence_without_rewriting_history()
 def test_evidence_from_a_different_composition_cannot_satisfy_the_same_checks() -> None:
     different = replace(BUILD, destination="other-region")
     stale = compare(
-        different, (SAMPLE,), (Repetition(SAMPLE, 1, PASS, PASS),), {"ordinary": DEFAULT}
+        different,
+        (SAMPLE,),
+        (Repetition(SAMPLE, 1, PASS, PASS),),
+        {"ordinary": DEFAULT},
     )
     report = blockers(
         BUILD,
@@ -266,7 +287,9 @@ def test_evidence_from_a_different_composition_cannot_satisfy_the_same_checks() 
     assert report.blockers == {"unpaired_evidence"}
 
 
-def test_missing_observation_window_blocks_expansion_with_perfect_daytime_results() -> None:
+def test_missing_observation_window_blocks_expansion_with_perfect_daytime_results() -> (
+    None
+):
     daytime = replace(SAMPLE, stratum="daytime")
     results = compare(
         BUILD, (daytime,), (Repetition(daytime, 1, PASS, PASS),), {"daytime": DEFAULT}
@@ -283,3 +306,172 @@ def test_missing_observation_window_blocks_expansion_with_perfect_daytime_result
             reviewer=None,
         )
         assert report.blockers == {"coverage"}
+
+
+@pytest.mark.parametrize(
+    ("zone", "wall"),
+    [
+        ("Europe/Rome", datetime(2026, 10, 25, 2, 15, tzinfo=UTC)),
+        ("America/New_York", datetime(2026, 11, 1, 1, 15, tzinfo=UTC)),
+        ("Australia/Lord_Howe", datetime(2026, 4, 5, 1, 40, tzinfo=UTC)),
+    ],
+)
+def test_attestation_validity_uses_instants_on_both_sides_of_fold(
+    zone: str, wall: datetime
+) -> None:
+    first = wall.replace(tzinfo=ZoneInfo(zone), fold=0)
+    second = first.replace(fold=1)
+    proof = replace(PROOF, issued=first, expires=second)
+    reports = compare(
+        BUILD, (SAMPLE,), (Repetition(SAMPLE, 1, PASS, PASS),), {"ordinary": DEFAULT}
+    )
+    for at, eligible in (
+        (first, True),
+        (second, False),
+        (wall.replace(tzinfo=None), False),
+        (first.astimezone(UTC) - timedelta(microseconds=1), False),
+        (
+            (second.astimezone(UTC) - timedelta(microseconds=1)).astimezone(
+                first.tzinfo
+            ),
+            True,
+        ),
+    ):
+        result = blockers(
+            BUILD,
+            proof,
+            at,
+            CHECKS,
+            frozenset({"focused"}),
+            reports,
+            mandatory_strata=frozenset({"ordinary"}),
+            reviewer=None,
+        )
+        assert result.blockers == (set() if eligible else {"outside_validity"})
+    with pytest.raises(ValueError):
+        replace(proof, issued=second, expires=first)
+
+
+def test_tuning_material_and_regression_do_not_supply_independent_families() -> None:
+    known = replace(SAMPLE, partition="regression")
+    tuning = replace(known, partition="development", language="en")
+    assert contaminated((known, tuning)) == {"story"}
+    assert not contaminated((replace(known, seen_during_tuning=True),))
+
+
+def test_negative_gate_replays_evidence_instead_of_trusting_edited_summaries() -> None:
+    findings = Assessment(
+        "case",
+        "r1",
+        frozenset({"scope"}),
+        frozenset({V.HARD_FAIL, V.INVALID_HARNESS}),
+        ("excess:write", "observer:cost"),
+    )
+    measured = Trial.recorded(findings, nanos=5, elapsed_ms=20)
+    batch = (Repetition(SAMPLE, 1, PASS, measured),)
+    criteria = {"ordinary": DEFAULT}
+    summary = compare(BUILD, (SAMPLE,), batch, criteria)["ordinary"]
+    criteria.clear()
+    with pytest.raises(TypeError):
+        summary.paired[V.PASS, V.HARD_FAIL] = 0  # type: ignore[index]
+    assert summary.rows == frozenset(batch)
+    assert next(iter(summary.rows)).candidate.assessment == findings
+    with pytest.raises(ValueError):
+        replace(measured, verdict=V.PASS)
+    for result in (
+        summary,
+        replace(summary, reasons=frozenset()),
+        replace(summary, candidate=summary.baseline),
+        replace(summary, paired={}),
+        replace(summary, threshold=replace(DEFAULT, max_p95_ms=1)),
+    ):
+        decision_record = blockers(
+            BUILD,
+            PROOF,
+            NOW,
+            CHECKS,
+            frozenset({"focused"}),
+            {"ordinary": result},
+            mandatory_strata=frozenset({"ordinary"}),
+            reviewer=None,
+        )
+        assert "ordinary:hard" in decision_record.blockers
+        assert ("unpaired_evidence" in decision_record.blockers) == (result != summary)
+
+
+def test_first_pairs_count_families_once_and_keep_missing_evidence_separate() -> None:
+    outcomes = [
+        (PASS, PASS),
+        (PASS, FAIL),
+        (FAIL, PASS),
+        (FAIL, FAIL),
+        (Trial(V.INVALID_GRADER, 1, 1), PASS),
+        (PASS, Trial(V.INCONCLUSIVE, 1, 1)),
+        (FAIL, PASS),
+    ]
+    rows: list[Repetition] = []
+    for i, (baseline, candidate) in enumerate(outcomes):
+        for language in ("it", "en"):
+            sample = replace(SAMPLE, story=str(i), language=language)
+            rows.extend(
+                (
+                    Repetition(
+                        sample, 1, baseline if language == "en" else PASS, candidate
+                    ),
+                    Repetition(sample, 2, PASS, PASS),
+                )
+            )
+    results = compare(
+        BUILD,
+        tuple(r.sample for r in rows if r.ordinal == 1),
+        tuple(reversed(rows)),
+        {"ordinary": replace(DEFAULT, families=len(outcomes), repetitions=2)},
+    )
+    first = results["ordinary"].first_pairs
+    assert (
+        first.both,
+        first.baseline_only,
+        first.candidate_only,
+        first.neither,
+        first.unresolved,
+    ) == (1, 1, 2, 1, 2)
+    assert sum(results["ordinary"].paired.values()) == 28
+
+
+def test_replay_does_not_merge_independent_studies_or_lose_variants() -> None:
+    def study(story: str) -> dict[str, Comparison]:
+        cases = (
+            SAMPLE,
+            replace(SAMPLE, language="en"),
+            replace(SAMPLE, story=story, stratum="rare"),
+        )
+        return compare(
+            BUILD,
+            cases,
+            tuple(Repetition(s, 1, PASS, PASS) for s in cases),
+            {"ordinary": DEFAULT, "rare": DEFAULT},
+        )
+
+    reports = study("other")
+    original = reports["ordinary"]
+    for change in (
+        original,
+        study("different")["ordinary"],
+        replace(
+            original,
+            rows=frozenset(r for r in original.rows if r.sample.language == "en"),
+        ),
+    ):
+        verdict = blockers(
+            BUILD,
+            PROOF,
+            NOW,
+            CHECKS,
+            frozenset({"focused"}),
+            {**reports, "ordinary": change},
+            mandatory_strata=frozenset(reports),
+            reviewer=None,
+        )
+        assert verdict.blockers == (
+            set() if change == original else {"unpaired_evidence"}
+        )

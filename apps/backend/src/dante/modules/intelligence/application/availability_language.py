@@ -55,11 +55,27 @@ _IT_TIME = rf"(?:{_words(_IT_HOURS)}{_IT_TAIL}|{_words(_IT_SHORT)}{_IT_TAIL} [ap
 _EN_TIME = rf"{_words(_EN_HOURS)}(?: {_words(_EN_MINUTES)})? [ap]m"
 _TIME = rf"(?:{_DIGITS}|{_IT_TIME}|{_EN_TIME})"
 _EXPLICIT = rf"{_HH}(?:{_MM}(?:{_HALF})?|{_HALF})"
-WINDOWS = (
-    rf"(?P<window_start>(?:[tf]ra (?:le (?:ore )?)?|between ){_TIME}) (?P<window_end>(?:e (?:le (?:ore )?)?|and ){_TIME})",
-    rf"(?P<window_start>(?:dalle (?:ore )?|from ){_TIME}) (?P<window_end>(?:(?:fino )?alle (?:ore )?|to |until ){_TIME})",
-    rf"(?P<window_start>{_EXPLICIT})(?: *[-\u2013\u2014] *| to )(?P<window_end>{_EXPLICIT})",
-)
+
+
+def _ranges(clock: str) -> tuple[str, ...]:
+    return (
+        rf"(?P<window_start>(?:[tf]ra (?:le (?:ore )?)?|between ){clock}) (?P<window_end>(?:e (?:le (?:ore )?)?|and ){clock})",
+        rf"(?P<window_start>(?:dalle (?:ore )?|from ){clock}) (?P<window_end>(?:(?:fino )?alle (?:ore )?|to |until ){clock})",
+        rf"(?P<window_start>{_EXPLICIT})(?: *[-\u2013\u2014] *| to )(?P<window_end>{_EXPLICIT})",
+    )
+
+
+WINDOWS = _ranges(_TIME)
+# An additional, underspecified range must not be discarded as part of a
+# supplied comparison. Ambiguous hours can block disclosure, never authorize a read.
+_UNRESOLVED = rf"(?:{_TIME}|{_words(_IT_SHORT)}|{_words(_EN_HOURS)})"
+_POSSIBLE_WINDOWS = tuple(re.compile(rf"\b{pattern}\b", re.I) for pattern in _ranges(_UNRESOLVED))
+
+
+def possible_window(text: str) -> bool:
+    return any(pattern.search(text) for pattern in _POSSIBLE_WINDOWS)
+
+
 _ENDPOINT = re.compile(rf"(?<!\S)({_TIME})$", re.I)
 _NUMERIC = re.compile(rf"({_HH}(?:{_MM})?)(?: ?([ap]m))?")
 

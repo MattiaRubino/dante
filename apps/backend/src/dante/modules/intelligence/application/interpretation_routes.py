@@ -352,6 +352,17 @@ def _preference(
     return pieces, canonical
 
 
+_COMPARE = re.compile(
+    r"^(?:per favore[, ]+|please )?(?:confronta(?:mi)?|paragona|metti a confronto|"
+    r"puoi confrontare|potresti confrontare|compare|contrast|weigh|(?:can|could) you compare)\b",
+    re.I,
+)
+_GIVEN_WINDOWS = tuple(
+    re.compile(rf"ho (?:solo|soltanto|esclusivamente|unicamente) (?:{pattern})\b", re.I)
+    for pattern in availability_language.WINDOWS
+)
+
+
 def restricted(t: Intake) -> bool:
     """An incomplete structured request must not fall through to a raw dialogue.
 
@@ -372,21 +383,40 @@ def restricted(t: Intake) -> bool:
     if availability_language.indirect_request(direct):
         return True
     # Only an actual request can combine a lone clock with another clause.
-    # An unpunctuated assertion still fences explicit availability and ranges.
+    # A supplied time constraint in a comparison is not itself a lookup.
+    # Every other potential request, even on a separate segment, still counts.
     request = False
     auxiliary = False
+    constraints: list[str] = []
+    supplied = False
     for text in direct:
         body = text.rstrip(".?!;")
         if _QUERY[0].search(body) or native._QUERY_HINT.search(body):
             request = True
             break
-        if _INTERROGATIVE.search(body):
-            if text.endswith("?") or availability_language.INVERTED_HINT.search(body):
+        start = 0
+        for match in _INTERROGATIVE.finditer(body):
+            if text.endswith("?") or availability_language.INVERTED_HINT.match(body, match.start()):
                 request = True
                 break
-            auxiliary = True
-    if not (request or auxiliary):
+            for pattern in _GIVEN_WINDOWS:
+                window = pattern.match(body, match.start())
+                if window:
+                    supplied = True
+                    constraints.append(body[start : match.start()])
+                    start = window.end()
+                    break
+            else:
+                auxiliary = True
+        if request:
+            break
+        constraints.append(body[start:])
+    if not (request or auxiliary or supplied):
         return False
+    if supplied and not (request or auxiliary) and any(_COMPARE.match(t) for t in direct):
+        return any(
+            availability_language.availability_hint(text, assertion=True) for text in direct
+        ) or any(availability_language.possible_window(part) for part in constraints)
     return any(
         availability_language.availability_hint(text, assertion=not request)
         or availability_language.has_window(text)

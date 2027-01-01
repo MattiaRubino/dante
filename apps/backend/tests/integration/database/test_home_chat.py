@@ -13,6 +13,7 @@ import psycopg
 import pytest
 from sqlalchemy import select
 from tests.integration.database.watch_support import Scenario
+from tests.integration.database.watch_support import scene as scene
 from tooling.ai_lab.dispatch import strategy
 from tooling.ai_lab.routes import candidate, tariff
 
@@ -3623,13 +3624,8 @@ async def test_display_receipt_rechecks_the_locked_revision(
             assert not presentation.stored(state).events
 
 
-async def _retire_second_session(
-    s: Scenario, head: UUID, monkeypatch: pytest.MonkeyPatch, *, expired: bool
-) -> None:
+def _second_session(s: Scenario) -> DanteContext:
     from dataclasses import replace
-
-    from dante.modules.chat import presentation, presentation_retention
-    from dante.platform.database.mappings.chat import ChatConversationRow
 
     # A session sharing the same page and owner expires independently.
     second = replace(s.ctx, principal=replace(s.ctx.principal, auth_session_ref=uuid7()))
@@ -3644,6 +3640,17 @@ async def _retire_second_session(
             WHERE auth_session_ref=%s""",
             (sid, secrets.token_bytes(32), s.ctx.principal.auth_session_ref),
         )
+    return second
+
+
+async def _retire_second_session(
+    s: Scenario, head: UUID, monkeypatch: pytest.MonkeyPatch, *, expired: bool
+) -> None:
+    from dante.modules.chat import presentation, presentation_retention
+    from dante.platform.database.mappings.chat import ChatConversationRow
+
+    second = _second_session(s)
+    sid = second.principal.auth_session_ref
     async with s.factory.begin() as db:
         turn = await db.get(Turn, head)
         assert turn
@@ -3753,7 +3760,7 @@ async def test_reordered_views_repeat_only_a_verified_common_scope(
             id=key, request=uuid7(), head=head, parent=head, language=language, question=ordinal
         )
         response = await phone.post("chat/send", json=choice.model_dump(mode="json"))
-        assert response.status_code == 200
+        assert response.status_code == 200, response.json().get("code")
         assert not response.json()["timeline_changed"]
         page = (await phone.post("chat/window", json={"id": str(key)})).json()
         message = page["turns"][-1]["answer"]
@@ -7463,3 +7470,383 @@ async def test_lost_reply_and_two_settlement_channels_survive_chat_erasure(
         assert calls == ["POST"]
     finally:
         await runtime.dispose()
+
+
+def _chat_surface(s: Scenario, ctx: DanteContext) -> httpx2.AsyncClient:
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI
+
+    from dante.context.dependencies import require_mutating_dante_context
+    from dante.modules.chat import api
+    from dante.platform.config.settings import Environment
+    from dante.platform.http.problem import RequestContextMiddleware, install_problem_handlers
+
+    app = FastAPI()
+    install_problem_handlers(app)
+    app.add_middleware(RequestContextMiddleware)
+    app.include_router(api.router)
+    app.state.settings = SimpleNamespace(env=Environment.UAT)
+    app.state.database_runtime = SimpleNamespace(session_factory=s.factory)
+    app.state.auth_runtime = SimpleNamespace(service=SimpleNamespace(session_idle_seconds=3600))
+    app.dependency_overrides[require_mutating_dante_context] = lambda: ctx
+    return httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(app=app),
+        headers={"X-Dante-Chat-Surface": str(uuid7())},
+        base_url="https://dante.test/api/v1/chat/",
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("zone", ["Asia/Kathmandu", "America/St_Johns"])
+async def test_lost_http_receipt_binds_original_zone_beyond_visible_branch(
+    scene: Scenario, zone: str
+) -> None:
+    from dante.platform.database.mappings.chat import ChatConversationRow
+
+    s = scene
+    message = ChatSend(id=uuid7(), request=uuid7(), question="Agenda 2027-03-07", view_zone_id=zone)
+    payload = message.model_dump(mode="json")
+    query = {"id": payload["id"], "request": payload["request"]}
+    committed = asyncio.Event()
+    release = asyncio.Event()
+
+    async def hold_reply(response: httpx2.Response) -> None:
+        committed.set()
+        await release.wait()
+
+    async with _chat_surface(s, s.ctx) as writer, _chat_surface(s, _second_session(s)) as reader:
+        writer.event_hooks["response"].append(hold_reply)
+        async with asyncio.TaskGroup() as tasks:
+            late = tasks.create_task(writer.post("send", json=payload))
+            try:
+                await asyncio.wait_for(committed.wait(), timeout=20)
+                first = await reader.post("outcome", json=query)
+                assert first.status_code == 200
+                original = first.json()["turn"]
+                head = original
+                for _ in range(20):
+                    next_message = dict(payload, request=str(uuid7()), parent=head, head=head)
+                    accepted = await reader.post("send", json=next_message)
+                    assert accepted.status_code == 200
+                    head = accepted.json()["turn"]
+                page = (await reader.post("window", json={"id": query["id"]})).json()
+                assert len(page["turns"]) == 20
+                assert all(turn["id"] != original for turn in page["turns"])
+                assert not late.done()
+                replay = await reader.post("send", json=payload)
+                assert replay.status_code == 200
+                assert replay.json()["turn"] == original
+                for changed in ("Europe/Rome", None):
+                    rejected = await reader.post("send", json=dict(payload, view_zone_id=changed))
+                    assert rejected.status_code == 409
+                    assert rejected.json()["code"] == "chat.conflict"
+                assert (await reader.post("outcome", json=query)).json() == first.json()
+                async with s.factory.begin() as db:
+                    chat = await db.scalar(
+                        select(ChatConversationRow).where(
+                            ChatConversationRow.client_ref == message.id
+                        )
+                    )
+                    assert chat
+                    assert chat.head_ref == UUID(head)
+                    assert chat.revision == page["item"]["revision"]
+                    rows = list(
+                        await db.scalars(select(Turn).where(Turn.chat_ref == chat.chat_ref))
+                    )
+                    assert len(rows) == 21
+                    assert all(row.view_zone_id == zone and row.charge == 0 for row in rows)
+                deletion = await reader.post(
+                    "change",
+                    json={
+                        "id": query["id"],
+                        "turn": head,
+                        "action": "delete",
+                        "revision": page["item"]["revision"],
+                    },
+                )
+                assert deletion.status_code == 200
+                for endpoint, body in (
+                    ("send", payload),
+                    ("window", {"id": query["id"]}),
+                    ("outcome", query),
+                ):
+                    missing = await reader.post(endpoint, json=body)
+                    assert missing.status_code == 404
+                    assert message.question not in missing.text
+                    assert original not in missing.text
+            finally:
+                release.set()
+        assert late.result().json() == replay.json()
+        assert message.question not in late.result().text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("during", [False, True])
+async def test_reopened_branch_loses_quotation_when_another_session_deletes_chat(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, during: bool
+) -> None:
+    s = scene
+    chat = uuid7()
+    calls: list[str] = []
+    replies = (
+        "Il basalto è una roccia vulcanica.",
+        "Il quarzo è un minerale.",
+        "Risposta tardiva.",
+    )
+    monkeypatch.setattr(home, "credential", lambda: "unused")
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    async with _chat_surface(s, s.ctx) as writer, _chat_surface(s, _second_session(s)) as reader:
+
+        async def erase() -> None:
+            current = (await reader.post("window", json={"id": str(chat)})).json()
+            deleted = await reader.post(
+                "change",
+                json={
+                    "id": str(chat),
+                    "turn": current["head"],
+                    "revision": current["item"]["revision"],
+                    "action": "delete",
+                },
+            )
+            assert deleted.status_code == 200
+
+        async def exchange(packet: ChatRequest) -> ChatResponse:
+            calls.append(" ".join(m.content for m in packet.messages))
+            if len(calls) == 3:
+                await erase()
+            return ChatResponse(
+                replies[len(calls) - 1],
+                "stop",
+                ProviderUsageEvidence(
+                    ProviderUsageState.KNOWN, 20, 5, 25, reasoning_tokens=2, cached_input_tokens=0
+                ),
+            )
+
+        monkeypatch.setattr(home, "exchange", exchange)
+        root = ChatSend(id=chat, request=uuid7(), question="Descrivi una roccia")
+        a = await writer.post("send", json=root.model_dump(mode="json"))
+        assert a.status_code == 200
+        first = UUID(a.json()["turn"])
+        alternative = ChatSend(
+            id=chat, request=uuid7(), question="Descrivi un minerale", head=first, source=first
+        )
+        b = await writer.post("send", json=alternative.model_dump(mode="json"))
+        assert b.status_code == 200
+        second = UUID(b.json()["turn"])
+        assert len(calls) == 2
+        assert "basalto" not in calls[1]
+        for client in (reader, writer):
+            page = (
+                await client.post("window", json={"id": str(chat), "branch": str(first)})
+            ).json()
+            assert page["tip"] == str(first)
+            assert page["head"] == str(second)
+            assert [r["answer"] for r in page["turns"]] == [replies[0]]
+        assert len(calls) == 2
+        follow = ChatSend(
+            id=chat,
+            request=uuid7(),
+            question="Spiega il passaggio citato",
+            head=second,
+            parent=first,
+            quote=first,
+            excerpt="basalto",
+        )
+        async with s.factory.begin() as db:
+            receipt, job = await admit(db, s.ctx.principal, follow, 3600, identity=s.ctx)
+            assert job
+            assert first in job.plan.turn.source_refs
+            assert second not in job.plan.turn.source_refs
+        if not during:
+            await erase()
+        await complete(s.factory, job)
+        await complete(s.factory, job)
+        assert len(calls) == 2 + int(during)
+        if during:
+            assert "basalto" in calls[2]
+            assert "quarzo" not in calls[2]
+        async with s.factory.begin() as db:
+            for ref in (first, second, receipt.turn):
+                row = await db.get(Turn, ref)
+                assert row
+                assert (row.status, row.question, row.answer, row.quotation) == (
+                    "deleted",
+                    "",
+                    None,
+                    None,
+                )
+                entries = await attempts(db, row)
+                assert len(entries) == int(ref != receipt.turn or during)
+        for client in (writer, reader):
+            assert (
+                await client.post("send", json=follow.model_dump(mode="json"))
+            ).status_code == 404
+            assert (await client.post("library", json={"query": "basalto"})).json()["items"] == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("withdraw_own", [True, False])
+async def test_same_title_and_client_keys_isolate_inflight_revocation(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    withdraw_own: bool,
+) -> None:
+    import logging
+
+    from tests.integration.database.watch_support import owner_scene
+
+    from dante.platform.observability.logging import DanteJsonFormatter
+
+    s = scene
+    title = "Geologia vulcanica"
+    secrets_by_owner = ("Nerofumo", "Indaco")
+    late = "La seconda roccia è sedimentaria."
+    root = ChatSend(id=uuid7(), request=uuid7(), question=title)
+    sent: list[str] = []
+    caplog.set_level(logging.INFO, logger="dante")
+    monkeypatch.setattr(home, "credential", lambda: "unused")
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    async with owner_scene(s.db, monkeypatch) as other:
+        revoked = s if withdraw_own else other
+
+        async def exchange(packet: ChatRequest) -> ChatResponse:
+            sent.append(" ".join(m.content for m in packet.messages))
+            if len(sent) <= 2:
+                answer = "Campione " + secrets_by_owner[len(sent) - 1]
+            else:
+                with revoked.admin() as conn:
+                    result = conn.execute(
+                        "UPDATE dante.auth_session SET revoked_at=now(),revocation_reason_code='logout' WHERE auth_session_ref=%s",
+                        (revoked.ctx.principal.auth_session_ref,),
+                    )
+                    assert result.rowcount == 1
+                answer = late
+            return ChatResponse(
+                answer, "stop", ProviderUsageEvidence(ProviderUsageState.KNOWN, 20, 5, 25, 2, 0)
+            )
+
+        monkeypatch.setattr(home, "exchange", exchange)
+        async with _chat_surface(s, s.ctx) as a, _chat_surface(other, other.ctx) as b:
+            clients = (a, b)
+            keys = []
+            for client in clients:
+                posted = await client.post("send", json=root.model_dump(mode="json"))
+                assert posted.status_code == 200
+                keys.append(UUID(posted.json()["turn"]))
+            assert keys[0] != keys[1]
+            for i, client in enumerate(clients):
+                found = await client.post("library", json={"query": title})
+                assert found.headers["cache-control"] == "no-store"
+                assert not found.json()["more"]
+                (hit,) = found.json()["items"]
+                assert hit["title"] == title
+                assert secrets_by_owner[1 - i] not in found.text
+                foreign = await client.post("library", json={"query": secrets_by_owner[1 - i]})
+                assert foreign.json() == {"items": [], "more": False}
+                assert str(keys[1 - i]) not in found.text
+            follow = ChatSend(
+                id=root.id,
+                request=uuid7(),
+                question="Spiega questo passaggio",
+                head=keys[0],
+                parent=keys[0],
+                quote=keys[0],
+                excerpt=secrets_by_owner[0],
+            )
+            result = await a.post("send", json=follow.model_dump(mode="json"))
+            assert result.status_code == 200
+            assert len(sent) == 3
+            assert secrets_by_owner[0] in sent[-1]
+            assert secrets_by_owner[1] not in sent[-1]
+            async with s.factory.begin() as db:
+                row = await db.get(Turn, UUID(result.json()["turn"]))
+                assert row
+                assert row.answer == (None if withdraw_own else late)
+                assert row.status == ("stopped" if withdraw_own else "completed")
+                (entry,) = await attempts(db, row)
+                assert entry.charge == row.charge > 0
+                assert entry.outcome == "completed"
+            blocked = a if withdraw_own else b
+            for endpoint, data in (("window", {"id": str(root.id)}), ("library", {"query": title})):
+                denied = await blocked.post(endpoint, json=data)
+                assert denied.status_code == 403
+                assert denied.headers["cache-control"] == "no-store"
+                assert all(x not in denied.text for x in (*secrets_by_owner, title, late))
+            async with _chat_surface(s, _second_session(s)) as fresh:
+                read = await fresh.post("window", json={"id": str(root.id)})
+                assert read.status_code == 200
+                assert read.headers["cache-control"] == "no-store"
+                assert (late in read.text) is not withdraw_own
+                assert secrets_by_owner[1] not in read.text
+            assert len(sent) == 3
+    formatter = DanteJsonFormatter(maximum_message_characters=256)
+    logs = " ".join(
+        formatter.format(record) for record in caplog.records if record.name.startswith("dante.")
+    )
+    assert "chat.private_read" in logs
+    assert all(
+        x not in logs for x in (*secrets_by_owner, title, late, str(root.id), str(root.request))
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("language", ["it", "en"])
+async def test_resource_loss_keeps_stop_and_withdrawal_without_dispatch(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Any,
+    language: Literal["it", "en"],
+) -> None:
+    from tooling.ai_lab.scenarios import scripts
+    from tooling.ai_lab.transports import LocalChat
+
+    from dante.modules.intelligence.adapters.outbound.model.chat import Message
+
+    s = scene
+
+    async def external(_: ChatRequest) -> ChatResponse:
+        pytest.fail("unavailable resources must not select an external fallback")
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    monkeypatch.setattr(home, "credential", lambda: "unused")
+    monkeypatch.setattr(home, "exchange", external)
+    task = scripts()[language + "-discussion"][0][1]
+    command = ChatSend(id=uuid7(), request=uuid7(), question=task, language=language)
+    async with s.factory.begin() as db:
+        accepted, job = await admit(db, s.ctx.principal, command, 3600, identity=s.ctx)
+        stored = await db.get(Turn, accepted.turn)
+        assert stored
+        assert job, stored.answer
+    _set_limits(s.db, 2, account_calls=0, window=60)
+    resident = LocalChat(tmp_path / "absent.sock", "private")
+    with pytest.raises(ChatPreflightError, match="socket missing"):
+        await resident(ChatRequest("private", (Message("user", task),), 16))
+    assert not resident.runtime.ready
+    async with _chat_surface(s, s.ctx) as client:
+        fresh = command.model_copy(update={"id": uuid7(), "request": uuid7()})
+        refusal = await client.post("send", json=fresh.model_dump(mode="json"))
+        assert refusal.status_code == 429
+        assert refusal.json()["code"] == "chat.budget"
+        monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
+        missing = await client.post("send", json=fresh.model_dump(mode="json"))
+        assert missing.status_code == 503
+        assert missing.json()["code"] == "chat.disabled"
+        key = {"id": str(command.id), "turn": str(accepted.turn)}
+        stopped = await client.post("change", json={**key, "action": "stop"})
+        assert stopped.status_code == 200
+        assert stopped.json()["state"] == "stopped"
+        page = await client.post("window", json={"id": key["id"]})
+        deleted = await client.post(
+            "change", json={**key, "action": "delete", "revision": page.json()["item"]["revision"]}
+        )
+        assert deleted.status_code == 200
+        await complete(s.factory, job)
+        assert (await client.post("send", json=command.model_dump(mode="json"))).status_code == 404
+    async with s.factory.begin() as db:
+        row = await db.get(Turn, accepted.turn)
+        assert row
+        assert (row.status, row.question, row.answer, row.charge) == ("deleted", "", None, 0)
+        assert not await attempts(db, row)
+        assert await db.scalar(select(Turn).where(Turn.request_ref == fresh.request)) is None

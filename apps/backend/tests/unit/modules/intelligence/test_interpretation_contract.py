@@ -4074,3 +4074,35 @@ def test_unresolved_slot_qualifiers_never_authorize_an_unqualified_search(source
     assert not partition(turn, SCOPE).intent
     assert not build(turn)
     assert restricted(turn)
+
+
+@pytest.mark.parametrize("locale", ["it", "en"])
+@pytest.mark.parametrize("clock", ["08:25-10:35", "dalle 14 alle 16", "tra le 11 e le 13"])
+def test_declared_comparison_does_not_infer_calendar_authority(locale: str, clock: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+
+    for instruction in (
+        "Confronta le opzioni.",
+        "Compare both alternatives.",
+        "Metti a confronto le proposte.",
+    ):
+        statement = f"Ho solo {clock}. Posso disegnare o correre."
+        for text in (f"{statement} {instruction}", f"{instruction} {statement}"):
+            turn = replace(intake(text), locale=locale)
+            assert not restricted(turn)
+            assert not build(turn)
+            assert not partition(turn, SCOPE).intent
+            for extra in (
+                "Ho tempo?",
+                "Are there any openings?",
+                "Trova un intervallo.",
+                "Sposta la riunione alle 14.",
+                "Ho una fascia disponibile dalle 12 alle 15.",
+                "Domani 08:15\u201310:00.",
+                "Tomorrow from nine am to ten am.",
+                "Fra le otto e le nove.",
+            ):
+                mixed = replace(intake(f"{text} {extra}"), locale=locale)
+                assert restricted(mixed), extra
+                assert not build(mixed)
+            assert restricted(replace(intake(f"Ho solo {clock}? {instruction}"), locale=locale))

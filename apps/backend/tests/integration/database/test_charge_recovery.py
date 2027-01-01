@@ -106,9 +106,24 @@ async def test_quarantined_copy_cannot_forget_a_later_accounts_attempt(
     scene: Scenario,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from sqlalchemy import text
+    from tests.integration.database.watch_support import MIN
+
+    from dante.modules.chat.contracts import ChatChange
+    from dante.modules.chat.history import change
+    from dante.modules.chat.restore import RetiredChat, withdrawal_check
+    from dante.modules.watches.authority import WorkError
+    from dante.modules.watches.commands import Control as Stop
+    from dante.modules.watches.recovery import Continuity, isolate_restored
+    from dante.modules.watches.worker import claim
+    from dante.platform.database.mappings.watches import WatchPublicationRow
+
     s = scene
     source = s.db
     assert source.name.startswith("dante_test_")
+    watch = await s.submit(await s.envelope())
+    stop = Stop(watch.watch, 1)
+    command = await s.envelope(stop)
     replica = replace(source, name="dante_test_" + uuid4().hex)
     admin = source.connection_kwargs(source.cluster.admin_user, source.cluster.admin_password)
     admin["dbname"] = "postgres"
@@ -131,9 +146,44 @@ async def test_quarantined_copy_cannot_forget_a_later_accounts_attempt(
     )
     factory = async_sessionmaker(operator)
     try:
+        # The backup has neither the stop nor the withdrawal. Neither the old
+        # grant nor the restored process can infer re-opening from its local rows.
+        assert (await s.submit(command, stop)).current == "STOPPED"
+        async with s.factory.begin() as db:
+            row = await db.get(Turn, s.origin.turn)
+            assert row
+            retired = RetiredChat(
+                s.fence.owner.account, s.ctx.self_person_ref, row.chat_ref, s.chat, 2
+            )
+            await change(
+                db,
+                retired.account,
+                ChatChange(id=s.chat, action="delete", revision=1, turn=s.origin.turn),
+            )
+        async with s.factory.begin() as db:
+            assert await db.scalar(withdrawal_check(retired))
+        old = s.fence
+        restored_only = Continuity(old, True, True, True, True, True)
+        with pytest.raises(WorkError, match="unproven_history"):
+            await claim(restored.session_factory, restored_only, old, uuid7(), MIN)
         job = uuid7()
         async with factory.begin() as db:
             ticket = await recovery.isolate(db, job, expected=0)
+            await db.execute(text("SET LOCAL ROLE dante_owner"))
+            assert await isolate_restored(db, old.history) == 1
+        await restored.engine.dispose()
+        with pytest.raises(WorkError, match="isolated"):
+            await claim(restored.session_factory, s, old, uuid7(), MIN)
+        async with restored.session_factory.begin() as db:
+            assert not await db.scalar(withdrawal_check(retired))
+            assert not await db.scalar(select(WatchPublicationRow))
+        with s.admin() as conn:
+            conn.execute("UPDATE dante.watch_epoch SET generation=generation+1")
+        s.fence = replace(old, generation=old.generation + 1)
+        s.at += 15 * MIN
+        with pytest.raises(WorkError, match="stale_generation"):
+            await claim(s.factory, s, old, uuid7(), MIN)
+        assert not await s.acquire()
         async with factory.begin() as db:
             assert await recovery.isolate(db, job, expected=0) == ticket
             with pytest.raises(recovery.RecoveryError, match="stale_generation"):
@@ -241,10 +291,28 @@ async def test_quarantined_copy_cannot_forget_a_later_accounts_attempt(
                         )
             # A late invoice supersedes only its own reservation. It cannot
             # create the missing conversation on the other database.
-            async with other.factory.begin() as db:
-                await reconcile(db, other.fence.owner.account, second, debit)
+            later_profile = next(d.profile for d in final.debits if d.attempt == debit.attempt)
+            assert later_profile
+            recipient = other.fence.owner.account
+            issuer, (callback,) = await _signed(
+                Purpose.CALLBACK,
+                None,
+                recipient,
+                _receipt_fields(recipient, second, later_profile, debit),
+            )
+            authority = AccountingAuthority(lambda: issuer)
+            with pytest.raises(ValueError, match="stale_delivery"):
+                await receive_charge(
+                    restored.session_factory, authority, Channel.CALLBACK, callback
+                )
+            for _ in range(2):
+                assert (
+                    await receive_charge(other.factory, authority, Channel.CALLBACK, callback) == 3
+                )
             async with other.factory.begin() as db:
                 paid = await recovery.inventory(db)
+                assert await db.scalar(withdrawal_check(retired))
+                assert not await db.scalar(select(WatchPublicationRow))
             async with factory.begin() as db:
                 paid_report = await recovery.reconcile_copy(
                     db, paid, replace(proof, digest=paid.digest)
