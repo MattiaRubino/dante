@@ -569,7 +569,50 @@ def test_receipt_review_cli_rejects_downgrade_to_unbound_documents(
     ):
         source.write_text(json.dumps(inventory))
         target.write_text(json.dumps(live))
-        assert tr.main(["--inventory", str(source), "--evidence", str(target), "--receipts"]) == (
-            0 if decision == READY else 1
-        )
+        args = ["--inventory", str(source), "--evidence", str(target), "--receipts"]
+        assert tr.main(args) == (0 if decision == READY else 1)
         assert json.loads(capsys.readouterr().out) == decision.model_dump()
+
+        retained = tr.inventory_identity(source.read_bytes())
+        for pin, expected in ((retained, decision), ("", tr.HOLD), ("0" * 64, tr.HOLD)):
+            assert tr.main([*args, "--retained-identity", pin]) == (0 if expected == READY else 1)
+            assert json.loads(capsys.readouterr().out) == expected.model_dump()
+
+
+@pytest.mark.parametrize("removed", ["empty", "reachable", "work", "reader", "frontier"])
+def test_cutover_detects_joint_omissions_against_retained_inventory(removed: str) -> None:
+    source, target = pair = cutover_documents()
+    original = json.dumps(source).encode()
+    retained = tr.inventory_identity(original)
+
+    # Formatting and member order in JSON objects have no operational meaning.
+    def anchored() -> tr.Review:
+        return tr.review(
+            json.dumps(source, sort_keys=True, indent=2).encode(),
+            json.dumps(target).encode(),
+            now=NOW,
+            cutover=True,
+            retained_identity=retained,
+        )
+
+    assert anchored() == READY
+    if removed == "empty":
+        source["partitions"].pop()
+        target["partitions"].pop(0)
+    elif removed == "reachable":
+        source["interfaces"].pop(1)
+        for doc, section in ((source, "links"), (target, "compatibility")):
+            doc[section] = [item for item in doc[section] if item["contract"] != "8" * 64]
+    elif removed == "work":
+        source["expected"]["suspended"].clear()
+        target["actual"]["suspended"].clear()
+        source["commitments"].clear()
+        target["continuations"].clear()
+    elif removed == "reader":
+        source["expected"]["suspended"][0]["minimum_reader"] = 1
+        target["actual"]["suspended"][0]["minimum_reader"] = 1
+    else:
+        source["cut"]["frontier"] = target["cut"]["frontier"] = 102
+    # The documents are internally consistent but no longer the owner's inventory.
+    assert cutover(pair) == READY
+    assert anchored() == tr.HOLD

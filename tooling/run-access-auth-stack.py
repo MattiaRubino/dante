@@ -62,7 +62,8 @@ _E2E_CONTROL_LABEL = "dante.e2e.control_id"
 # 626-628: dedicated synthetic calendar monitoring grants, one per browser.
 # 629-631: isolated personal memory, no watch grants.
 # 632-634: Per te only, one isolated catalog per browser.
-_E2E_ACCOUNT_COUNT = 634
+# 635-640: branch withdrawal and lost receipt, separate per path and browser.
+_E2E_ACCOUNT_COUNT = 640
 
 
 class SyntheticAuthority:
@@ -511,7 +512,7 @@ def _seed_account_with_e2e_accounts(
                     else:
                         _seed_due_check(connection, owner, now)
                     authority.grants[owner] = fence
-                if 61 <= index <= 622 or 626 <= index <= 634:
+                if 61 <= index <= 622 or 626 <= index <= _E2E_ACCOUNT_COUNT:
                     connection.execute(
                         """
                         INSERT INTO dante.account_profile(account_ref, offered_at, revision)

@@ -230,6 +230,35 @@ def _clear_emails(database: _ContainerDatabase) -> None:
         raise RuntimeError("SMTP capture clear request failed.") from exc
 
 
+def _chat_evidence(database: _ContainerDatabase, slot: int) -> None:
+    """Only anonymous aggregates for dedicated disposable two-tab accounts."""
+    if not 635 <= slot <= 640:
+        raise ValueError("Unsupported chat evidence slot.")
+    with _connect(database) as connection:
+        connection.read_only = True
+        row = connection.execute(
+            """
+            SELECT count(DISTINCT c.chat_ref), count(t.turn_ref),
+                   count(*) FILTER (WHERE t.status = 'deleted'),
+                   count(*) FILTER (WHERE t.question <> '' OR t.answer IS NOT NULL
+                                    OR t.quotation IS NOT NULL),
+                   coalesce(sum(t.charge),0),
+                   coalesce(sum((SELECT count(*) FROM dante.chat_attempt a
+                                 WHERE a.turn_ref = t.turn_ref)),0)
+            FROM dante.email_identity e
+            LEFT JOIN dante.chat_conversation c ON c.account_ref = e.account_ref
+            LEFT JOIN dante.chat_turn t ON t.chat_ref = c.chat_ref
+            WHERE e.address = %s
+            GROUP BY e.account_ref
+            """,
+            (f"synthetic.user+e2e-{slot}@example.com",),
+        ).fetchone()
+        if row is None:
+            raise RuntimeError("Missing chat evidence account.")
+        keys = ("chats", "turns", "deleted", "content", "charge", "attempts")
+        sys.stdout.write(json.dumps(dict(zip(keys, map(int, row), strict=True))) + "\n")
+
+
 def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Private loopback/process E2E control for the DANTE Access/Auth harness."
@@ -243,6 +272,7 @@ def _parse_args() -> argparse.Namespace:
             "database-start",
             "email-latest",
             "email-clear",
+            "chat-evidence",
         ),
     )
     parser.add_argument("value", nargs="?")
@@ -255,6 +285,11 @@ def main() -> None:
     args = _parse_args()
     database = _find_container()
 
+    if args.action == "chat-evidence":
+        if args.value is None:
+            raise RuntimeError("chat-evidence requires a test account slot.")
+        _chat_evidence(database, int(args.value))
+        return
     if args.action == "database-stop":
         _docker("stop", "--time", "0", database.name)
         return

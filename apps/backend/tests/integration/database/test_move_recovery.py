@@ -984,3 +984,129 @@ async def test_mixed_receipt_cutover_rechecks_batches_and_fences_old_reader(
     corrected = await capture(s.factory, account, person)
     assert corrected.count == original.count
     assert compare(corrected) == tr.HOLD
+
+
+async def test_cutover_reads_every_receipt_partition_from_independent_databases(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Paired reads are real. The owner supplies the synthetic frontier and reader matrix."""
+    import json
+    from types import SimpleNamespace
+
+    from tooling import receipt_partition as receipts
+    from tooling import transition_review as tr
+
+    s = scene
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    await _historical_receipts(s, start, start + timedelta(days=1))
+    primary = s.fence.owner.account, s.fence.owner.person
+    async with owner_scene(s.db, monkeypatch) as other:
+        second = other.fence.owner.account, other.fence.owner.person
+    subjects = frozenset({primary, second})
+    original, due = await receipts.census(s.factory, *primary)
+    empty = await receipts.capture(s.factory, *second)
+    assert len(due) == 4
+    assert empty.count == 0
+    cut = {
+        "owner": "1" * 64,
+        "release": "2" * 64,
+        "generation": 3,
+        "frontier": 80,
+        "observed_at": 100,
+        "expires_at": 200,
+        "previous_reader": 1,
+    }
+    writer, reader, contract, proof = ("3" * 64, "4" * 64, "5" * 64, "6" * 64)
+    expected: dict[str, list[dict[str, Any]]] = {family: [] for family in tr.FAMILIES}
+    expected["producers"] = [{"identity": writer, "minimum_reader": 1}]
+    expected["consumers"] = [{"identity": reader, "minimum_reader": 2}]
+    expected["active"] = [notice.dependency.model_dump() for notice in due]
+    actual = {
+        k: [dict(item, state="drained", proof=proof) for item in rows]
+        for k, rows in expected.items()
+    }
+    for item in actual["active"]:
+        item.update(state="transferred", target="7" * 64, reader=2)
+    commitments = [n.commitment.model_dump() for n in due]
+    link = {"producer": writer, "consumer": reader, "contract": contract}
+    parts = [original.model_dump(), empty.model_dump()]
+    inventory = {
+        "cut": cut,
+        "first_incompatible_write": None,
+        "expected": expected,
+        "commitments": commitments,
+        "interfaces": [{"contract": contract, "producers": [writer], "consumers": [reader]}],
+        "links": [link],
+        "partitions": parts,
+    }
+    evidence: dict[str, Any] = {
+        "cut": cut,
+        "first_incompatible_write": None,
+        "actual": actual,
+        "actions_fenced": 40,
+        "writers_drained": 45,
+        "credentials_retired": 50,
+        "destinations_closed": 55,
+        "previous_constraints_preserved": True,
+        "recovery_proof": proof,
+        "continuations": [
+            dict(c, action="follow_up_only", proof=proof) for c in reversed(commitments)
+        ],
+        "compatibility": [
+            dict(
+                link,
+                proof=proof,
+                meaning_preserved=True,
+                conditions_preserved=True,
+                cardinality_preserved=True,
+                round_trip_preserved=True,
+            )
+        ],
+        "partitions": [dict(p, verified_at=60, proof=proof) for p in reversed(parts)],
+    }
+    retained = tr.inventory_identity(json.dumps(inventory).encode())
+    monkeypatch.setattr(receipts, "time", SimpleNamespace(time=lambda: 100))
+
+    async def compare(
+        destination: async_sessionmaker[AsyncSession], scope: receipts.Subjects = subjects
+    ) -> tr.Review:
+        return await receipts.review_copies(
+            s.factory,
+            destination,
+            subjects=scope,
+            retained_identity=retained,
+            inventory=json.dumps(inventory).encode(),
+            evidence=json.dumps(evidence).encode(),
+        )
+
+    assert await compare(s.factory) == tr.HOLD
+    assert await compare(async_sessionmaker(s.factory.kw["bind"])) == tr.HOLD
+    async with _replica(s) as (_, replica):
+        ready = tr.Review(response="forward_only", retirement="reader_review")
+        assert await compare(replica) == ready
+        assert await compare(replica, frozenset({primary})) == tr.HOLD
+        assert await compare(replica, frozenset({primary, (second[0], primary[1])})) == tr.HOLD
+        # The independent anchor survives a coordinated edit in both documents.
+        parts.pop()
+        evidence["partitions"].pop(0)
+        assert await compare(replica, frozenset({primary})) == tr.HOLD
+        parts.append(empty.model_dump())
+        evidence["partitions"].append(dict(empty.model_dump(), verified_at=60, proof=proof))
+        with monkeypatch.context() as patch:
+            patch.setattr(receipts, "time", SimpleNamespace(time=iter((199, 200)).__next__))
+            assert await compare(replica) == tr.HOLD
+        assert await compare(replica) == ready
+        async with replica.begin() as db:
+            await db.execute(
+                text("""
+              UPDATE dante.plan_move_receipt SET notice_state='WITHDRAWN'
+              WHERE account_ref=:account AND self_person_ref=:person AND notice_state='PENDING'
+            """),
+                {"account": primary[0], "person": primary[1]},
+            )
+        assert await compare(replica) == tr.HOLD
+        assert await receipts.capture(s.factory, *primary) == original
+        changed = await receipts.capture(replica, *primary)
+        assert changed.count == original.count
+        assert changed.pending_digest != original.pending_digest

@@ -1,4 +1,8 @@
-import { test, expect } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { test, expect, type Page, type TestInfo } from '@playwright/test';
+import { chooseViewZone } from './temporal-session-recording-support';
 import { create, openHome, dateAfter } from './temporal-user-journey-support';
 
 // The no-tools boundary is deterministic and free even on CI. Every other
@@ -724,7 +728,10 @@ test('Home chat keeps a single private path across views, refresh and deletion',
           releaseReceipt();
           const response = await read;
           expect(response.status()).toBe(200);
-          expect(response.request().postDataJSON()).toEqual(reference);
+          expect(response.request().postDataJSON()).toEqual({
+            ...reference,
+            include_current: true,
+          });
           await expect(chat.locator('.hit .me')).toHaveText(lost);
           await expect(field).toHaveValue(next);
           expect(writes).toBe(1);
@@ -1233,5 +1240,313 @@ test.describe('Personal suggestions', () => {
     await expect(
       page.getByRole('dialog', { name: 'Notifiche' }),
     ).not.toContainText('Mostra di fotografia');
+  });
+});
+
+test.describe('Cross-tab chat continuity', () => {
+  test.use({
+    timezoneId: 'Europe/Rome',
+    viewport: { width: 1680, height: 1050 },
+  });
+
+  async function signIn(page: Page, info: TestInfo, base: number) {
+    const browser = ['chromium', 'firefox', 'webkit'].indexOf(
+      info.project.name,
+    );
+    if (browser < 0) throw new Error('Unassigned browser account');
+    const slot = base + browser;
+    await page
+      .context()
+      .addInitScript(() => localStorage.setItem('dante.locale', 'it'));
+    await page.goto('/');
+    await page
+      .getByLabel('Email', { exact: true })
+      .fill('synthetic.user+e2e-' + slot + '@example.com');
+    await page
+      .getByLabel('Password', { exact: true })
+      .fill('correct horse battery staple');
+    await page.getByRole('button', { name: 'Accedi', exact: true }).click();
+    await expect(
+      page.locator('#dante-chat').getByLabel('Scrivi a DANTE'),
+    ).toBeVisible();
+    const root = fileURLToPath(new URL('../../../..', import.meta.url));
+    return () =>
+      JSON.parse(
+        execFileSync(
+          resolve(
+            root,
+            'apps/backend/.venv',
+            process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python',
+          ),
+          ['tooling/access-auth-e2e-control.py', 'chat-evidence', String(slot)],
+          { cwd: root, encoding: 'utf8', timeout: 15000 },
+        ),
+      ) as Record<string, number>;
+  }
+
+  const chat = (page: Page) => page.locator('#dante-chat');
+  const button = (page: Page, name: string) =>
+    chat(page).getByRole('button', { name, exact: true });
+  const editor = (page: Page) => chat(page).getByLabel('Scrivi a DANTE');
+  const endpoint = (name: string) => '/api/v1/chat/' + name;
+
+  async function send(page: Page, question: string) {
+    await editor(page).fill(question);
+    const sent = page.waitForResponse((r) =>
+      r.url().endsWith(endpoint('send')),
+    );
+    await button(page, 'Invia').click();
+    const response = await sent;
+    expect(response.status()).toBe(200);
+    await expect(chat(page).locator('article .me').last()).toHaveText(question);
+    await expect(chat(page).locator('article .answer').last()).toBeVisible();
+    return ((await response.json()) as { turn: string }).turn;
+  }
+
+  async function openPeer(page: Page, latest: string) {
+    const peer = await page.context().newPage();
+    await peer.goto('/');
+    await button(peer, 'Cronologia chat').click();
+    await chat(peer).locator('.items .it').first().click();
+    await expect(chat(peer).locator('article .me').last()).toHaveText(latest);
+    return peer;
+  }
+
+  async function removeChat(peer: Page) {
+    await chat(peer).locator('.head .name').click();
+    await button(peer, 'Elimina').click();
+    const removed = peer.waitForResponse(
+      (r) =>
+        r.url().endsWith(endpoint('change')) &&
+        (r.request().postDataJSON() as { action: string }).action === 'delete',
+    );
+    await button(peer, 'Elimina definitivamente').click();
+    expect((await removed).status()).toBe(200);
+    await expect(chat(peer).locator('article')).toHaveCount(0);
+  }
+
+  test('withdrawal during quotation recheck prevents publication on a reopened branch', async ({
+    page,
+  }, info) => {
+    const evidence = await signIn(page, info, 635);
+    const first = 'Cosa ho il 2027-03-07?';
+    const other = 'Cosa ho il 2027-04-16?';
+    const root = await send(page, first);
+    await button(page, 'Modifica domanda').first().click();
+    const next = await send(page, other);
+    expect(next).not.toBe(root);
+    const peer = await openPeer(page, other);
+    let writes = 0;
+    page.on('request', (req) => {
+      if (req.url().endsWith(endpoint('send'))) writes++;
+    });
+    const before = evidence();
+    expect(before).toEqual({
+      chats: 1,
+      turns: 2,
+      deleted: 0,
+      content: 2,
+      charge: 0,
+      attempts: 0,
+    });
+    const reading = page.waitForResponse(
+      (r) =>
+        r.url().endsWith(endpoint('window')) &&
+        (r.request().postDataJSON() as { branch?: string }).branch === root,
+    );
+    await button(page, 'Versione precedente').click();
+    const branch = (await (await reading).json()) as {
+      turns: { id: string }[];
+    };
+    expect(branch.turns.map((t) => t.id)).toEqual([root]);
+    await expect(chat(page).locator('article .me')).toHaveText([first]);
+    await expect(chat(page).locator('article .answer')).toContainText(
+      '07/03/2027',
+    );
+    await button(page, 'Cita risposta').click();
+    await expect(chat(page).locator('.quoted')).toBeVisible();
+    expect(evidence()).toEqual(before);
+    const windows = '**' + endpoint('window');
+    let release!: () => void;
+    const gate = new Promise<void>((resolveGate) => {
+      release = resolveGate;
+    });
+    let checking = false;
+    let status = 0;
+    await page.route(windows, async (route) => {
+      if (
+        (route.request().postDataJSON() as { branch?: string }).branch !== root
+      )
+        return route.continue();
+      checking = true;
+      await gate;
+      const response = await route.fetch();
+      status = response.status();
+      // A cross-tab withdrawal can already have cancelled the original fetch.
+      await route.fulfill({ response }).catch(() => undefined);
+    });
+    try {
+      await editor(page).fill('Spiega il passaggio citato');
+      await button(page, 'Invia').click();
+      await expect.poll(() => checking).toBe(true);
+      await removeChat(peer);
+      release();
+      await expect.poll(() => status).toBe(404);
+      await expect(chat(page).locator('.quoted, article')).toHaveCount(0);
+      await page.reload();
+      await expect(button(page, 'Cronologia chat')).toBeVisible();
+      await expect(chat(page).locator('article')).toHaveCount(0);
+      expect(writes).toBe(0);
+      expect(evidence()).toEqual({ ...before, deleted: 2, content: 0 });
+    } finally {
+      release();
+      await page.unroute(windows);
+      await peer.close();
+    }
+  });
+
+  test('lost receipt beyond the window preserves one turn and rejects a different zone', async ({
+    page,
+  }, info) => {
+    test.setTimeout(120000);
+    const evidence = await signIn(page, info, 638);
+    await chooseViewZone(page, 'America/New_York');
+    const question = 'Cosa ho il 2027-03-07?';
+    let release!: () => void;
+    const gate = new Promise<void>((resolveGate) => {
+      release = resolveGate;
+    });
+    type Envelope = {
+      id: string;
+      request: string;
+      view_zone_id: string | null;
+    };
+    type Reply = {
+      turn?: string;
+      code?: string;
+      head?: string;
+      item?: { revision: number };
+      turns?: { id: string }[];
+    };
+    let held:
+      | {
+          payload: Envelope;
+          headers: Record<string, string>;
+          turn: string;
+        }
+      | undefined;
+    let writes = 0;
+    const sends = '**' + endpoint('send');
+    await page.route(sends, async (route) => {
+      writes++;
+      const response = await route.fetch();
+      expect(response.status()).toBe(200);
+      const headers = Object.fromEntries(
+        Object.entries(route.request().headers()).filter(
+          ([k]) => k.startsWith('x-') || k === 'content-type',
+        ),
+      );
+      held = {
+        payload: route.request().postDataJSON() as Envelope,
+        headers,
+        turn: ((await response.json()) as { turn: string }).turn,
+      };
+      await gate;
+      await route.abort().catch(() => undefined);
+    });
+    try {
+      await editor(page).fill(question);
+      await button(page, 'Invia').click();
+      await expect.poll(() => !!held).toBe(true);
+      if (!held) throw new Error('Receipt not observed');
+      const { payload, headers, turn } = held;
+      expect(payload.view_zone_id).toBe('America/New_York');
+      const peer = await openPeer(page, question);
+      const post = (path: string, body: Record<string, unknown>) =>
+        peer.evaluate(
+          async (args) => {
+            const reply = await fetch(args.url, {
+              method: 'POST',
+              headers: args.headers,
+              body: JSON.stringify(args.body),
+            });
+            return {
+              status: reply.status,
+              body: (await reply.json()) as Reply,
+            };
+          },
+          { url: endpoint(path), headers, body },
+        );
+      const query = { id: payload.id, request: payload.request };
+      const committed = await post('outcome', query);
+      expect(committed.status).toBe(200);
+      expect(committed.body.turn).toBe(turn);
+      for (let n = 1; n <= 20; n++)
+        await send(
+          peer,
+          'Cosa ho il 2027-05-' + String(n).padStart(2, '0') + '?',
+        );
+      const current = await post('window', { id: payload.id });
+      expect(current.status).toBe(200);
+      expect(current.body.turns).toHaveLength(20);
+      expect(current.body.turns?.map((t) => t.id)).not.toContain(turn);
+      const read = page.waitForResponse((r) =>
+        r.url().endsWith(endpoint('outcome')),
+      );
+      release();
+      const recovered = await read;
+      expect(recovered.request().postDataJSON()).toEqual({
+        ...query,
+        include_current: true,
+      });
+      expect(((await recovered.json()) as Reply).turn).toBe(turn);
+      await expect(chat(page).locator('.hit .me')).toHaveText(question);
+      expect(writes).toBe(1);
+      const replay = await post('send', payload);
+      expect(replay.status).toBe(200);
+      expect(replay.body.turn).toBe(turn);
+      await chooseViewZone(peer, 'Asia/Tokyo');
+      const conflict = await post('send', {
+        ...payload,
+        view_zone_id: 'Asia/Tokyo',
+      });
+      expect(conflict.status).toBe(409);
+      expect(conflict.body.code).toBe('chat.conflict');
+      expect(await post('outcome', query)).toEqual(committed);
+      const after = await post('window', { id: payload.id });
+      expect(after.status).toBe(200);
+      expect(current.body.head).toBeTruthy();
+      expect(current.body.item?.revision).toEqual(expect.any(Number));
+      expect(after.body.head).toBe(current.body.head);
+      expect(after.body.item?.revision).toBe(current.body.item?.revision);
+      const before = evidence();
+      expect(before).toEqual({
+        chats: 1,
+        turns: 21,
+        deleted: 0,
+        content: 21,
+        charge: 0,
+        attempts: 0,
+      });
+      await removeChat(peer);
+      for (const path of ['send', 'window', 'outcome']) {
+        const response = await post(
+          path,
+          path === 'send'
+            ? payload
+            : path === 'window'
+              ? { id: payload.id }
+              : query,
+        );
+        expect(response.status).toBe(404);
+        expect(JSON.stringify(response.body)).not.toContain(question);
+        expect(JSON.stringify(response.body)).not.toContain(turn);
+      }
+      expect(evidence()).toEqual({ ...before, deleted: 21, content: 0 });
+      await peer.close();
+    } finally {
+      release();
+      await page.unroute(sends);
+    }
   });
 });

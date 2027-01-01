@@ -93,6 +93,12 @@ Da `apps/backend` eseguire `.venv/bin/python -m tooling.transition_review --inve
 
 - `contain` mantiene l’isolamento. `forward_only` esclude il binario precedente. `rollback_review` permette di esaminare il rientro. Separatamente `hold` sospende il ritiro e `reader_review` permette il riesame dei lettori. Codice di uscita zero solo con entrambi i riesami possibili. Nessun esito annulla effetti confermati o autorizza a riaprire un’uscita.
 
+#### Riscontro indipendente delle copie
+
+Prima del trasferimento fissare il perimetro di coppie account/persona e conservare separatamente il risultato di `tooling.transition_review.inventory_identity` sui byte dell’inventario originale del titolare. Per confrontare i due estratti passare anche `--retained-identity` con quel valore e `--receipts` per le ricevute. Non ricavare il riferimento dal documento da controllare. L’ordine delle proprietà JSON e gli spazi sono irrilevanti. L’ordine negli elenchi resta significativo. Senza riferimento separato il confronto storico fra documenti concordi può perdere omissioni comuni.
+
+Per la [prova su due basi](registro.md#riscontro-copie), a scritture fermate sullo stesso confine dal titolare, invocare [`review_copies`](../../../apps/backend/tooling/receipt_partition.py) con due fabbriche di sessioni asincrone, `subjects` come insieme immutabile delle coppie UUID autorizzate, `retained_identity` e i byte di `inventory` ed `evidence`. Includere anche le partizioni senza ricevute. Il laboratorio richiede nomi di database distinti e verifica i legami account/persona su entrambi. Ogni lettura usa una transazione ripetibile di sola lettura. Riesaminare il risultato solo entro la scadenza. La prova locale presuppone che il titolare abbia verificato provenienza, isolamento e arresto delle scritture. Da sola non autorizza alcun passaggio.
+
 ### Gruppo limitato in prova
 
 Il [valutatore](../../../apps/backend/src/dante/modules/intelligence/application/rollout.py) è utilizzabile solo nel riesame locale. Il titolare fissa prima i due profili, la validità assoluta, le classi e finestre di `coverage`, le coppie indipendenti e gli insiemi indivisibili di lavori. Deriva dai rischi il minimo per cella e lo scostamento massimo della spesa per coppia nella stessa unità delle osservazioni. I gruppi sono disgiunti, senza etichette individuali nei risultati di diagnosi. La ricerca di un incarico usa un indice immutabile.

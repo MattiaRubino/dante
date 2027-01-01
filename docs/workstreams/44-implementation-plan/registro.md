@@ -6128,6 +6128,18 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 - **Controllo aggiuntivo.** Dal 14 gennaio 2027 alle 11 UTC in Europe/Rome, per ogni intero da 1 a 1440 in entrambe le lingue ruotare le sei permutazioni fra verbo di ricerca, minuti e settimana corrente. Ripetere con una restrizione serale IT o un’eccezione di giorno EN. Verificati 2880 casi positivi e 2880 esclusioni su `home_plan` per l’ingresso positivo, `partition`, `build` e `restricted` per entrambi. Mediana su sette serie da 250 chiamate a `home_plan` con sorgente preparata da 1440 minuti, 103,32 µs IT e 111,16 µs EN. Esclusi I/O e database.
 - **Stato a quella revisione.** Per AC12-01 e C12-03 vedere il successivo [obiettivo settimanale](#obiettivo-settimana). Nessuna decisione implicita su attività o totale personale in assenza di riferimento. Tappa 3 a 162/179, insieme 634/906. E2E e B14 non eseguiti.
 
+<a id="riscontro-copie"></a>
+
+### Tappa 5 · Continuità fra fonte e copia PostgreSQL
+
+**Piano su `b17392f7c` pulito.** C26-02/03/08, G24 e G25. Verificare che due estratti concordi non possano nascondere la perdita di una partizione intera, compresa una vuota, o di un’interfaccia raggiungibile. Usare il perimetro indipendente del titolare e due letture applicative ripetibili su basi distinte. Controllare identità, versione minima, seguito e scadenza dopo la lettura. Nessuna scrittura dal verificatore, nessuna autorizzazione di ritiro, nessun accesso ad account reali.
+
+<a id="schede-concorrenti"></a>
+
+### Tappa 5 · Percorsi A e B fra due schede
+
+**Piano.** Via esplicito del titolare limitato ad A e B locali. Usare [Home](../../../apps/web/e2e/auth/home-chat.spec.ts) in due schede con PostgreSQL temporaneo e account sintetici dedicati. A verifica il ramo riaperto e il ritiro durante la rilettura della citazione, controllando separatamente spesa, invii e persistenza. B trattiene la risposta dopo commit, supera la finestra, ripresenta la busta originale e cambia solo il fuso, poi verifica l’oblio del contenuto. Nessuna suite E2E completa o B14.
+
 <a id="prove-ripetibili"></a>
 
 ### Tappa 5 · Piano delle prove, ripetizioni e valutazioni

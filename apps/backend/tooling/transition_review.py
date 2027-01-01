@@ -357,12 +357,52 @@ class Review(Record):
 HOLD = Review(response="contain")
 
 
+def inventory_identity(inventory: bytes) -> str:
+    """Fingerprint a *separately collected* owner document before the transfer.
+
+    Object ordering and whitespace are irrelevant. Preserve array ordering,
+    including notice order, explicit nulls and absent optional sections.
+    """
+    raw = decode(inventory, LIMITS)
+    Inventory.model_validate(raw)
+    return _identity(raw)
+
+
+def _identity(raw: object) -> str:
+    canonical = json.dumps(raw, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return sha256(b"transition-inventory/v1\0" + canonical.encode("ascii")).hexdigest()
+
+
+def read_inventory(inventory: bytes, retained_identity: str | None) -> Inventory:
+    raw = decode(inventory, LIMITS)
+    baseline = Inventory.model_validate(raw)
+    if retained_identity is not None and _identity(raw) != retained_identity:
+        raise ValueError("inventory mismatch")
+    return baseline
+
+
 def review(
-    inventory: bytes, evidence: bytes, *, now: int, cutover: bool = False, receipts: bool = False
+    inventory: bytes,
+    evidence: bytes,
+    *,
+    now: int,
+    cutover: bool = False,
+    receipts: bool = False,
+    retained_identity: str | None = None,
 ) -> Review:
     """Positions share a single ordered owner log. No inference from elapsed inactivity."""
     try:
-        baseline = Inventory.model_validate(decode(inventory, LIMITS))
+        baseline = read_inventory(inventory, retained_identity)
+    except ValueError:
+        return HOLD
+    return review_inventory(baseline, evidence, now=now, cutover=cutover, receipts=receipts)
+
+
+def review_inventory(
+    baseline: Inventory, evidence: bytes, *, now: int, cutover: bool, receipts: bool
+) -> Review:
+    """Reuse the validated owner inventory for evidence and direct database checks."""
+    try:
         live = Evidence.model_validate(decode(evidence, LIMITS))
         cut = baseline.cut
         # A caller requesting a transition must not silently get a legacy
@@ -450,6 +490,10 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Require PostgreSQL follow-up evidence on every partition, including empty ones. Implies --cutover.",
     )
+    parser.add_argument(
+        "--retained-identity",
+        help="Inventory fingerprint held separately by the owner before comparison.",
+    )
     args = parser.parse_args(argv)
     try:
         result = review(
@@ -458,6 +502,7 @@ def main(argv: list[str] | None = None) -> int:
             now=int(time.time()),
             cutover=args.cutover,
             receipts=args.receipts,
+            retained_identity=args.retained_identity,
         )
     except OSError, ValueError:
         result = HOLD
