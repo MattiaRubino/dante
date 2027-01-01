@@ -1768,3 +1768,105 @@ def test_duplicate_scope_within_one_object_is_rejected_before_interpretation(raw
         "left": {"scope": 1},
         "right": {"scope": 2},
     }
+
+
+def test_invalid_cohort_evidence_revokes_the_previous_selection_outside_comparison_lock(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    from dante.modules.intelligence.application.gateway import (
+        ControlCase,
+        Evaluation,
+        Observation,
+        ObservationWindow,
+        ProfileReview,
+    )
+    from dante.modules.intelligence.application.rollout import (
+        Pair,
+        Progress,
+        Results,
+        Snapshot,
+        Trial,
+        TrialControl,
+    )
+
+    now = datetime.now(UTC)
+    span = ObservationWindow(now - timedelta(minutes=5), now + timedelta(minutes=5))
+    candidate, reference, _ = gw.catalogue()
+    cases = tuple(ControlCase(uuid7(), lang, uuid7()) for lang in ("it", "en"))
+    rows = tuple(Observation(c, 1, True) for c in cases)
+    review = ProfileReview(
+        Task.DIALOGUE,
+        frozenset(cases),
+        Evaluation(reference, rows, True),
+        Evaluation(candidate, rows, True),
+    )
+    pairs = tuple(
+        Pair(replace(c, scenario=uuid7()), frozenset({uuid7()}), frozenset({uuid7()}))
+        for c in cases
+    )
+    trial = Trial(
+        review, span, pairs, frozenset((c.language, c.obligation, None) for c in cases), 1, 0
+    )
+    results = tuple(
+        Results(p, Observation(p.case, 1, True), Observation(p.case, 1, True), reference, candidate)
+        for p in pairs
+    )
+    frame = Snapshot(1, span, results, True, False, True)
+    healthy = TrialControl(trial)
+    assert healthy.publish(trial, frame) is Progress.REVIEW_EXTENSION
+    bad: Any = None
+    invalid: list[Any] = [bad, replace(frame, position=2, reconciled=bad)]
+    for i, row in enumerate(results):
+        mutable: Any = set(row.pair.control)
+        for malformed in (
+            replace(row, pair=replace(row.pair, control=mutable)),
+            replace(row, candidate=replace(row.candidate, observed=mutable)),
+            replace(row, control=replace(row.control, observed=mutable)),
+        ):
+            altered = list(results)
+            altered[i] = malformed
+            invalid.append(replace(frame, position=2, results=tuple(altered)))
+    for fault in invalid:
+        owner = TrialControl(trial)
+        assert owner.publish(trial, frame) is Progress.REVIEW_EXTENSION
+        assert owner.publish(trial, fault) is Progress.STOP
+        assert owner.publish(trial, replace(frame, position=3)) is Progress.STOP
+        for pair in pairs:
+            for work in pair.control | pair.candidate:
+                lang = pair.case.language
+                assert (
+                    gw.review_assignment(
+                        trial,
+                        gw.mandate(work, lang, span.end),
+                        gw.policy_for("?", lang, False),
+                        "?",
+                        (),
+                        current=owner,
+                    )
+                    is None
+                )
+    assert healthy(trial) is Progress.REVIEW_EXTENSION
+
+    # Pause an O(n) duplicate comparison. The operator must still be able to stop.
+    comparing, resume = Event(), Event()
+    equal = Snapshot.__eq__
+
+    def delayed(a: Snapshot, b: object) -> bool:
+        comparing.set()
+        if not resume.wait(10):
+            raise AssertionError("comparison stalled")
+        return equal(a, b)
+
+    monkeypatch.setattr(Snapshot, "__eq__", delayed)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        replay = pool.submit(healthy.publish, trial, replace(frame))
+        try:
+            assert comparing.wait(5)
+            pool.submit(healthy.stop).result(timeout=5)
+        finally:
+            resume.set()
+        assert replay.result(timeout=5) is Progress.STOP
+    assert healthy(trial) is Progress.STOP

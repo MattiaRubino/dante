@@ -6128,6 +6128,14 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 - **Controllo aggiuntivo.** Dal 14 gennaio 2027 alle 11 UTC in Europe/Rome, per ogni intero da 1 a 1440 in entrambe le lingue ruotare le sei permutazioni fra verbo di ricerca, minuti e settimana corrente. Ripetere con una restrizione serale IT o un’eccezione di giorno EN. Verificati 2880 casi positivi e 2880 esclusioni su `home_plan` per l’ingresso positivo, `partition`, `build` e `restricted` per entrambi. Mediana su sette serie da 250 chiamate a `home_plan` con sorgente preparata da 1440 minuti, 103,32 µs IT e 111,16 µs EN. Esclusi I/O e database.
 - **Stato a quella revisione.** Per AC12-01 e C12-03 vedere il successivo [obiettivo settimanale](#obiettivo-settimana). Nessuna decisione implicita su attività o totale personale in assenza di riferimento. Tappa 3 a 162/179, insieme 634/906. E2E e B14 non eseguiti.
 
+<a id="riesame-trasversale"></a>
+
+### Riesame delle cinque tappe · prove locali
+
+**Piano su `acb248ab4` pulito.** Ricavare i 38 residui applicabili dalle righe della guida, tenendo fuori gli 11 rinvii di prodotto e i 5 blocchi di infrastruttura. Per C26-07 e C18-09 verificare che una perdita di controllo durante il riesame delle assegnazioni di Home escluda entrambi i profili anche se l’ultimo riscontro era valido. Variare lingua, classe, identità del gruppo, completezza, validità e ripetizione concorrente. Nessun invio o cambio di configurazione. Il riesame non è una distribuzione.
+
+**Riscontro C26-07 e C18-09.** WSL, Python 3.14.7, modifiche locali su `acb248ab4`. Con un rapporto mancante il controllo sollevava `AttributeError` dopo un riscontro favorevole. Ora l’arresto si conserva anche con un indicatore non booleano, un gruppo mutabile o una misura malformata. Le due assegnazioni di ogni coppia restano escluse, anche dopo un successivo rapporto favorevole. Il confronto lineare delle ripetizioni esce dalla sezione critica. Un arresto concorrente mantiene la precedenza. Da `apps/backend` con `.venv/bin/python -m pytest -q --tb=short --no-cov tests/unit/modules/intelligence/test_gateway.py -k "invalid_cohort or cohort_stop or limited_trial or parallel_review or profile_review or observation_window or same_name_new_region"`, 23 superate e una fallita prima, 24 superate dopo (`temp/t5-cohort-integrated-red.log`, `temp/t5-cohort-integrated.log`). Ruff e mypy sui due file superati. Resta la prova distribuita.
+
 <a id="giudizi-ciechi"></a>
 
 ### Tappa 5 · Assegnazioni e giudizi indipendenti

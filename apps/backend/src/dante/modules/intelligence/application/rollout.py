@@ -126,6 +126,7 @@ class Trial:
         if (
             controls_live is not True
             or blocked is not False
+            or type(reconciled) is not bool
             or not self.validity.start <= now < self.validity.end
             or not isinstance(results, tuple)
         ):
@@ -145,6 +146,7 @@ class Trial:
                 or row.preserved is not True
                 or type(row.spent) is not int
                 or row.spent < 0
+                or (row.observed is not None and not isinstance(row.observed, ObservationWindow))
                 for row in (a, b)
             ):
                 return Progress.STOP
@@ -152,6 +154,8 @@ class Trial:
                 a.case != b.case
                 or not isinstance(a.case, ControlCase)
                 or not isinstance(result.pair, Pair)
+                or not isinstance(result.pair.control, frozenset)
+                or not isinstance(result.pair.candidate, frozenset)
                 or pending.get(a.case) != result.pair
                 or b.spent > a.spent + self.allowed_overrun
             ):
@@ -214,9 +218,12 @@ class TrialControl:
                 return Progress.STOP
             return self._state
 
-    def publish(self, trial: Trial, report: Snapshot) -> Progress:
+    def publish(self, trial: Trial, report: object) -> Progress:
         if trial is not self._trial:
             return Progress.STOP
+        if not isinstance(report, Snapshot):
+            with self._lock:
+                return self._halt()
         # The linear scan does not hold the selection lock. A concurrent veto
         # always wins, even if a newer healthy sample finishes evaluating later.
         try:
@@ -244,13 +251,19 @@ class TrialControl:
             ):
                 return self._halt()
             previous = self._latest
-            if previous is not None:
-                if report.position < previous.position:
-                    return self._state
-                if report.position == previous.position:
-                    return self._state if report == previous else self._halt()
-                if report.validity.start < previous.validity.start:
+            if previous is None or report.position > previous.position:
+                if previous is not None and report.validity.start < previous.validity.start:
                     return self._halt()
-            self._latest = report
-            self._state = result
-            return result
+                self._latest = report
+                self._state = result
+                return result
+            if report.position < previous.position or report is previous:
+                return self._state
+
+        # Comparing two separately decoded copies can walk every pair. A
+        # conflicting report is still a veto if a newer one arrived meanwhile.
+        identical = report == previous
+        with self._lock:
+            if not identical or not self._current(datetime.now(UTC)):
+                return self._halt()
+            return self._state
