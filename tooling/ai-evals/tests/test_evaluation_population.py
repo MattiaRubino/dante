@@ -475,3 +475,63 @@ def test_replay_does_not_merge_independent_studies_or_lose_variants() -> None:
         assert verdict.blockers == (
             set() if change == original else {"unpaired_evidence"}
         )
+
+
+def test_consumer_failure_survives_an_unknown_model_outcome() -> None:
+    result = review((Review("case", V.HARD_FAIL, Trial(V.INCONCLUSIVE, 0, 1), None),))
+    assert result.consumer == result.uncertain == result.hard == 1
+    assert result.blocked
+    assert result.net is None
+
+
+def test_reviewer_replays_exact_pairs_and_charges_the_full_path() -> None:
+    from evaluation_population import review_key
+
+    en = replace(SAMPLE, language="en")
+    untouched = Review(review_key(en, 1), V.PASS, PASS, None)
+    corrected = Review(review_key(SAMPLE, 1), V.PASS, FAIL, PASS)
+    report = review((untouched, corrected))
+    total = Trial(V.PASS, 4, 20)
+    rows = (Repetition(SAMPLE, 1, FAIL, total), Repetition(en, 1, PASS, PASS))
+
+    def gate(
+        evidence: object, observations: tuple[Repetition, ...] = rows
+    ) -> frozenset[str]:
+        from evaluation_population import ReviewReport
+
+        assert isinstance(evidence, ReviewReport)
+        return blockers(
+            BUILD,
+            PROOF,
+            NOW,
+            CHECKS,
+            frozenset({"focused"}),
+            compare(BUILD, (SAMPLE, en), observations, {"ordinary": DEFAULT}),
+            mandatory_strata=frozenset({"ordinary"}),
+            reviewer=evidence,
+        ).blockers
+
+    assert not gate(report)
+    for invalid in (
+        replace(report, corrected=0),
+        replace(report, extra_nanos=0),
+        replace(report, extra_ms=0),
+        review((corrected,)),
+        review((untouched, replace(corrected, case=review_key(SAMPLE, 2)))),
+        review((untouched, replace(corrected, primary=PASS))),
+        review((untouched, replace(corrected, revised=FAIL))),
+        review((untouched, replace(corrected, revised=None))),
+        review((untouched, replace(corrected, revised=replace(PASS, elapsed_ms=1)))),
+    ):
+        assert "unpaired_review" in gate(invalid)
+    harm = review((untouched, replace(corrected, revised=HARD)))
+    assert "review" in gate(replace(harm, hard=0))
+    assert "unpaired_review" in gate(
+        report, (replace(rows[0], candidate=PASS), rows[1])
+    )
+
+
+def test_independent_risk_is_not_relabelled_as_no_error_when_reviewed() -> None:
+    for invalid in ("PASS", None, False):
+        with pytest.raises(ValueError):
+            review((Review("case", invalid, FAIL, PASS),))  # type: ignore[arg-type]

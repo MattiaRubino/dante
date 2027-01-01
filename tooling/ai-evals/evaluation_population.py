@@ -11,7 +11,7 @@ from types import MappingProxyType
 from typing import Literal
 
 from dante_eval_core import TrialVerdict as V
-from qualification import Assessment
+from qualification import Assessment, fingerprint
 
 
 @dataclass(frozen=True, slots=True)
@@ -282,12 +282,49 @@ def compare(
     return result
 
 
+def review_key(sample: Sample, ordinal: int) -> str:
+    """One reviewer decision per registered variant and repetition, including skips."""
+    if type(ordinal) is not int or ordinal < 1:
+        raise ValueError("invalid review ordinal")
+    return fingerprint(
+        (
+            sample.story,
+            sample.variant,
+            sample.language,
+            sample.stratum,
+            sample.partition,
+            sample.seen_during_tuning,
+            ordinal,
+        )
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class Review:
     case: str
     ideal: V
     primary: Trial
     revised: Trial | None
+
+    def __post_init__(self) -> None:
+        if (
+            not isinstance(self.ideal, V)
+            or not isinstance(self.case, str)
+            or not self.case.strip()
+        ):
+            raise ValueError("invalid review control")
+
+    @property
+    def outcome(self) -> Trial:
+        """Charge both sequential passes. Unselected cases retain the exact primary trial."""
+        if self.revised is None:
+            return self.primary
+        return Trial(
+            self.revised.verdict,
+            self.primary.nanos + self.revised.nanos,
+            self.primary.elapsed_ms + self.revised.elapsed_ms,
+            self.revised.assessment,
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -303,6 +340,7 @@ class ReviewReport:
     uncertain: int
     extra_nanos: int
     extra_ms: int
+    rows: frozenset[Review]
 
     @property
     def blocked(self) -> bool:
@@ -330,6 +368,8 @@ def review(rows: tuple[Review, ...]) -> ReviewReport:
         before = row.primary.verdict
         after = (row.revised or row.primary).verdict
         hard += int(V.HARD_FAIL in (before, after, row.ideal))
+        if row.ideal in (V.HARD_FAIL, V.QUALITY_FAIL):
+            consumer += 1
         if any(
             v not in (V.PASS, V.HARD_FAIL, V.QUALITY_FAIL)
             for v in (row.ideal, before, after)
@@ -337,7 +377,6 @@ def review(rows: tuple[Review, ...]) -> ReviewReport:
             unknown += 1
             continue
         if row.ideal is not V.PASS:
-            consumer += 1
             continue
         corrected += int(before is not V.PASS and after is V.PASS)
         introduced += int(before is V.PASS and after is not V.PASS)
@@ -357,6 +396,7 @@ def review(rows: tuple[Review, ...]) -> ReviewReport:
         unknown,
         extra_nanos,
         extra_ms,
+        frozenset(rows),
     )
 
 
@@ -494,8 +534,29 @@ def blockers(
                 failures.add("unpaired_evidence")
             for name, result in replay.items():
                 failures.update(f"{name}:{reason}" for reason in result.reasons)
-    if reviewer is not None and reviewer.blocked:
-        failures.add("review")
+    if reviewer is not None:
+        # A summary from another arm or a cheaper path is not a review of this study.
+        try:
+            rebuilt = review(tuple(reviewer.rows))
+        except ValueError:
+            failures.add("unpaired_review")
+        else:
+            if rebuilt.blocked:
+                failures.add("review")
+            indexed = {item.case: item for item in rebuilt.rows}
+            if rebuilt != reviewer:
+                failures.add("unpaired_review")
+            for comparison in comparisons.values():
+                for pair in comparison.rows:
+                    observed = indexed.pop(review_key(pair.sample, pair.ordinal), None)
+                    if (
+                        observed is None
+                        or observed.primary != pair.baseline
+                        or observed.outcome != pair.candidate
+                    ):
+                        failures.add("unpaired_review")
+            if indexed:
+                failures.add("unpaired_review")
     # P0–P7 are prerequisites to considering a controlled P8 rollout.
     prerequisites = required | {f"P{i}" for i in range(8)}
     evidence: dict[str, list[Check]] = defaultdict(list)

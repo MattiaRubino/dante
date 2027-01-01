@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from time import monotonic
-from typing import Any
+from typing import Any, Self, override
 from uuid import UUID, uuid4, uuid7
 
 import psycopg
@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import (
 from dante.auth.contracts import Principal
 from dante.context.contracts import DanteContext
 from dante.context.service import DanteContextService
-from dante.modules.chat import access
+from dante.modules.chat import access, temporal_gateway
 from dante.modules.chat.contracts import ChatSend
 from dante.modules.chat.service import admit
 from dante.modules.temporal import availability
@@ -176,17 +176,20 @@ async def owner_scene(
         else:
             # Bootstrap a positive chat receipt inside this session. Keep the
             # scenario's own clocks and all revocation tests independent.
-            anchor = datetime.now(UTC)
+            anchor = datetime.now(UTC).timestamp()
             started = monotonic()
 
-            class BootstrapClock:
-                @staticmethod
-                def now(tz: tzinfo | None = None) -> datetime:
-                    return (anchor + timedelta(seconds=monotonic() - started)).astimezone(tz)
+            class BootstrapClock(datetime):
+                @classmethod
+                @override
+                def now(cls, tz: tzinfo | None = None) -> Self:
+                    return cls.fromtimestamp(anchor + (monotonic() - started), tz)
 
             async with factory.begin() as db:
                 with monkeypatch.context() as clock:
+                    # Use the same timeline at grant, use and publication on the empty day.
                     clock.setattr(access, "datetime", BootstrapClock)
+                    clock.setattr(temporal_gateway, "datetime", BootstrapClock)
                     receipt, job = await admit(db, actor, q, 3600, identity=ctx)
                 assert job is None
                 assert receipt.turn

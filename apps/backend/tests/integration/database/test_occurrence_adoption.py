@@ -3147,3 +3147,66 @@ async def test_retired_chat_keeps_only_original_move_notice_and_late_charge(
                 (SELECT count(*) FROM dante.plan_move_receipt),
                 (SELECT count(*) FROM dante.private_watch),
                 (SELECT count(*) FROM dante.attention_entry)""").fetchone() == (1, 1, 0, 0)
+
+
+@pytest.mark.parametrize(
+    ("title", "offset"), [("Inglese", 0), ("Inglese", 1), ("Inglese avanzato", 0)]
+)
+async def test_move_preview_requires_a_unique_daily_subject_at_a_free_destination(
+    scene: Scenario,
+    title: str,
+    offset: int,
+) -> None:
+    s = scene
+    await seed(s)
+    start = TARGET + timedelta(days=offset, hours=4)
+    await TemporalAuthoringApplication(s.factory).create_activity(
+        self_person_ref=s.ctx.self_person_ref,
+        operation_id="independent:competing-subject",
+        title=title,
+        placement=NamedZoneLocalIntervalPlacement(start, start + timedelta(minutes=30), ZONE),
+    )
+    async with s.factory.begin() as db:
+        initial = [await personal_day(db, s.ctx, day) for day in (DAY, NEXT)]
+        assert all(initial)
+    if title == "Inglese" and offset == 0:
+        from dante.modules.chat.timeline_checks import RefusalError
+
+        with pytest.raises(RefusalError, match="No unique match"):
+            await offer(s)
+    else:
+        plan, _ = await offer(s)
+        assert plan.start == TARGET
+        assert plan.source.start.date() == DAY
+        assert plan.title == "Inglese"
+    async with s.factory.begin() as db:
+        assert [await personal_day(db, s.ctx, day) for day in (DAY, NEXT)] == initial
+        assert not await db.scalar(select(PlanMoveReceiptRow))
+        assert not await receipt.cards(db, s.ctx, 3600)
+
+
+async def test_agenda_read_rejects_a_grant_from_the_future(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from datetime import tzinfo
+
+    from dante.modules.chat import access
+
+    start = datetime.now(UTC)
+
+    class FutureAdmission:
+        @staticmethod
+        def now(tz: tzinfo | None = None) -> datetime:
+            return (start + timedelta(minutes=5)).astimezone(tz)
+
+    msg = ChatSend(id=uuid4(), request=uuid4(), question=f"Agenda {DAY}")
+    with monkeypatch.context() as clock:
+        clock.setattr(access, "datetime", FutureAdmission)
+        with pytest.raises(ProblemError, match="session") as exc:
+            async with scene.factory.begin() as db:
+                await admit(db, scene.ctx.principal, msg, 3600, identity=scene.ctx)
+        assert exc.value.status == 403
+    async with scene.factory.begin() as db:
+        result, job = await admit(db, scene.ctx.principal, msg, 3600, identity=scene.ctx)
+        assert job is None
+        assert result.turn
