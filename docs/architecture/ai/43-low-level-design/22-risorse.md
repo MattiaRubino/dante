@@ -191,6 +191,8 @@ Il candidato somma [gli addebiti dei turni](https://github.com/MattiaRubino/dant
 
 **Integrità della catena Home.** La prima posizione univoca di ogni tentativo vincola il proprietario. Ogni successore riferisce il precedente per account, persona, tentativo e posizione. Il [ricevente](../../../../apps/backend/src/dante/modules/chat/billing.py) verifica il contesto della prima posizione prima di riconoscere una ripetizione o scrivere. Il [lettore affiancato](../../../../apps/backend/src/dante/modules/chat/balance.py) limita anche l’ultima prova al proprietario del turno. Una prova estranea non conferma il pagamento. Una misurazione storica fuori scala resta da riconciliare. La [copia](24-recupero.md#c24-05) verifica tutta la catena e i contatori senza riaprire automaticamente le uscite.
 
+**Base temporale della decisione.** Nella [riconciliazione di progetto](24-recupero.md#c24-05) mantenere distinti il termine del tentativo usato per giudicare la scadenza, l’istante di imputazione della quota e la registrazione dei singoli movimenti. Un rifiuto senza contatori può essere regolato da una prova tardiva pur restando un rifiuto. Il [confronto della copia](../../../workstreams/44-implementation-plan/registro.md#tempi-prove-contabili) controlla anche questa differenza senza modificare il saldo.
+
 <a id="c22-09"></a>
 
 ## C22-09 · Misurazione e criteri di revisione

@@ -229,6 +229,8 @@ Per l’[interdizione del primario](registro.md#interdizione-primario) usare sol
 
 Per la [ricerca privata](registro.md#ricerca-per-ambito) forzare anche il riuso del piano in PostgreSQL. Verificare chiave assente ed estranea sullo stesso client dopo il cambio di account. Includere la rilettura di una ricevuta valida solo per il titolare originario.
 
+Per la [ripetizione di ritiri personali](registro.md#ripresa-restrizioni) partire sia dalla copia precedente sia da quella già riconciliata. Variare l’ordine indipendente dai tempi e la singola ricevuta. Verificare separatamente il blocco all’uso e la conservazione dopo una pausa, poi la rimozione dopo revoca. Per la [prova contabile](registro.md#tempi-prove-contabili) cambiare un solo istante o l’esito del tentativo, mantenere il pagamento e confrontare anche la stessa storia letta in un altro fuso.
+
 Per le [prove contabili firmate](registro.md#prove-contabili-firmate) verificare separatamente il ricevente, la custodia esterna e l’interdizione dei vecchi nodi. Conservare il divieto di riapertura se manca una prova indipendente. La firma di un inventario di prova lascia aperta la qualifica operativa.
 
 Per la [libreria delle chat](registro.md#costo-elenco-chat) misurare separatamente il costo dell’elenco e della ricerca testuale. Controllare il piano della query effettiva per la prima pagina e i confini delle pagine su dati con parità, titoli ripetuti e accessi distinti. Una misura a pagina iniziale non rappresenta il costo di un salto profondo.

@@ -201,6 +201,8 @@ La stabilità della copia durante il riscontro esterno non garantisce la disponi
 
 **Disconnessione del calendario privato.** Il [ritiro](17-connettori.md#c17-07) sostituisce la copia locale con la sola barriera anche quando il contenuto derivato è danneggiato. Le operazioni già tentate mantengono le proprie ricevute. La cancellazione presso il destinatario resta da accertare separatamente.
 
+**Copia personale già aggiornata.** Verificare le ricevute delle restrizioni ordinarie per account, persona e intervallo di generazioni aperto a sinistra e chiuso a destra. Eseguire una lettura ordinata a lotti oltre alla verifica del manifesto intero. Se entrambe le intestazioni corrispondono alla copia, distinguere i due punti con il manifesto completo prima di decidere se applicare i comandi. Non rinnovare la conservazione né ripetere una cancellazione già confermata. [Evidenza](../../../workstreams/44-implementation-plan/registro.md#ripresa-restrizioni).
+
 <a id="c19-09"></a>
 
 ## C19-09 · Migrazione ed evoluzione

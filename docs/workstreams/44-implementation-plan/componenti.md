@@ -959,6 +959,8 @@ G03/G20/G24/G25. [Chiavi fisiche](registro.md#chiavi-proprietari) verificate sul
 
 [Ricerca per ambito](registro.md#ricerca-per-ambito) · G01 risolve il titolare corrente anche dopo il cambio di sessione. G10 usa l’indice per titolare e chiave sulla singola conversazione e unisce attive e archiviate prima di paginare i risultati globali.
 
+[Ripetizione dei ritiri](registro.md#ripresa-restrizioni) · G18/G25. [Il proprietario](../../../apps/backend/src/dante/modules/memory/recovery.py) confronta comandi, copertura e ricevute. [Prove contabili](registro.md#tempi-prove-contabili) · G15/G25. La [lettura di progetto](../../../apps/backend/src/dante/modules/chat/charge_recovery.py) include gli istanti e l’esito del tentativo. Il [ricevente](../../../apps/backend/src/dante/modules/chat/accounting_evidence.py) accetta l’inventario v5.
+
 [Prove contabili firmate](registro.md#prove-contabili-firmate) · G15 autentica il fatto e ne controlla l’identità sotto il blocco del saldo. G25 distingue confronto, riapertura e autorizzazione di ricezione in quarantena. La provenienza del documento resta distinta dal potere di eseguire un lavoro.
 
 [Libreria privata](registro.md#costo-elenco-chat) · G10 separa l’elenco indicizzato dalla ricerca nel contenuto. G01 conserva il vincolo sul titolare anche nella ricerca per identificativo. Nessuna nuova cache o modifica dello schema.
