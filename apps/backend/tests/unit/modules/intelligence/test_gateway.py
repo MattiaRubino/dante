@@ -5,7 +5,7 @@ import json
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import override
+from typing import Any, override
 from uuid import uuid7
 
 import httpx2 as http
@@ -468,7 +468,9 @@ def test_storage_disabled_never_proves_provider_cache_policy(
 
 
 @pytest.mark.parametrize("language", ["it", "en"])
-def test_profile_change_is_vetoed_by_any_lost_obligation_even_when_cheaper(language: str) -> None:
+def test_profile_change_is_vetoed_by_any_lost_obligation_even_when_cheaper(
+    language: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from dante.modules.intelligence.application.gateway import (
         ControlCase,
         Evaluation,
@@ -500,6 +502,48 @@ def test_profile_change_is_vetoed_by_any_lost_obligation_even_when_cheaper(langu
 
     assert evaluate(review) == cheap
     assert evaluate(review, rollback=True) == prior
+    for stale in (
+        replace(prior, validator="retired"),
+        replace(prior, policy="retired"),
+        replace(prior, instructions="Different."),
+        replace(prior, tariff=replace(prior.tariff, version="retired")),
+    ):
+        outdated = replace(review, reference=replace(reference, profile=stale))
+        assert evaluate(outdated) is None
+        assert evaluate(outdated, rollback=True) is None
+    assert evaluate(review, replace(scope, bindings=frozenset({cheap.digest}))) is None
+    # An obsolete candidate is never needed to return to the approved reference.
+    reference_only = replace(scope, bindings=frozenset({prior.digest}))
+    assert evaluate(review, reference_only) is None
+    assert evaluate(review, reference_only, rollback=True) == prior
+    with monkeypatch.context() as layer:
+        layer.setattr(
+            gw, "route_size", lambda *a, **kw: pytest.fail("withdrawn reference was projected")
+        )
+        assert evaluate(review, replace(scope, bindings=frozenset({cheap.digest}))) is None
+        assert (
+            evaluate(
+                replace(
+                    review, reference=replace(reference, profile=replace(prior, policy="retired"))
+                )
+            )
+            is None
+        )
+    original_size = gw.route_size
+    with monkeypatch.context() as layer:
+
+        def change_during_projection(*args: Any, **kwargs: Any) -> int:
+            size = original_size(*args, **kwargs)
+            if kwargs["destination"] == cheap:
+                layer.setattr(gw, "_current_envelope", lambda: False)
+            return size
+
+        layer.setattr(gw, "route_size", change_during_projection)
+        assert evaluate(review) is None
+    for field in ("zones", "recipients", "bindings"):
+        changes: dict[str, Any] = {field: set(getattr(scope, field))}
+        with pytest.raises(ValueError, match="invalid_mandate"):
+            replace(scope, **changes)
     assert sum(o.spent for o in proposed.observations) < sum(
         o.spent for o in reference.observations
     )

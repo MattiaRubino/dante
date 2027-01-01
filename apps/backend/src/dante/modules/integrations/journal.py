@@ -268,6 +268,10 @@ class Hub:
                 await db.flush()
                 end = await authority.authorized(db, self.policy, self.fence, root)
                 if verb:
+                    # Two independently valid samples cannot authorize a
+                    # negative transaction interval. Roll back before egress.
+                    if end < at:
+                        raise WorkError("unproven_history")
                     self.resolve(verb, end)
                 tx.check(end)
             finally:

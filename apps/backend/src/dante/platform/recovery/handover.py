@@ -11,7 +11,7 @@ from uuid import UUID
 
 from .incident import Report, _utc, measure
 from .reopening import Target
-from .restore_manifest import Point
+from .restore_manifest import Manifest
 
 
 class Duty(StrEnum):
@@ -88,7 +88,7 @@ class Review:
 
     incident: UUID
     target: Target
-    point: Point
+    manifest: Manifest
     sources: frozenset[UUID]
     required: frozenset[Reviewer]
 
@@ -97,7 +97,7 @@ class Review:
             not isinstance(self.incident, UUID)
             or not self.incident.int
             or not isinstance(self.target, Target)
-            or not isinstance(self.point, Point)
+            or not isinstance(self.manifest, Manifest)
             or not isinstance(self.sources, frozenset)
             or not self.sources
             or not all(isinstance(s, UUID) and s.int for s in self.sources)
@@ -126,8 +126,12 @@ class Review:
         timeline = report.timeline
         if (
             timeline.capability != self.target.capability
-            or timeline.target != self.point
-            or report.assessment.target != self.point
+            or timeline.target != self.manifest.target
+            or report.assessment.manifest != self.manifest
+            or report.assessment.first_missing is not None
+            or report.assessment.uncovered_bytes != 0
+            or len(report.assessment.usable) != len(self.manifest.requirements)
+            or any(req.item not in report.assessment.usable for req in self.manifest.requirements)
             or report.assessment.database_matched is not True
             or report.assessment.blocked
             or timeline.first_read is None

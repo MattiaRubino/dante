@@ -51,25 +51,28 @@ class Withdrawal:
             or not isinstance(change, (MemoryChange, health_permission.HealthPermissionChoice))
         ):
             raise MemoryConflictError
-        if isinstance(change, MemoryChange):
-            if not owner.restorable_restriction(change):
-                raise MemoryConflictError
-            return
-        # Internal copies can bypass Pydantic construction. A historical
-        # restriction must refer to an existing permission under this notice.
-        try:
-            checked = health_permission.HealthPermissionChoice.model_validate(
-                dict(change), strict=True
-            )
-        except ValueError:
-            raise MemoryConflictError from None
-        if (
-            checked.decision not in {"pause", "revoke"}
-            or checked.confirm_erasure != (checked.decision == "revoke")
-            or checked.expected is None
-            or checked.expected == self.revision
-        ):
+        require_restriction(change)
+        if change.expected == self.revision:
             raise MemoryConflictError
+
+
+def require_restriction(change: MemoryChange | health_permission.HealthPermissionChoice) -> None:
+    if isinstance(change, MemoryChange):
+        if not owner.restorable_restriction(change):
+            raise MemoryConflictError
+        return
+    # Internal copies can bypass Pydantic construction. A historical
+    # restriction must refer to an existing permission under this notice.
+    try:
+        checked = health_permission.HealthPermissionChoice.model_validate(dict(change), strict=True)
+    except ValueError:
+        raise MemoryConflictError from None
+    if (
+        checked.decision not in {"pause", "revoke"}
+        or checked.confirm_erasure != (checked.decision == "revoke")
+        or checked.expected is None
+    ):
+        raise MemoryConflictError
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -125,6 +128,10 @@ def segment_digest(
 
 
 def _validated(proof: Recovery | None, current: Owner, limit: int) -> Recovery:
+    return validate_segment(proof, current.account_ref, current.self_person_ref, limit)
+
+
+def validate_segment(proof: Recovery | None, account: UUID, person: UUID, limit: int) -> Recovery:
     if (
         not isinstance(proof, Recovery)
         or type(limit) is not int
@@ -144,7 +151,7 @@ def _validated(proof: Recovery | None, current: Owner, limit: int) -> Recovery:
         or any(
             not isinstance(c, Checkpoint)
             or c.status != "COMMITTED"
-            or (c.account, c.person) != (current.account_ref, current.self_person_ref)
+            or (c.account, c.person) != (account, person)
             or type(c.generation) is not int
             or c.generation < 1
             or (c.revision is not None and not isinstance(c.revision, UUID))

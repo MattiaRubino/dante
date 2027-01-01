@@ -260,7 +260,10 @@ def test_recovery_gap_requires_all_sources_and_never_counts_operations_from_wal(
     assert uncovered.uncovered_bytes == 2500
     for invalid, reason in (
         (uncovered, "unverified_database"),
-        (replace(matched, target=replace(target, name="elsewhere")), "wrong_recovery_point"),
+        (
+            replace(matched, manifest=replace(request, target=replace(target, name="elsewhere"))),
+            "wrong_recovery_point",
+        ),
     ):
         with pytest.raises(ValueError, match=reason):
             measure(
@@ -402,7 +405,7 @@ def test_emergency_exit_requires_current_responsibility_for_every_unknown_effect
     a, b, lost, x, y = uuid7(), uuid7(), uuid7(), uuid7(), uuid7()
     sources = frozenset({a, b})
     required = tuple(Reviewer(role, uuid7()) for role in (*Duty, Duty.INTEGRITY))
-    board = Review(uuid7(), target, point, sources, frozenset(required))
+    board = Review(uuid7(), target, Manifest(point, BUILD, ()), sources, frozenset(required))
     cuts = {a: at - 3 * minute, b: at - minute}
     analyze = partial(
         measure,
@@ -478,9 +481,166 @@ def test_emergency_exit_requires_current_responsibility_for_every_unknown_effect
     final = replace(case, report=resolved, pending=frozenset())
     assert board.status(final, evidence, at) == Status.BLOCKED
     assert board.status(final, approvals(final), at) == Status.RECONCILED
+    for other_build in (
+        replace(BUILD, application="different-reader"),
+        replace(BUILD, schema="different-head"),
+        replace(BUILD, catalog="b" * 64),
+        replace(BUILD, access="d" * 64),
+        replace(BUILD, postgres=BUILD.postgres + 1),
+        replace(BUILD, extensions=BUILD.extensions | {("other", "1")}),
+    ):
+        other = assess(
+            Manifest(point, other_build, ()),
+            Inventory(base, True, frozenset({base.filename(0)})),
+            Replay(point, other_build, frozenset(), frozenset()),
+        )
+        assert other.database_matched
+        swapped = replace(final, report=replace(resolved, assessment=other))
+        assert board.status(swapped, approvals(final), at) == Status.BLOCKED
+        assert board.status(swapped, approvals(swapped), at) == Status.BLOCKED
     assert board.status(final, approvals(final), at + 5 * minute) == Status.BLOCKED
     assert str(lost) not in repr(resolved)
     assert str(first.responsible) not in repr(case)
     for duty in Duty:
         with pytest.raises(ValueError, match="invalid_recovery_review"):
             replace(board, required=frozenset(r for r in required if r.duty != duty))
+
+
+def test_signed_exit_binds_each_reviewer_to_the_verified_build_and_lineage() -> None:
+    from joserfc import jwt
+    from joserfc.jwk import ECKey
+
+    from dante.platform.recovery.endorsements import Authority, Signer, commitment, signed_status
+
+    at = datetime(2027, 1, 1, tzinfo=UTC)
+    minute = timedelta(minutes=1)
+    target = Target(uuid7(), uuid7(), uuid7(), uuid7(), 4, 8, uuid7(), 2)
+    base = Backup(uuid7(), 7, 1, 1, 1 << 20)
+    point = Point(base, "target", 2501)
+    origin, derived = (
+        Material(target.person, uuid7(), uuid7(), uuid7(), uuid7()) for _ in range(2)
+    )
+    requirements = (Requirement(origin, frozenset()), Requirement(derived, frozenset({origin})))
+    manifest = Manifest(point, BUILD, requirements)
+    archive = Inventory(base, True, frozenset({base.filename(0)}))
+    inputs = frozenset({origin, derived})
+    replay = Replay(
+        point, BUILD, inputs, frozenset((item.owner, item.key_generation) for item in inputs)
+    )
+    observed = assess(manifest, archive, replay)
+    timeline = Timeline(point, target.capability, at, at, at, at, at, at, reconciled=at)
+    reviewers = tuple(Reviewer(role, uuid7()) for role in (*Duty, Duty.INTEGRITY))
+    board = Review(uuid7(), target, manifest, frozenset({base.ref}), frozenset(reviewers))
+    report = measure(
+        observed,
+        timeline,
+        sources=board.sources,
+        last_intact={base.ref: at},
+        lost=frozenset({uuid7()}),
+        unresolved=frozenset(),
+        inventory_complete=True,
+    )
+    case = Dossier(board.incident, target, report, frozenset())
+    keys = {r: ECKey.generate_key() for r in reviewers}
+
+    def signer(r: Reviewer) -> Signer:
+        pub = keys[r].as_dict(private=False)
+        x, y = pub["x"], pub["y"]
+        assert isinstance(x, str)
+        assert isinstance(y, str)
+        return Signer(r, uuid7(), x, y)
+
+    pins = {r: signer(r) for r in reviewers}
+    authority = Authority(board, uuid7(), frozenset(pins.values()), at - minute, at + 5 * minute)
+
+    def attest(r: Reviewer, item: Dossier = case, **updates: object) -> tuple[Reviewer, bytes]:
+        message = {
+            "schema_id": "recovery-review-v1",
+            "iss": str(r.authority),
+            "aud": str(authority.audience),
+            "duty": r.duty.value,
+            "iat": int(at.timestamp()),
+            "exp": int((at + minute).timestamp()),
+            "digest": commitment(board, item),
+            "approved": True,
+            **updates,
+        }
+        return r, jwt.encode(
+            {"alg": "ES256", "kid": str(pins[r].kid)}, message, keys[r], algorithms=["ES256"]
+        ).encode()
+
+    docs = tuple(attest(r) for r in reviewers)
+
+    def check(
+        receipts: tuple[tuple[Reviewer, bytes], ...] = docs,
+        item: Dossier = case,
+        live: Authority | None = authority,
+        end: datetime = at,
+    ) -> Status:
+        return signed_status(
+            item, receipts, current=iter((authority, live)).__next__, clock=iter((at, end)).__next__
+        )
+
+    assert check(docs[::-1]) is Status.RECONCILED
+    assert check(end=at + minute - timedelta.resolution) is Status.RECONCILED
+    for end in (at + minute, at - timedelta.resolution):
+        assert check(end=end) is Status.BLOCKED
+    assert check(live=None) is Status.BLOCKED
+    assert check(live=replace(authority, audience=uuid7())) is Status.BLOCKED
+    for i, r in enumerate(reviewers):
+        rest = docs[:i] + docs[i + 1 :]
+        assert check(rest) is Status.BLOCKED
+        assert check((*rest, rest[0])) is Status.BLOCKED
+        assert check((*rest, (r, rest[0][1]))) is Status.BLOCKED
+        for changes in (
+            {"iss": str(uuid7())},
+            {"aud": str(uuid7())},
+            {"duty": "different"},
+            {"schema_id": "personal-withdrawals-v1"},
+            {"approved": False},
+            {"approved": 1},
+            {"digest": "a" * 64},
+            {"exp": int(authority.end.timestamp()) + 1},
+            {"iat": int(at.timestamp()) - 1},
+            {"unknown": True},
+        ):
+            assert check((*rest, attest(r, **changes))) is Status.BLOCKED
+    a, b, *others = pins.values()
+    with pytest.raises(ValueError, match="ambiguous"):
+        replace(authority, signers=frozenset({a, replace(b, x=a.x, y=a.y), *others}))
+
+    # The versions and final set of usable objects are identical. Only the dependency changed.
+    other = replace(manifest, requirements=(requirements[0], Requirement(derived, frozenset())))
+    altered = assess(other, archive, replay)
+    assert altered.usable == observed.usable
+    assert check(item=replace(case, report=replace(report, assessment=altered))) is Status.BLOCKED
+    assert (
+        check(item=replace(case, report=replace(report, lost=frozenset({uuid7()}))))
+        is Status.BLOCKED
+    )
+    assert (
+        check(
+            item=replace(
+                case, report=replace(report, assessment=replace(observed, first_missing="missing"))
+            )
+        )
+        is Status.BLOCKED
+    )
+
+    operation = uuid7()
+    pending = FollowUp(operation, uuid7(), uuid7(), at + minute)
+    supervised = replace(
+        case,
+        report=replace(
+            report, timeline=replace(timeline, reconciled=None), unresolved=frozenset({operation})
+        ),
+        pending=frozenset({pending}),
+    )
+    limited = tuple(attest(r, supervised) for r in reviewers)
+    assert check(limited, supervised) is Status.SUPERVISED
+    assert (
+        check(
+            limited, replace(supervised, pending=frozenset({replace(pending, responsible=uuid7())}))
+        )
+        is Status.BLOCKED
+    )

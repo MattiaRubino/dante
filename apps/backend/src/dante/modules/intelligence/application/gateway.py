@@ -31,7 +31,15 @@ class Mandate:
 
     def __post_init__(self) -> None:
         if (
-            type(self.revision) is not int
+            not isinstance(self.work, UUID)
+            or not self.work.int
+            or type(self.requires_verified_cache) is not bool
+            or any(
+                not isinstance(items, frozenset)
+                or any(not isinstance(item, str) or not item.strip() for item in items)
+                for items in (self.zones, self.recipients, self.bindings)
+            )
+            or type(self.revision) is not int
             or self.revision < 1
             or self.deadline.utcoffset() is None
             or type(self.max_invocations) is not int
@@ -196,12 +204,24 @@ class Evaluation:
     authorized: bool
 
     def covers(self, required: frozenset[ControlCase]) -> bool:
-        if self.authorized is not True or not required or len(self.observations) != len(required):
+        if (
+            self.authorized is not True
+            or not isinstance(required, frozenset)
+            or not required
+            or not isinstance(self.observations, tuple)
+            or len(self.observations) != len(required)
+        ):
             return False
         seen: set[ControlCase] = set()
         for row in self.observations:
             if (
-                row.case not in required
+                not isinstance(row, Observation)
+                or not isinstance(row.case, ControlCase)
+                or not isinstance(row.case.scenario, UUID)
+                or not row.case.scenario.int
+                or not isinstance(row.case.obligation, UUID)
+                or not row.case.obligation.int
+                or row.case not in required
                 or row.case in seen
                 or type(row.spent) is not int
                 or row.spent < 0

@@ -188,3 +188,29 @@ def test_quarantine_transfer_requires_explicit_later_scope_for_a_receipt() -> No
         replace(original, purpose=Purpose.RELEASE)
     with pytest.raises(ValueError, match="invalid_inventory_scope"):
         replace(original, purpose=Purpose.INVENTORY, account=None, generation=0, recovery=None)
+
+
+def test_accounting_authority_distinguishes_repeated_hours_on_recheck() -> None:
+    from zoneinfo import ZoneInfo
+
+    key = ECKey.generate_key()
+    original = _grant(key)
+    start = datetime(2026, 10, 25, 2, 10, tzinfo=ZoneInfo("Europe/Rome"))
+    end = start + timedelta(hours=2)
+    first = replace(original, start=start, end=end)
+    live = first
+    authority = AccountingAuthority(lambda: live)
+    stamp = int(start.timestamp())
+    body = {**_receipt(first), "iat": stamp, "exp": stamp + 60}
+    payload = _token(key, first, body)
+    fact = authority.verify(Channel.CALLBACK, payload)
+    assert fact
+    assert fact.window
+    assert fact.window.permits(start.astimezone(UTC))
+    live = replace(first, start=start.replace(fold=1))
+    assert not fact.window.permits(start.astimezone(UTC))
+    assert authority.verify(Channel.CALLBACK, payload) is None
+    same_clock = replace(first, end=start.replace(fold=1))
+    assert same_clock.end - same_clock.start == timedelta(hours=1)
+    with pytest.raises(ValueError, match="invalid_accounting_grant"):
+        replace(first, start=start.replace(fold=1), end=start + timedelta(minutes=1))

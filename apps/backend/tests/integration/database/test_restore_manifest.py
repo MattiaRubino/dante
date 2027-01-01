@@ -381,6 +381,8 @@ async def _replay(s: Scenario) -> None:
         replay = Replay(point, observed, frozenset(), frozenset())
         matched = assess(request, archive, replay)
         assert matched.database_matched
+        assert matched.manifest == request
+        assert matched.manifest.build == observed
         card = str(publication.card) if state == "PUBLISHED" else None
         assert data["habits"] == [[str(habit[0]), str(habit[1]), habit[2]]]
         assert data["withdrawn"] is (target == final)
@@ -410,7 +412,7 @@ async def _replay(s: Scenario) -> None:
             watch.watch, s.fence.owner.account, s.fence.owner.person, uuid7(), 2, 2, uuid7(), 1
         )
         reviewers = frozenset(Reviewer(role, uuid7()) for role in Duty)
-        board = Review(uuid7(), candidate, target, frozenset({base.ref}), reviewers)
+        board = Review(uuid7(), candidate, request, frozenset({base.ref}), reviewers)
         dossier = Dossier(board.incident, candidate, report, frozenset())
         approvals = tuple(
             Endorsement(r, dossier, observed_at, observed_at + MIN) for r in reviewers

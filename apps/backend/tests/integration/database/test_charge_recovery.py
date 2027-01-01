@@ -1626,3 +1626,108 @@ async def test_release_requires_matching_attempt_deadline_outcome_and_movement_t
             assert (await recovery.reconcile_copy(db, original, proof, release=True)).aligned
     finally:
         await operator.dispose()
+
+
+async def test_project_statement_compares_periods_without_settling_a_single_attempt(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dante.modules.chat.project_statement import Allocation, allocation_digest
+
+    s = scene
+    invoice = uuid7().hex
+    async with owner_scene(s.db, monkeypatch) as other:
+        invocation, first = _priced_attempt(s)
+        _, second = _priced_attempt(other)
+        async with s.factory.begin() as db:
+            await reconcile(db, s.fence.owner.account, invocation, first)
+            snapshot = await recovery.inventory(db)
+        assert len(snapshot.debits) == 2
+        end = (datetime.now(UTC) - timedelta(minutes=1)).replace(microsecond=0)
+        start = end - timedelta(hours=25)
+        rows = tuple(
+            Allocation(item.binding, start if item.attempt == first.attempt else end)
+            for item in snapshot.debits
+        )
+        both = tuple(replace(r, billed_at=end - timedelta.resolution) for r in rows)
+        signed = {
+            "ref": invoice,
+            "unit": "usd_nano",
+            "amount": 7,
+            "period_start": int(start.timestamp()),
+            "period_end": int(end.timestamp()),
+            "exhaustive": True,
+            "inventory": "home-charges:v5:usd_nano",
+            "digest": snapshot.digest,
+            "allocations": allocation_digest(rows),
+        }
+        other_period = {
+            **signed,
+            "ref": uuid7().hex,
+            "period_start": int((start - timedelta(hours=1)).timestamp()),
+            "period_end": int(start.timestamp()),
+        }
+        grant, documents = await _signed(
+            Purpose.STATEMENT,
+            None,
+            None,
+            signed,
+            other_period,
+            {**signed, "ref": uuid7().hex, "amount": 1, "allocations": allocation_digest(both)},
+            {**signed, "exhaustive": False},
+            {**signed, "unit": "USD"},
+            {**signed, "amount": True},
+            {**signed, "period_end": int(end.timestamp()) + 3600},
+            {**signed, "period_end": int(start.timestamp())},
+            {**signed, "generation": 1},
+            {**signed, "aud": str(uuid7())},
+            {**signed, "allocations": allocation_digest(rows[:1])},
+            {**signed, "allocations": allocation_digest(rows[::-1])},
+        )
+        valid, empty, uncertain, *invalid = documents
+        verifier = AccountingAuthority(lambda: grant)
+
+        def now() -> datetime:
+            return datetime.now(UTC)
+
+        delta = verifier.statement(snapshot, rows, valid, clock=now)
+        assert delta == verifier.statement(snapshot, rows, valid, clock=now)
+        assert delta.project == grant.audience
+        assert delta.reference == invoice
+        assert delta.entries == 1
+        assert delta.local == Balance(confirmed=3)
+        assert delta.unattributed == 4
+        assert invoice not in repr(delta)
+        assert not verifier.verify(Channel.POLL, valid)
+        assert verifier.statement(snapshot, rows, empty, clock=now).entries == 0
+        result = verifier.statement(snapshot, both, uncertain, clock=now)
+        assert result.unattributed == -2
+        assert result.pending == 1
+        assert result.entries == 2
+        assert result.local == Balance(confirmed=3, exposed=home_gateway.catalogue()[0].maximum)
+        assert result.disputed == result.unreadable == 0
+        for invalid_doc in invalid:
+            with pytest.raises(recovery.RecoveryError, match="unverified_statement"):
+                verifier.statement(snapshot, rows, invalid_doc, clock=now)
+        for incomplete, document in (
+            (rows[:1], invalid[-2]),
+            (rows[::-1], invalid[-1]),
+            (both, valid),
+        ):
+            with pytest.raises(recovery.RecoveryError, match="unverified_statement"):
+                verifier.statement(snapshot, incomplete, document, clock=now)
+        for revoked in ((grant, None), (grant, grant, None)):
+            authority = AccountingAuthority(iter(revoked).__next__)
+            with pytest.raises(recovery.RecoveryError, match="unverified_statement"):
+                authority.statement(snapshot, rows, valid, clock=now)
+        async with s.factory.begin() as db:
+            assert await recovery.inventory(db) == snapshot
+            correction = replace(first, ref=uuid7().hex, previous=first.ref, kind=Kind.SUBSTITUTE)
+            await reconcile(db, s.fence.owner.account, invocation, correction)
+        async with s.factory.begin() as db:
+            changed = await recovery.inventory(db)
+        assert [d.amount for d in changed.debits] == [d.amount for d in snapshot.debits]
+        assert changed.digest != snapshot.digest
+        with pytest.raises(recovery.RecoveryError, match="unverified_statement"):
+            verifier.statement(changed, rows, valid, clock=now)
+        assert any(d.attempt == second.attempt and d.amount.exposed for d in changed.debits)

@@ -4599,3 +4599,46 @@ async def test_retirement_only_depends_on_a_valid_matching_identity(
         assert effect.version_ref == receipt
     assert len(p.sent) == 1
     assert len(p.requests) == 2
+
+
+@pytest.mark.parametrize("phase", ["claim", "publish", "busy"])
+async def test_connector_rejects_clock_regression_within_the_same_authority_window(
+    provider: Offline, monkeypatch: pytest.MonkeyPatch, phase: str
+) -> None:
+    from datetime import datetime
+
+    p = provider
+    p.s.at = BASE + MIN
+    observed: list[datetime] = []
+    p.before_return = lambda: observed.append(p.s.at)
+    original = Transaction.save
+
+    def change(tx: Transaction, *args: Any, **kwargs: Any) -> None:
+        original(tx, *args, **kwargs)
+        if (phase == "claim" and not p.requests) or (phase == "publish" and p.requests):
+            p.s.at = tx.at - timedelta.resolution
+
+    def regress(at: datetime) -> None:
+        p.s.at = at - timedelta.resolution
+
+    async def perform() -> None:
+        if phase == "busy":
+            await read_busy(p.hub, check=regress)
+        else:
+            await synchronize(p.hub)
+
+    with monkeypatch.context() as layer:
+        layer.setattr(Transaction, "save", change)
+        with pytest.raises(WorkError, match="unproven_history"):
+            await perform()
+    assert len(observed) == int(phase == "publish")
+    p.s.at = BASE + MIN
+    assert await current(p.hub) is None
+    if phase == "publish":
+        with pytest.raises(WorkError, match="in_flight"):
+            await synchronize(p.hub)
+        assert len(p.requests) == 1
+    else:
+        await synchronize(p.hub)
+        assert len(p.requests) == 1
+        assert await current(p.hub)

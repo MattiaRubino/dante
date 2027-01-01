@@ -385,6 +385,11 @@ def test_capacity_study_preserves_denominators_bursts_and_parallel_occupancy() -
     ):
         with pytest.raises(ValueError, match="incompatible"):
             compare(rows, [wrong, *candidate[1:]], run, width)
+    different_work = replace(
+        candidate[2], evaluation=replace(candidate[2].evaluation, work_units=2)
+    )
+    with pytest.raises(ValueError, match="incompatible"):
+        compare(rows, [*candidate[:2], different_work], run, width)
     with pytest.raises(ValueError, match="conflicting"):
         measure([first, replace(first, output_tokens=12)], run, width)
     with pytest.raises(ValueError, match="mixed"):
@@ -457,7 +462,7 @@ def test_shared_load_pairs_native_cases_and_counts_only_actual_overlap() -> None
     base = [
         replace(revise(long, configuration="alone", elapsed_ms=60), spans=(Span(pool, 0, 60),)),
         revise(short, configuration="alone"),
-        revise(error, configuration="alone", result=Result.QUALIFIED),
+        revise(error, configuration="alone", result=Result.QUALIFIED, on_time=True),
     ]
     extra = request("retrieve", 40, 10)
     adjacent = request("retrieve", 50, 20)
@@ -479,6 +484,35 @@ def test_shared_load_pairs_native_cases_and_counts_only_actual_overlap() -> None
         )
     study = compare_shared(reversed(base), iter(mixed), window, ms)
     assert study.shared_peaks == {pool: 4}
+    assert study.simultaneous == {pool: 11 * ms}
+    assert study.native["list"].lost_on_time == 1
+    assert study.native["list"].gained_on_time == 0
+    # Same aggregate results, but the failure moved to a different case.
+    swap = compare_shared(
+        [revise(base[0], result=Result.ERROR, on_time=False), *base[1:]], mixed, window, ms
+    ).native["list"]
+    assert swap.baseline.outcomes == swap.shared.outcomes
+    assert swap.lost_on_time == swap.gained_on_time == 1
+    assert swap.outcomes == {
+        (Result.ERROR, Result.QUALIFIED): 1,
+        (Result.QUALIFIED, Result.ERROR): 1,
+    }
+    assert swap.paired_qualified_delta_ms.measured == 0
+    delayed = compare_shared(base, [revise(long, on_time=False), *mixed[1:]], window, ms)
+    assert delayed.native["list"].lost_on_time == 2
+    # Queue overlap alone is not concurrent use of the pool.
+    waiting = replace(extra, spans=(Span(Resource.QUEUE, 0, 10),))
+    only_queue = compare_shared(base, [long, short, error, waiting, adjacent], window, ms)
+    assert only_queue.simultaneous == {Resource.QUEUE: timedelta(), pool: timedelta()}
+    for offset in range(10):
+        for units in (1, 4):
+            span = Span(pool, offset, 10, units)
+            duplicate = replace(
+                extra, spans=(span, span), arrived=extra.arrived + timedelta(microseconds=1)
+            )
+            mixed_claims = compare_shared(base, [long, short, error, duplicate], window, ms)
+            assert mixed_claims.shared_peaks[pool] == max(3, 1 + 2 * units)
+            assert mixed_claims.simultaneous[pool] == (10 - offset) * ms - timedelta.resolution
     assert study.baseline_peaks == {pool: 3}
     assert study.overlapping_requests == {"retrieve": 1, "check": 1}
     assert study.added["retrieve"].received == 2

@@ -444,10 +444,26 @@ def review_selection(
     target = review.eligible(rollback=rollback)
     if not target or (scope.pinned is not None and scope.pinned != target.digest):
         return None
-    # Narrow to the reviewed profile. An ineligible reference must not
-    # silently select a third model, even when it would be affordable.
-    result = select(replace(scope, pinned=target.digest), policy, review.task, text, history)
-    if not result or result.profiles != (target,) or result.resolve(target.digest) != target:
+    # A promotion requires a usable rollback path. Never inspect a revoked
+    # candidate on rollback, or render a projection before both checks pass.
+    required = (target,) if rollback else (review.reference.profile, target)
+    now = datetime.now(UTC)
+    for profile in required:
+        if not profile.eligible(scope, review.task, now, ordinal=1, spent=0):
+            return None
+        kind = home_profile(scope.purpose)
+        if kind:
+            if qualified(kind, scope.language) != profile:
+                return None
+        elif profile not in _QUALIFIED:
+            return None
+    admissions = []
+    for profile in required:
+        result = select(replace(scope, pinned=profile.digest), policy, review.task, text, history)
+        if not result or result.profiles != (profile,):
+            return None
+        admissions.append((result, profile))
+    if any(plan.resolve(profile.digest) != profile for plan, profile in admissions):
         return None
     return target
 

@@ -238,13 +238,17 @@ class Replay:
 
 @dataclass(frozen=True, slots=True)
 class Assessment:
-    target: Point
+    manifest: Manifest
     first_missing: str | None
     # Unproven WAL suffix in bytes. Never a count of lost transactions.
     uncovered_bytes: int
     database_matched: bool
     usable: frozenset[Material]
     blocked: frozenset[Material]
+
+    @property
+    def target(self) -> Point:
+        return self.manifest.target
 
 
 def _usable(required: tuple[Requirement, ...], replay: Replay) -> frozenset[Material]:
@@ -293,7 +297,7 @@ def assess(manifest: Manifest, archive: Inventory, replay: Replay | None) -> Ass
         segment = base.filename(number)
         if segment not in archive.segments:
             return Assessment(
-                target,
+                manifest,
                 segment,
                 target.end - max(number * size, base.end),
                 False,
@@ -301,6 +305,6 @@ def assess(manifest: Manifest, archive: Inventory, replay: Replay | None) -> Ass
                 required,
             )
     if replay is None or replay.reached != target or replay.build != manifest.build:
-        return Assessment(target, None, 0, False, frozenset(), required)
+        return Assessment(manifest, None, 0, False, frozenset(), required)
     usable = _usable(manifest.requirements, replay)
-    return Assessment(target, None, 0, True, usable, required - usable)
+    return Assessment(manifest, None, 0, True, usable, required - usable)

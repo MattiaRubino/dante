@@ -24,6 +24,13 @@ from .charge_recovery import (
     Report,
     reconcile_copy,
 )
+from .project_statement import Allocation, Difference, compare_period
+
+
+def _instant(value: datetime) -> datetime:
+    if not isinstance(value, datetime) or value.utcoffset() is None:
+        raise ValueError("invalid_accounting_time")
+    return value.astimezone(UTC)
 
 
 class Purpose(StrEnum):
@@ -32,6 +39,7 @@ class Purpose(StrEnum):
     EXCEPTION = "exception"
     INVENTORY = "inventory"
     RELEASE = "release"
+    STATEMENT = "statement"
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -57,7 +65,12 @@ class Grant:
     receive_into: Quarantine | None = None
 
     def __post_init__(self) -> None:
-        if self.purpose in (Purpose.INVENTORY, Purpose.RELEASE):
+        for name in ("start", "end"):
+            object.__setattr__(self, name, _instant(getattr(self, name)))
+        if self.purpose is Purpose.STATEMENT:
+            if self.account is not None:
+                raise ValueError("invalid_inventory_scope")
+        elif self.purpose in (Purpose.INVENTORY, Purpose.RELEASE):
             if self.account is not None or self.generation == 0:
                 raise ValueError("invalid_inventory_scope")
         elif not isinstance(self.account, UUID) or not self.account.int:
@@ -86,8 +99,6 @@ class Grant:
                 self.recovery is not None
                 and (not isinstance(self.recovery, UUID) or not self.recovery.int)
             )
-            or self.start.utcoffset() is None
-            or self.end.utcoffset() is None
             or self.start >= self.end
             or not all(
                 isinstance(c, str) and len(c) == 43 and c.isascii() for c in (self.x, self.y)
@@ -158,6 +169,18 @@ class _Decision(_Receipt):
     head: _Digest | None
 
 
+class _Statement(_Envelope):
+    inventory: Literal["home-charges:v5:usd_nano"]
+    digest: _Digest
+    allocations: _Digest
+    ref: _Ref
+    unit: Literal["usd_nano"]
+    amount: int = Field(ge=0)
+    period_start: int
+    period_end: int
+    exhaustive: bool
+
+
 class _Coverage(_Envelope):
     inventory: Literal["home-charges:v5:usd_nano"]
     digest: _Digest
@@ -224,6 +247,39 @@ class AccountingAuthority:
             )
         except ValueError, OverflowError, OSError, RecursionError:
             return None
+
+    def statement(
+        self,
+        snapshot: Inventory,
+        allocations: tuple[Allocation, ...],
+        payload: bytes,
+        *,
+        clock: Callable[[], datetime],
+    ) -> Difference:
+        """Offline only. The operator supplies a separately verified project cut."""
+        try:
+            started = _instant(clock())
+            body, window = self._read(payload, Purpose.STATEMENT, _Statement)
+            if not body.exhaustive or body.period_end > body.iat or not window.permits(started):
+                raise ValueError("invalid_statement")
+            result = compare_period(
+                snapshot,
+                allocations,
+                project=body.aud,
+                source=body.source,
+                reference=body.ref,
+                start=datetime.fromtimestamp(body.period_start, UTC),
+                end=datetime.fromtimestamp(body.period_end, UTC),
+                amount=body.amount,
+                expected_inventory=body.digest,
+                expected_allocations=body.allocations,
+            )
+            at = _instant(clock())
+            if not (started <= at < datetime.fromtimestamp(body.exp, UTC) and window.permits(at)):
+                raise ValueError("expired_statement")
+            return result
+        except ValueError, OverflowError, OSError, RecursionError:
+            raise RecoveryError("unverified_statement") from None
 
     async def compare(
         self,

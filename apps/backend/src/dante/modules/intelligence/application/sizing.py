@@ -244,13 +244,18 @@ def _check_pair(first: dict[UUID, Sample], second: dict[UUID, Sample]) -> None:
     for key, a in first.items():
         b = second[key]
         x, y = a.evaluation, b.evaluation
-        if (a.owner, a.environment, a.arrived, x.sample.family, x.permissions) != (
-            b.owner,
-            b.environment,
-            b.arrived,
-            y.sample.family,
-            y.permissions,
-        ) or x.sample.configuration == y.sample.configuration:
+        if (
+            (a.owner, a.environment, a.arrived, x.sample.family, x.permissions)
+            != (
+                b.owner,
+                b.environment,
+                b.arrived,
+                y.sample.family,
+                y.permissions,
+            )
+            or x.sample.configuration == y.sample.configuration
+            or (a.state is b.state is State.NATIVE and x.work_units != y.work_units)
+        ):
             raise ValueError("incompatible_capacity_study")
 
 
@@ -273,6 +278,9 @@ class NativeComparison:
     baseline: Load
     shared: Load
     paired_qualified_delta_ms: Distribution
+    outcomes: dict[tuple[Result, Result], int]
+    lost_on_time: int
+    gained_on_time: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -282,6 +290,7 @@ class SharedStudy:
     overlapping_requests: dict[str, int]
     baseline_peaks: dict[Resource, int]
     shared_peaks: dict[Resource, int]
+    simultaneous: dict[Resource, timedelta]
 
 
 def _families(rows: Iterable[Sample]) -> dict[str, dict[UUID, Sample]]:
@@ -303,17 +312,29 @@ def _families(rows: Iterable[Sample]) -> dict[str, dict[UUID, Sample]]:
     return dict(groups)
 
 
-def _peaks(groups: dict[str, dict[UUID, Sample]], start: datetime) -> dict[Resource, int]:
-    # Only simultaneous units are additive. Never blend family latencies.
+def _events(groups: Iterable[dict[UUID, Sample]], start: datetime) -> dict[Resource, Counter[int]]:
     events: dict[Resource, Counter[int]] = defaultdict(Counter)
-    for group in groups.values():
+    for group in groups:
         for row in group.values():
             offset = (row.arrived - start) // timedelta.resolution
             for span in row.spans:
                 changes = events[span.resource]
                 changes[offset + span.start_ms * 1000] += span.units
                 changes[offset + span.end_ms * 1000] -= span.units
-    return {resource: _peak(changes) for resource, changes in events.items()}
+    return events
+
+
+def _joint_peak(native: Counter[int], added: Counter[int]) -> tuple[int, timedelta]:
+    """Wall time with simultaneous claims on both sides, independent of units."""
+    left = right = peak = previous = shared = 0
+    for at in sorted(native.keys() | added.keys()):
+        if left and right:
+            shared += at - previous
+        left += native[at]
+        right += added[at]
+        peak = max(peak, left + right)
+        previous = at
+    return peak, timedelta(microseconds=shared)
 
 
 def compare_shared(
@@ -340,13 +361,18 @@ def compare_shared(
         baseline_load = _measure(first.values(), window, peak_interval)
         shared_load = _measure(second.values(), window, peak_interval)
         deltas = []
+        transitions: Counter[tuple[Result, Result]] = Counter()
+        lost = gained = 0
         for key, row in first.items():
             current = second[key]
             if row.state is not State.NATIVE or current.state is not State.NATIVE:
                 raise ValueError("expected_native_work")
             a, b = row.evaluation.sample, current.evaluation.sample
-            if row.evaluation.work_units != current.evaluation.work_units:
-                raise ValueError("incompatible_native_work")
+            transitions[a.result, b.result] += 1
+            timely_before = a.result is Result.QUALIFIED and a.on_time
+            timely_after = b.result is Result.QUALIFIED and b.on_time
+            lost += timely_before and not timely_after
+            gained += timely_after and not timely_before
             if a.result is b.result is Result.QUALIFIED:
                 deltas.append(b.elapsed_ms - a.elapsed_ms)
             if b.elapsed_ms:
@@ -357,6 +383,9 @@ def compare_shared(
             baseline_load,
             shared_load,
             distribution(deltas),
+            dict(transitions),
+            lost,
+            gained,
         )
 
     # Prefix maxima also cover a long request surrounding shorter ones.
@@ -380,6 +409,15 @@ def compare_shared(
         if not concurrent:
             raise ValueError("no_shared_work")
         overlaps[family] = concurrent
-    return SharedStudy(
-        native, added, overlaps, _peaks(before, window.start), _peaks(after, window.start)
-    )
+    baseline_peaks = {
+        r: _peak(events) for r, events in _events(before.values(), window.start).items()
+    }
+    common = _events((after[name] for name in native), window.start)
+    extra = _events((after[name] for name in added), window.start)
+    shared_peaks = {}
+    simultaneous = {}
+    for resource in common.keys() | extra.keys():
+        shared_peaks[resource], simultaneous[resource] = _joint_peak(
+            common[resource], extra[resource]
+        )
+    return SharedStudy(native, added, overlaps, baseline_peaks, shared_peaks, simultaneous)

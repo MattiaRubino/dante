@@ -314,8 +314,14 @@ async def test_native_reads_and_command_replays_share_bounded_pool_with_protecte
             == 2
         )
         assert study.overlapping_requests == {"availability": 8}
+        log.info(
+            "joint_connection_us=%d",
+            study.simultaneous[Resource.CONNECTION] // timedelta.resolution,
+        )
         for family, pair in study.native.items():
             assert pair.paired_qualified_delta_ms.measured == 8
+            assert pair.outcomes == {(Result.QUALIFIED, Result.QUALIFIED): 8}
+            assert pair.lost_on_time == pair.gained_on_time == 0
             log.info("%s delta_ms=%s", family, pair.paired_qualified_delta_ms)
         samples = {"shared availability": study.added["availability"]}
         for name, result in study.native.items():

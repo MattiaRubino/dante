@@ -15140,12 +15140,17 @@ async def test_superseded_pause_must_match_the_closed_segment_on_both_recovery_p
     scene: Scenario,
 ) -> None:
     from dante.modules.memory.recovery import Recovery, Withdrawal, reconcile
+    from dante.modules.memory.withdrawal_source import assemble, readback
+    from dante.modules.memory.withdrawal_source import prepare as prepare_withdrawal
 
     s = scene
     grant = await _health_choice(s, "grant", None)
     base = await _original_checkpoint(s)
     async with _physical_copy(s) as replica:
-        events = []
+        events: list[Withdrawal] = []
+        steps: list[Recovery] = []
+        journal: list[str] = []
+        before = base
         previous = grant
         for decision in ("pause", "revoke"):
             choice = permissions.HealthPermissionChoice.model_validate(
@@ -15158,11 +15163,21 @@ async def test_superseded_pause_must_match_the_closed_segment_on_both_recovery_p
                     "expected": previous,
                 }
             )
+            token = await prepare_withdrawal(s.factory, s.ctx, before, choice)
+            if not events:
+                first_token = token
+            with pytest.raises(MemoryConflictError):
+                await readback(s.factory, s.ctx, before, choice, prepared=token)
             async with s.factory.begin() as db:
                 result = await permissions.decide(db, s.ctx, choice, BASE)
             assert result.revision
             previous = result.revision
             events.append(Withdrawal(choice, previous, BASE))
+            step = await readback(s.factory, s.ctx, before, choice, prepared=token)
+            assert step.commitment
+            steps.append(step)
+            journal.append(step.commitment)
+            before = step.latest
         latest = await _original_checkpoint(s)
         pause, revoke = events
         requests = tuple(event.command.request for event in events)
@@ -15173,6 +15188,18 @@ async def test_superseded_pause_must_match_the_closed_segment_on_both_recovery_p
             committed=requests,
             commitment=segment_digest(base, latest, tuple(events)),
         )
+        assert assemble(base, tuple(steps), committed=tuple(journal), limit=2) == proof
+        with pytest.raises(MemoryConflictError):
+            await readback(s.factory, s.ctx, base, pause.command, prepared=first_token)
+        for parts, seals in (
+            (steps, journal[::-1]),
+            (steps[::-1], journal[::-1]),
+            (steps, journal[1:]),
+            (steps[1:], journal[1:]),
+            ([steps[0], steps[0]], [journal[0], journal[0]]),
+        ):
+            with pytest.raises(MemoryConflictError):
+                assemble(base, tuple(parts), committed=tuple(seals), limit=2)
         for expected in (base, latest):
             for wrong in (
                 replace(pause, recorded=BASE - timedelta.resolution),
@@ -15204,8 +15231,10 @@ async def test_signed_withdrawal_segment_requires_live_coverage_across_commit(
     from joserfc.jwk import ECKey
     from sqlalchemy.pool import QueuePool
 
-    from dante.modules.memory.recovery import Recovery, Withdrawal
+    from dante.modules.memory.recovery import Recovery
     from dante.modules.memory.recovery_proof import Grant, Position, reconcile_copy
+    from dante.modules.memory.withdrawal_source import prepare as prepare_withdrawal
+    from dante.modules.memory.withdrawal_source import readback
 
     s = scene
     target = activity(s, "Restauro")
@@ -15220,11 +15249,35 @@ async def test_signed_withdrawal_segment_requires_live_coverage_across_commit(
             target=target,
             confirm_erasure=True,
         )
+        with pytest.raises(MemoryConflictError):
+            await prepare_withdrawal(
+                s.factory, s.ctx, base, edit(target, saved.applied, duration(25))
+            )
+        with pytest.raises(MemoryConflictError):
+            await prepare_withdrawal(s.factory, s.ctx, replace(base, person=uuid7()), command)
+        token = await prepare_withdrawal(s.factory, s.ctx, base, command)
+        with pytest.raises(MemoryConflictError):
+            await readback(s.factory, s.ctx, base, command, prepared=token)
         removed = await issue(s, command)
-        withdrawals = (Withdrawal(command, removed.applied, BASE),)
+        proof = await readback(s.factory, s.ctx, base, command, prepared=token)
+        assert proof == await readback(s.factory, s.ctx, base, command, prepared=token)
+        with pytest.raises(MemoryConflictError):
+            await readback(
+                s.factory,
+                s.ctx,
+                base,
+                command.model_copy(update={"target": uuid7()}),
+                prepared=token,
+            )
+        with pytest.raises(MemoryConflictError):
+            await prepare_withdrawal(s.factory, s.ctx, base, command)
         latest = await _original_checkpoint(s)
-        digest = segment_digest(base, latest, withdrawals)
-        proof = Recovery(base, latest, withdrawals, committed=(command.request,), commitment=digest)
+        assert proof.latest == latest
+        assert proof.withdrawals[0].revision == removed.applied
+        assert proof.withdrawals[0].recorded == BASE
+        assert proof.withdrawals[0].receipt_format
+        digest = segment_digest(base, latest, proof.withdrawals)
+        assert proof.commitment == digest
         key = ECKey.generate_key()
         public = key.as_dict(private=False)
         x, y = public["x"], public["y"]
