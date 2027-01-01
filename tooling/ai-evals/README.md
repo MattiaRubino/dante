@@ -37,16 +37,20 @@ In [evaluation_population.py](evaluation_population.py), give translations and c
 
 ### Observed assertions and paired studies
 
-[AC25](ac25_assertions.json) is a reviewed subset. It binds each observer to a requirement revision, an expression, and the digest of the complete test function including decorators. Review the rule, parameter set, source and observer together when any of these change. A successful selection cannot qualify another scenario by analogy.
+[AC25](ac25_assertions.json) and [AC26](ac26_assertions.json) are separate reviewed selections. AC25 remains the default. Each observer pins a requirement revision, an expression, the digest of the entire decorated test function and the sorted fingerprints of its pytest node IDs. Inspect parameter changes individually before revising those fingerprints. Replacing a parameter at constant count is a different selection. Review the rule, parameter set, source and observer together when any of these change. A successful selection cannot qualify another scenario by analogy.
 
-From a clean checkout use the backend Python environment and new, ignored output paths. The two commands select only the declared pytest functions. They use coverage.py in memory for the call phase, independently per parameter. They make no provider calls.
+From a clean checkout use the backend Python environment and new, ignored output paths. The lab and backend commands select only the declared pytest functions. They use coverage.py in memory for the call phase, independently per parameter. They make no provider calls.
 
 ```sh
 apps/backend/.venv/bin/python tooling/ai-evals/execution_index.py lab temp/ac25-lab.json
 (cd apps/backend && .venv/bin/python ../../tooling/ai-evals/execution_index.py backend ../../temp/ac25-backend.json)
+apps/backend/.venv/bin/python tooling/ai-evals/execution_index.py review temp/ac25-lab.json temp/ac25-backend.json
+# AC26 includes local PostgreSQL integration tests.
+(cd apps/backend && .venv/bin/python ../../tooling/ai-evals/execution_index.py backend ../../temp/ac26-backend.json --catalog AC26)
+apps/backend/.venv/bin/python tooling/ai-evals/execution_index.py review temp/ac26-backend.json --catalog AC26
 ```
 
-Check the same clean revision, complete selections and current witnesses in both reports. A run must reach the declared assertion and pass setup, call and teardown for each parameter. The parameter ID is hashed. The raw prompt, response and traceback stay out of these files. The line trace records execution only. The reviewer remains responsible for choosing an assertion that discriminates the required behavior.
+`review` reconstructs all required observations for the selected catalog on the clean checkout. It checks the current Python and pytest versions, inventories, phases and exact witness set per parameter. Use local reports from a trusted runner, up to 8 MiB each. Review checks consistency only. It cannot authenticate the runner or establish production readiness. A run must reach the declared assertion and pass setup, call and teardown for each parameter. The parameter ID is hashed. The raw prompt, response and traceback stay out of these files. The line trace records execution only. The reviewer remains responsible for choosing an assertion that discriminates the required behavior.
 
 Supply the baseline composition explicitly to `compare`. Retain the registered design, original pairs, required checks, judge revisions, limits and optional review records independently in `StudyRecord`. Bind the record and any last eligible composition to `Attestation`. A historical fallback reference cannot start new work. The gate reconstructs the original and checks new evidence against it. Each reviewed class must benefit after including skipped cases. Latency and cost cover both passes. A fresh calculation cannot erase an original violation.
 

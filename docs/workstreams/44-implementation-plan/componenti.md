@@ -951,6 +951,8 @@ Ticket, Bundle, conferma su ramo e revisione, transazione serializzabile, passi 
 
 ## 24 · Storia PostgreSQL e mappature · KEEP
 
+Il [censimento per partizione](registro.md#censimento-seguito) legge in un’unica transazione le ricevute e le azioni successive ancora dovute. Il confronto usa anche la versione minima di lettura.
+
 [Commutazione](registro.md#riesame-partizioni) · Per C26-04 conservare la frontiera e verificare ricevute e assenze con la [lettura per partizione](../../../apps/backend/tooling/receipt_partition.py). Distinguere il recupero del seguito dalla ripetizione del comando.
 
 [Percorsi locali](registro.md#percorsi-locali) · C26-02 · Per il rientro provare ogni formato raggiungibile, inclusa la conservazione dei vincoli alla riscrittura.
@@ -978,6 +980,8 @@ Quattro revisioni in catena con grant mirati. Cursori, turni, tentativi e prefer
 <a id="g25"></a>
 
 ## 25 · Ricevute autonome, epoche e barriera · NEW
+
+Per il cambio di versione verificare [gli avvisi dovuti](registro.md#censimento-seguito) anche se l’effetto principale è già concluso. Il [riesame delle ricevute](transizione.md#controllo-rientro) richiede `--receipts`.
 
 [Recupero G](registro.md#percorsi-rimanenti) · Impedire la ripresa della copia senza la prova del ritiro, anche se il destinatario autorizzato ha già risolto l’esposizione. Ricontrollare il lettore della prenotazione.
 
@@ -1051,6 +1055,8 @@ Identità del turno locale, proposta e ricevuta testuale sul turno. Cancellazion
 <a id="g26"></a>
 
 ## 26 · Capacità, diagnosi e infrastruttura · REFACTOR
+
+Il [controllo del gruppo](registro.md#stop-coorte) conserva lo stop per tutta la prova locale. L’arresto coordinato in esercizio resta da verificare.
 
 [Percorsi locali](registro.md#percorsi-locali) · C26-07 · Riesame locale per assegnazione indivisibile, intervalli coperti e arresto anche durante la selezione.
 
@@ -1130,6 +1136,8 @@ G28 · [Ricalcolo e ritiro](registro.md#ritiro-suggerimenti). [Suggestions.revie
 
 ## 29 · Connettori e integrazioni · NEW
 
+Nel [catalogo locale](registro.md#scadenze-connettori) le versioni hanno termini distinti per invio e ricezione differita. Continuano a valere la scadenza del mandato, i limiti di costo e il legame al destinatario.
+
 [Corrispondenza delle sorgenti](../../../apps/backend/src/dante/modules/integrations/journal.py) prima delle letture e delle nuove uscite. [Riscontri](../../../apps/backend/src/dante/modules/integrations/effects.py) isolati per tentativo quando lo stato autenticato è sconosciuto. [Prove con trasporto locale](registro.md#continuita-versioni).
 
 [H17](../../architecture/ai/43-low-level-design/profili-operativi.md#h17) · [H18](../../architecture/ai/43-low-level-design/profili-operativi.md#h18) · [H20](../../architecture/ai/43-low-level-design/profili-operativi.md#h20) · [H24](../../architecture/ai/43-low-level-design/profili-operativi.md#h24) · [B09](blocchi.md#b09) · [B13](blocchi.md#b13)
@@ -1151,6 +1159,8 @@ Trasporto modello e login esterno esistono. Nessuno dei due dimostra sincronizza
 <a id="g30"></a>
 
 ## 30 · Qualificazione e laboratorio · ADAPT
+
+L’[indice di esecuzione](registro.md#riscontri-ac26) distingue i cataloghi, vincola le identità delle varianti e ricontrolla tutti i gruppi per revisione. La verifica locale richiede rapporti provenienti da un esecutore fidato.
 
 [Protocollo A e osservatori](registro.md#verifica-obblighi) · Per AC25 usare l’[indice delle asserzioni](../../../tooling/ai-evals/execution_index.py) e confrontare entrambe le selezioni sulla stessa revisione. Nel laboratorio tenere separati i riferimenti umani dalle prove sintetiche del criterio. Per il revisore ricostruire le decisioni da tutte le coppie, inclusi i casi non selezionati.
 
