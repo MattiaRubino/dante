@@ -65,6 +65,10 @@ Un diniego su e2 già necessario al momento dell’ammissione impedisce e1 se e2
 
 **Selezione locale.** Il [motore di scelta](../../../../apps/backend/src/dante/modules/intelligence/application/dispatch.py) tratta il vincolo di elaborazione locale come un requisito anche sulla revisione. Un valore incerto chiude la scelta. Il vincolo non abilita rotte né sostituisce una destinazione esplicitamente vincolata. La sola zona dichiarata non qualifica un adattatore. I due profili interni ammessi per le prove sintetiche richiedono anche trasporto, protocollo, indirizzo, conservazione e classe compatibili. La [verifica in esecuzione](../../../../apps/backend/src/dante/modules/intelligence/application/dialogue.py) ripete il controllo. Nessun modello di laboratorio diventa disponibile per i dati Home.
 
+**Spiegazione del piano.** La [rilettura](../../../../apps/backend/src/dante/modules/chat/presentation.py) richiede ancora la pagina riscontrata, la stessa sessione, la testa corrente e il fuso effettivo. Rivalidare la sessione prima della restituzione. La coincidenza delle prove di lettura non concede l’adozione del piano. Una conferma conserva il controllo della revisione completa anche quando il [motivo](../../../workstreams/44-implementation-plan/registro.md#motivi-piano) resta verificabile.
+
+**Operazioni sulla stessa risposta.** Nella [lettura privata](../../../../apps/backend/src/dante/modules/chat/access.py) acquisire una volta per fase lo stato della stessa sessione, persona e richiesta. Ogni operazione mantiene una decisione distinta e richiede il proprio permesso sia all’ingresso sia alla pubblicazione. Rifiutare l’intera restituzione se manca un solo permesso o se l’istante di consegna precede l’ammissione. Per il piano verificare cronologia, dettaglio del giorno, disponibilità e sessioni. Nessun riuso fra richieste o destinatari.
+
 <a id="c20-03"></a>
 
 ## C20-03 · Classificazione e propagazione ai derivati
@@ -90,6 +94,8 @@ La [verifica del ramo](../../../../apps/backend/src/dante/modules/chat/context.p
 Il risultato ammesso per quella chiamata indica soltanto se la fascia è libera. Nessun identificativo, orario di osservazione, motivo privato o metadato delle fonti accompagna il risultato. Una prova insufficiente e un permesso mancante danno lo stesso esito indeterminato. Proposta, spiegazione e avviso richiedono concessioni distinte. Indice e telemetria sono esclusi. Questo controllo interno non abilita condivisioni in Home né invii.
 
 **Materiale tecnico esplicito in Home.** La [classificazione locale](../../../../apps/backend/src/dante/platform/credential_material.py) restituisce unicamente una decisione sul campo. Accertare il materiale riconoscibile anche in testo misto, citazione, titolo e ricerca. Rifiutare l’ingresso prima di creare il turno o attivare il canale salute. In ripresa ripetere il controllo. Escludere gli scambi storici interessati dalla proiezione verso il modello. Se il risultato contiene materiale riconosciuto, trattenere la risposta e conservare il riscontro economico del tentativo. Nei log oscurare l’intero campo prima di troncarlo. Un identificatore opaco da solo non attesta che sia una credenziale. Questa barriera aggiuntiva non autorizza alcun componente a passare segreti tecnici come testo.
+
+**Derivati delle preferenze.** Nel [riscontro del piano](../../../workstreams/44-implementation-plan/registro.md#motivi-piano) distinguere le posizioni che ereditano una durata e quelle in cui la fascia ha cambiato il confronto. Non esporre l’elenco delle fasce preferite dei giorni esaminati. I vincoli obbligatori restano separati. Escludere titoli, valori e identità dalle misure di verifica.
 
 <a id="c20-04"></a>
 

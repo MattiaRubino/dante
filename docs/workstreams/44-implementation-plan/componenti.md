@@ -949,6 +949,8 @@ Quattro revisioni in catena con grant mirati. Cursori, turni, tentativi e prefer
 
 G03/G20/G24/G25. [Chiavi fisiche](registro.md#chiavi-proprietari) verificate sul catalogo e nei lettori dei documenti. Il [motore dei piani](../../../apps/backend/src/dante/modules/watches/plan_watch.py) e il [pannello](../../../apps/backend/src/dante/modules/watches/panel.py) delimitano le attese prima del commit. [Ripetizione](registro.md#identita-monitoraggi) vincolata al mandato e all’autorità corrente. Il calcolo del piano resta fuori dalla transazione.
 
+[Motivi verificabili](registro.md#motivi-piano) · G03/G10/G18/G26. [Rilettura del campo](../../../apps/backend/src/dante/modules/chat/preference_reason.py) al netto delle altre dimensioni. Il [piano](../../../apps/backend/src/dante/modules/chat/week.py) mantiene distinte la prova di lettura e quella per la conferma. La [presentazione](../../../apps/backend/src/dante/modules/chat/presentation.py) limita la diagnosi alle pagine riscontrate nella stessa sessione.
+
 [Esiti da rivedere](registro.md#esiti-da-rivedere) · G26 conserva separatamente i riferimenti opachi di perdite ed esiti da accertare nel rapporto privato. Verifica le attestazioni sul medesimo rapporto e le responsabilità per ciascuna operazione incerta. Lo stato diagnostico non modifica le concessioni di G25.
 
 [Interdizione del primario](registro.md#interdizione-primario) · G25 verifica tutte le barriere esterne al campione delle concessioni prima e dopo la promozione. G26 distingue il riscontro tecnico dalla riapertura di una capacità.

@@ -143,6 +143,10 @@ Chiave minima di una cache privata composta da ambito autorizzativo, soggetto, c
 
 **Serie personali.** Per le collocazioni dirette partire dalle [occorrenze della persona](../../../database/dictionary/routines/list_self_scheduled_occurrences.json). Una selezione sul solo intervallo di generazione perderebbe le eccezioni spostate. Conservare tutte le collocazioni correnti e trattare il superamento del limite come inventario incompleto. Per verificare l’espansione, [leggere le storie](../../../../apps/backend/src/dante/modules/temporal/availability_sources.py) di Event e Routine a gruppi di 64 fonti, mantenendo distinti i due lettori e l’ordinamento interno a ogni storia. Non scartare una fonte priva di righe. [Misura e perimetro](../../../workstreams/44-implementation-plan/registro.md#fonti-personali-calendario).
 
+**Piani con preferenze.** Il [pianificatore](../../../../apps/backend/src/dante/modules/chat/week.py) raggruppa prima le letture per dimensioni ammesse. Nella stessa acquisizione usa una sola volta i confini civili di ciascun giorno. Condivide la regola calcolata solo tra posizioni dello stesso soggetto con le stesse dimensioni aperte, scadenza e finestra individuale. Ogni occorrenza risolve la propria serie. Nessun riuso fra richieste, letture o conferme. [Misura su posizioni ripetute](../../../workstreams/44-implementation-plan/registro.md#motivi-piano).
+
+**Tempo della memoria.** Il [controllo della generazione](../../../../apps/backend/src/dante/modules/memory/owner.py) usa la chiave univoca `(account_ref, self_person_ref, generation)` della [ricevuta](../../../database/dictionary/tables/memory_receipt.json). Estrarre il solo risultato del confronto temporale. Per un piano con dieci attività verificare una sola consultazione di questa chiave oltre alla ricerca dei soggetti e alla lettura dei campi a parità di permessi.
+
 <a id="c19-07"></a>
 
 ## C19-07 · Proiezioni e ricostruzione verificabile

@@ -79,6 +79,8 @@ Dopo il ritiro della chat il [pannello](../../../../apps/backend/src/dante/modul
 
 **Suggerimenti.** Verificare [versione e materiali](../../../../apps/backend/src/dante/modules/watches/suggestions.py) dopo ogni attesa rilevante. Per una proposta riprovare gli intervalli effettivamente mostrati, compresa la preparazione. Per un contenuto informativo verificare la corrispondenza del testo senza restituirlo. Il risultato attesta il sostegno attuale. Non ricostruire una motivazione storica assente. [Prove](../../../workstreams/44-implementation-plan/registro.md#prove-ripresa-diagnosi).
 
+**Prova delle preferenze.** Per le nuove anteprime con regole personali e senza spostamento condizionato, legare al turno anche una prova separata di sola lettura. Ricalcolarla con radice corrente stabile, stessa persona, appartenenza ed epoca, richiesta, modello, occupazioni, collocazioni, versioni e fasce applicate. Verificare tutte le opzioni esposte e la disponibilità sull’intero intervallo. Senza questa prova pretendere l’identità della revisione completa. La conferma richiede sempre tale identità. Il [riscontro del confronto](../../../workstreams/44-implementation-plan/registro.md#motivi-piano) non rilancia la ricerca e non autorizza modifiche.
+
 <a id="c23-03"></a>
 
 ## C23-03 · Proiezione diagnostica a elenco chiuso
