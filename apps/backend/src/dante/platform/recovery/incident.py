@@ -218,9 +218,19 @@ class Report:
     timeline: Timeline
     worst_gap: timedelta | None
     missing_sources: frozenset[UUID]
-    lost_count: int
-    unresolved_count: int
+    lost: frozenset[UUID]
+    unresolved: frozenset[UUID]
     inventory_complete: bool
+    source_cuts: frozenset[tuple[UUID, datetime]]
+    assessment: Assessment
+
+    @property
+    def lost_count(self) -> int:
+        return len(self.lost)
+
+    @property
+    def unresolved_count(self) -> int:
+        return len(self.unresolved)
 
 
 def measure(
@@ -238,15 +248,18 @@ def measure(
         raise ValueError("wrong_recovery_point")
     if timeline.database_ready is not None and not assessment.database_matched:
         raise ValueError("unverified_database")
-    if not sources or not sources.issuperset(last_intact):
+    cuts = {ref: _utc(value) for ref, value in last_intact.items()}
+    if not isinstance(sources, frozenset) or not sources or not sources.issuperset(cuts):
         raise ValueError("invalid_recovery_sources")
     if (
         type(inventory_complete) is not bool
+        or not isinstance(lost, frozenset)
+        or not isinstance(unresolved, frozenset)
         or not lost.isdisjoint(unresolved)
         or any(not isinstance(ref, UUID) for group in (sources, lost, unresolved) for ref in group)
     ):
         raise ValueError("invalid_operation_inventory")
-    missing = sources.difference(last_intact)
+    missing = sources.difference(cuts)
     if timeline.reconciled is not None and (
         missing or not inventory_complete or unresolved or assessment.blocked
     ):
@@ -254,8 +267,7 @@ def measure(
     # Use the earliest intact source and the latest possible impact. Never
     # infer operation counts from elapsed time or bytes of unverified WAL.
     oldest: datetime | None = None
-    for at in last_intact.values():
-        cut = _utc(at)
+    for cut in cuts.values():
         if timeline.reconciled is not None and cut > timeline.reconciled:
             raise ValueError("incomplete_reconciliation")
         if oldest is None or cut < oldest:
@@ -263,4 +275,13 @@ def measure(
     gap = None
     if not missing and oldest is not None and assessment.database_matched:
         gap = max(timedelta(), timeline.latest_impact - oldest)
-    return Report(timeline, gap, missing, len(lost), len(unresolved), inventory_complete)
+    return Report(
+        timeline,
+        gap,
+        missing,
+        lost,
+        unresolved,
+        inventory_complete,
+        frozenset(cuts.items()),
+        assessment,
+    )

@@ -38,6 +38,7 @@ from dante.platform.recovery.cutover import (
     Promotion,
     Transition,
 )
+from dante.platform.recovery.handover import Dossier, Duty, Endorsement, Review, Reviewer, Status
 from dante.platform.recovery.incident import Timeline, measure
 from dante.platform.recovery.reopening import REQUIRED, Decision, Opening, Phase, Release, Target
 from dante.platform.recovery.restore_catalog import ACCESS_QUERY, CATALOG_QUERY, RECOVERY_EVIDENCE
@@ -403,6 +404,18 @@ async def _replay(s: Scenario) -> None:
         assert report.timeline.elapsed("first_read") is None
         assert report.timeline.elapsed("outputs_open") is None
         assert report.worst_gap is None
+        # The physical server is up. Even unanimous synthetic endorsements
+        # cannot substitute for the absent cuts or an authorized first read.
+        candidate = Target(
+            watch.watch, s.fence.owner.account, s.fence.owner.person, uuid7(), 2, 2, uuid7(), 1
+        )
+        reviewers = frozenset(Reviewer(role, uuid7()) for role in Duty)
+        board = Review(uuid7(), candidate, target, frozenset({base.ref}), reviewers)
+        dossier = Dossier(board.incident, candidate, report, frozenset())
+        approvals = tuple(
+            Endorsement(r, dossier, observed_at, observed_at + MIN) for r in reviewers
+        )
+        assert board.status(dossier, approvals, observed_at) is Status.BLOCKED
         assert datetime.fromisoformat(due) == s.at + 15 * MIN <= observed_at
         assert datetime.fromisoformat(deadline) == mandate.deadline
         margin = timedelta(seconds=2)

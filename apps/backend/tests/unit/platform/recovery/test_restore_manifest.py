@@ -9,7 +9,17 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from dante.platform.recovery.handover import (
+    Dossier,
+    Duty,
+    Endorsement,
+    FollowUp,
+    Review,
+    Reviewer,
+    Status,
+)
 from dante.platform.recovery.incident import Elapsed, Timeline, measure
+from dante.platform.recovery.reopening import Target
 from dante.platform.recovery.restore_manifest import (
     Backup,
     Build,
@@ -375,3 +385,102 @@ def test_manifest_and_observation_require_independent_immutable_evidence() -> No
         Replay(target, BUILD, set(), frozenset())  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="invalid_replay"):
         Replay(target, BUILD, frozenset(), frozenset({(uuid7(), "missing")}))  # type: ignore[arg-type]
+
+
+def test_emergency_exit_requires_current_responsibility_for_every_unknown_effect() -> None:
+    at = datetime(2027, 1, 1, tzinfo=UTC)
+    minute = timedelta(minutes=1)
+    target = Target(uuid7(), uuid7(), uuid7(), uuid7(), 3, 7, uuid7(), 1)
+    base = Backup(uuid7(), 1, 1, 1, 1 << 20)
+    point = Point(base, "named", 2501)
+    actual = assess(
+        Manifest(point, BUILD, ()),
+        Inventory(base, True, frozenset({base.filename(0)})),
+        Replay(point, BUILD, frozenset(), frozenset()),
+    )
+    timeline = Timeline(point, target.capability, at, at, at, at, at, at)
+    a, b, lost, x, y = uuid7(), uuid7(), uuid7(), uuid7(), uuid7()
+    sources = frozenset({a, b})
+    required = tuple(Reviewer(role, uuid7()) for role in (*Duty, Duty.INTEGRITY))
+    board = Review(uuid7(), target, point, sources, frozenset(required))
+    cuts = {a: at - 3 * minute, b: at - minute}
+    analyze = partial(
+        measure,
+        actual,
+        sources=sources,
+        last_intact=cuts,
+        lost=frozenset({lost}),
+        inventory_complete=True,
+    )
+    report = analyze(timeline, unresolved=frozenset({x, y}))
+    first = FollowUp(x, uuid7(), uuid7(), at + 2 * minute)
+    second = FollowUp(y, uuid7(), uuid7(), at + 4 * minute)
+    case = Dossier(board.incident, target, report, frozenset({first, second}))
+
+    def approvals(item: Dossier) -> tuple[Endorsement, ...]:
+        return tuple(Endorsement(r, item, at, at + 5 * minute) for r in required)
+
+    evidence = approvals(case)
+    assert board.status(case, evidence[::-1], at) == Status.SUPERVISED
+    assert board.status(case, evidence, first.review_at) == Status.BLOCKED
+    assert board.status(case, None, at) == Status.BLOCKED
+    for i, approval in enumerate(evidence):
+        others = evidence[:i] + evidence[i + 1 :]
+        assert board.status(case, others, at) == Status.BLOCKED
+        for wrong in (
+            others[0],
+            replace(approval, reviewer=replace(approval.reviewer, authority=uuid7())),
+            replace(approval, observed=at - minute),
+            replace(approval, observed=at + minute),
+            replace(approval, observed=at - minute, until=at),
+        ):
+            assert board.status(case, (*others, wrong), at) == Status.BLOCKED
+    for pending in (
+        frozenset({first}),
+        frozenset({first, replace(first, responsible=uuid7())}),
+        frozenset({first, replace(second, operation=lost)}),
+        frozenset({first, second, replace(second, operation=uuid7())}),
+    ):
+        invalid = replace(case, pending=pending)
+        assert board.status(invalid, approvals(invalid), at) == Status.BLOCKED
+    for changed in (
+        replace(case, incident=uuid7()),
+        replace(case, target=replace(target, generation=target.generation + 1)),
+        replace(case, report=replace(report, inventory_complete=False)),
+        replace(case, report=replace(report, worst_gap=timedelta())),
+        replace(case, report=replace(report, source_cuts=frozenset({(a, at)}))),
+        replace(case, report=replace(report, assessment=replace(actual, database_matched=False))),
+        replace(case, report=replace(report, timeline=replace(timeline, capability=uuid7()))),
+        replace(case, report=replace(report, timeline=replace(timeline, first_read=None))),
+        replace(case, report=replace(report, timeline=replace(timeline, reconciled=at))),
+    ):
+        assert board.status(changed, approvals(changed), at) == Status.BLOCKED
+    # Equal counts and the same maximum gap do not make a new dossier equivalent.
+    cuts[b] = at - 2 * minute
+    changed_cut = analyze(timeline, unresolved=report.unresolved)
+    assert report.worst_gap == changed_cut.worst_gap
+    assert report != changed_cut
+    for changed in (
+        replace(case, report=changed_cut),
+        replace(case, report=replace(report, lost=frozenset({uuid7()}))),
+        replace(case, pending=frozenset({first, replace(second, responsible=uuid7())})),
+        replace(case, pending=frozenset({first, replace(second, isolation=uuid7())})),
+        replace(case, pending=frozenset({first, replace(second, review_at=at + minute)})),
+        replace(
+            case,
+            report=replace(report, unresolved=frozenset({x, lost}), lost=frozenset({y})),
+            pending=frozenset({first, replace(second, operation=lost)}),
+        ),
+    ):
+        assert board.status(changed, evidence, at) == Status.BLOCKED
+        assert board.status(changed, approvals(changed), at) == Status.SUPERVISED
+    resolved = analyze(replace(timeline, reconciled=at), unresolved=frozenset())
+    final = replace(case, report=resolved, pending=frozenset())
+    assert board.status(final, evidence, at) == Status.BLOCKED
+    assert board.status(final, approvals(final), at) == Status.RECONCILED
+    assert board.status(final, approvals(final), at + 5 * minute) == Status.BLOCKED
+    assert str(lost) not in repr(resolved)
+    assert str(first.responsible) not in repr(case)
+    for duty in Duty:
+        with pytest.raises(ValueError, match="invalid_recovery_review"):
+            replace(board, required=frozenset(r for r in required if r.duty != duty))
