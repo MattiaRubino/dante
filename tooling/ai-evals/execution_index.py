@@ -25,6 +25,8 @@ from qualification import fingerprint
 PROJECT = ROOT.parent
 MANIFESTS = {
     "AC05": Path(__file__).with_name("ac05_assertions.json"),
+    "AC06": Path(__file__).with_name("ac06_assertions.json"),
+    "AC07": Path(__file__).with_name("ac07_assertions.json"),
     "AC11": Path(__file__).with_name("ac11_assertions.json"),
     "AC12": Path(__file__).with_name("ac12_assertions.json"),
     "AC13": Path(__file__).with_name("ac13_assertions.json"),

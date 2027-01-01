@@ -1020,3 +1020,30 @@ def test_mandate_inventory_requires_each_obligation_even_when_the_scenario_remai
     monkeypatch.setitem(ix.MANIFESTS, "AC05", target)
     with pytest.raises(ValueError, match="incomplete AC05"):
         ix.inventory("AC05")
+
+
+def test_turn_catalogs_trace_each_decision_without_borrowing_another_variant() -> None:
+    import execution_index as ix
+    from acceptance_catalog import analyse, load_sources
+
+    cases = analyse(*load_sources())
+    selectors: dict[str, tuple[str, ...]] = {}
+    groups = ix.inventories(("AC06", "AC07"), selectors=selectors)
+    for prefix, witnesses in groups.items():
+        required = {c.identity for c in cases.values() if c.identity.startswith(prefix + "-")}
+        assert len(required) == 16
+        assert {(w.link.scenario, w.link.contract) for w in witnesses} == {
+            (case, contract) for case in required for contract in cases[case].contracts
+        }
+    for prefix, scenarios in (("AC06", (1, 2)), ("AC06", (5, 6)), ("AC07", (3, 4, 6))):
+        variants: set[str] = set()
+        for number in scenarios:
+            pins = {
+                pin
+                for w in groups[prefix]
+                if w.link.scenario == f"{prefix}-{number:02}"
+                for pin in w.link.required
+            }
+            assert pins
+            assert variants.isdisjoint(pins)
+            variants.update(pins)

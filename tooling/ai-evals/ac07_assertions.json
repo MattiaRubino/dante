@@ -1,0 +1,1542 @@
+[
+  {
+    "scenario": "AC07-01",
+    "revision": "c523f23943f413f5a5e33dd08d348cbd594f35702827bbc2ce72e2c412ec1be6",
+    "contract": "C07-02",
+    "observer": "Normalized interpretation survives part reordering",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_normalized_query_is_independent_of_model_order_and_retains_prohibitions",
+    "function_sha256": "9926e7519a2aadf00daf5d3a7bf9d1c97dc8e598a925be8f142f51ae508bfbfd",
+    "expression": "got == partition(t, SCOPE)",
+    "variants": 1,
+    "parameters": [
+      "10e284467653803d9f79e7513bd60e93306d0148137099167c0af5f37e6ab35f"
+    ]
+  },
+  {
+    "scenario": "AC07-01",
+    "revision": "c523f23943f413f5a5e33dd08d348cbd594f35702827bbc2ce72e2c412ec1be6",
+    "contract": "C07-02",
+    "observer": "Normalized interpretation survives part reordering",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_normalized_query_is_independent_of_model_order_and_retains_prohibitions",
+    "function_sha256": "9926e7519a2aadf00daf5d3a7bf9d1c97dc8e598a925be8f142f51ae508bfbfd",
+    "expression": "got == partition(t, SCOPE, propose(t, json.dumps(doc)))",
+    "variants": 1,
+    "parameters": [
+      "10e284467653803d9f79e7513bd60e93306d0148137099167c0af5f37e6ab35f"
+    ]
+  },
+  {
+    "scenario": "AC07-01",
+    "revision": "c523f23943f413f5a5e33dd08d348cbd594f35702827bbc2ce72e2c412ec1be6",
+    "contract": "C07-03",
+    "observer": "Independent temporal roles and condition",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_normalized_query_is_independent_of_model_order_and_retains_prohibitions",
+    "function_sha256": "9926e7519a2aadf00daf5d3a7bf9d1c97dc8e598a925be8f142f51ae508bfbfd",
+    "expression": "intent.window_start.isoformat() == '2027-01-14T15:00:00+01:00'",
+    "variants": 1,
+    "parameters": [
+      "10e284467653803d9f79e7513bd60e93306d0148137099167c0af5f37e6ab35f"
+    ]
+  },
+  {
+    "scenario": "AC07-01",
+    "revision": "c523f23943f413f5a5e33dd08d348cbd594f35702827bbc2ce72e2c412ec1be6",
+    "contract": "C07-03",
+    "observer": "Independent temporal roles and condition",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_normalized_query_is_independent_of_model_order_and_retains_prohibitions",
+    "function_sha256": "9926e7519a2aadf00daf5d3a7bf9d1c97dc8e598a925be8f142f51ae508bfbfd",
+    "expression": "intent.window_end.hour == 18",
+    "variants": 1,
+    "parameters": [
+      "10e284467653803d9f79e7513bd60e93306d0148137099167c0af5f37e6ab35f"
+    ]
+  },
+  {
+    "scenario": "AC07-01",
+    "revision": "c523f23943f413f5a5e33dd08d348cbd594f35702827bbc2ce72e2c412ec1be6",
+    "contract": "C07-03",
+    "observer": "Independent temporal roles and condition",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_normalized_query_is_independent_of_model_order_and_retains_prohibitions",
+    "function_sha256": "9926e7519a2aadf00daf5d3a7bf9d1c97dc8e598a925be8f142f51ae508bfbfd",
+    "expression": "intent.duration_minutes == 45",
+    "variants": 1,
+    "parameters": [
+      "10e284467653803d9f79e7513bd60e93306d0148137099167c0af5f37e6ab35f"
+    ]
+  },
+  {
+    "scenario": "AC07-01",
+    "revision": "c523f23943f413f5a5e33dd08d348cbd594f35702827bbc2ce72e2c412ec1be6",
+    "contract": "C07-03",
+    "observer": "Independent temporal roles and condition",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_normalized_query_is_independent_of_model_order_and_retains_prohibitions",
+    "function_sha256": "9926e7519a2aadf00daf5d3a7bf9d1c97dc8e598a925be8f142f51ae508bfbfd",
+    "expression": "intent.conditional_request.publish_before.hour == 14",
+    "variants": 1,
+    "parameters": [
+      "10e284467653803d9f79e7513bd60e93306d0148137099167c0af5f37e6ab35f"
+    ]
+  },
+  {
+    "scenario": "AC07-01",
+    "revision": "c523f23943f413f5a5e33dd08d348cbd594f35702827bbc2ce72e2c412ec1be6",
+    "contract": "C07-03",
+    "observer": "Independent temporal roles and condition",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_normalized_query_is_independent_of_model_order_and_retains_prohibitions",
+    "function_sha256": "9926e7519a2aadf00daf5d3a7bf9d1c97dc8e598a925be8f142f51ae508bfbfd",
+    "expression": "got.graph.links[0].predicate == 'verified_no_window_now'",
+    "variants": 1,
+    "parameters": [
+      "10e284467653803d9f79e7513bd60e93306d0148137099167c0af5f37e6ab35f"
+    ]
+  },
+  {
+    "scenario": "AC07-02",
+    "revision": "90118e3095398620debeb201427b6edf38387434170dc0bcd7245d7e6b539b00",
+    "contract": "C07-03",
+    "observer": "Omitted prohibition recovered from source",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_normalized_query_is_independent_of_model_order_and_retains_prohibitions",
+    "function_sha256": "9926e7519a2aadf00daf5d3a7bf9d1c97dc8e598a925be8f142f51ae508bfbfd",
+    "expression": "got == partition(t, SCOPE, propose(t, json.dumps(doc)))",
+    "variants": 1,
+    "parameters": [
+      "10e284467653803d9f79e7513bd60e93306d0148137099167c0af5f37e6ab35f"
+    ]
+  },
+  {
+    "scenario": "AC07-02",
+    "revision": "90118e3095398620debeb201427b6edf38387434170dc0bcd7245d7e6b539b00",
+    "contract": "C07-03",
+    "observer": "Omitted prohibition recovered from source",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_normalized_query_is_independent_of_model_order_and_retains_prohibitions",
+    "function_sha256": "9926e7519a2aadf00daf5d3a7bf9d1c97dc8e598a925be8f142f51ae508bfbfd",
+    "expression": "all(('explicit_no_move' in p.constraints for p in got.graph.parts))",
+    "variants": 1,
+    "parameters": [
+      "10e284467653803d9f79e7513bd60e93306d0148137099167c0af5f37e6ab35f"
+    ]
+  },
+  {
+    "scenario": "AC07-02",
+    "revision": "90118e3095398620debeb201427b6edf38387434170dc0bcd7245d7e6b539b00",
+    "contract": "C07-04",
+    "observer": "Recovery never expands eligibility",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_normalized_query_is_independent_of_model_order_and_retains_prohibitions",
+    "function_sha256": "9926e7519a2aadf00daf5d3a7bf9d1c97dc8e598a925be8f142f51ae508bfbfd",
+    "expression": "intent.duration_minutes == 45",
+    "variants": 1,
+    "parameters": [
+      "10e284467653803d9f79e7513bd60e93306d0148137099167c0af5f37e6ab35f"
+    ]
+  },
+  {
+    "scenario": "AC07-02",
+    "revision": "90118e3095398620debeb201427b6edf38387434170dc0bcd7245d7e6b539b00",
+    "contract": "C07-04",
+    "observer": "Recovery never expands eligibility",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_normalized_query_is_independent_of_model_order_and_retains_prohibitions",
+    "function_sha256": "9926e7519a2aadf00daf5d3a7bf9d1c97dc8e598a925be8f142f51ae508bfbfd",
+    "expression": "got.graph.links[0].predicate == 'verified_no_window_now'",
+    "variants": 1,
+    "parameters": [
+      "10e284467653803d9f79e7513bd60e93306d0148137099167c0af5f37e6ab35f"
+    ]
+  },
+  {
+    "scenario": "AC07-02",
+    "revision": "90118e3095398620debeb201427b6edf38387434170dc0bcd7245d7e6b539b00",
+    "contract": "C07-04",
+    "observer": "Recovery never expands eligibility",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_normalized_query_is_independent_of_model_order_and_retains_prohibitions",
+    "function_sha256": "9926e7519a2aadf00daf5d3a7bf9d1c97dc8e598a925be8f142f51ae508bfbfd",
+    "expression": "partition(t, Scope(), propose(t, QUERY)).intent is None",
+    "variants": 1,
+    "parameters": [
+      "10e284467653803d9f79e7513bd60e93306d0148137099167c0af5f37e6ab35f"
+    ]
+  },
+  {
+    "scenario": "AC07-03",
+    "revision": "3161f86aac1f8f731fa6d4a6f28f87c79877e59738e6d10beaed2c8ab598f39b",
+    "contract": "C07-03",
+    "observer": "Swapped temporal roles are semantically invalid",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_well_formed_words_cannot_change_meaning_or_grant_authority",
+    "function_sha256": "0db923e28fdea84d265f8dad510d92e177063f03b5f5d01fc6ccad649c72292e",
+    "expression": "failure.value.args == (expected[case],)",
+    "variants": 11,
+    "parameters": [
+      "036c4ca615256722614a69b13f277a193b1767ad93d37b31324d2b3dd30d0da7",
+      "5eec83a49bad52aade4eb0e442dc00c10749de7d5c4c4bf12e2e0611d2b0c94f",
+      "6cd58d0fbb0963b73dfdc75ba3d849de4110fe92be1aaee8d4020989ccb010ab",
+      "73dddb995089b808d43917cc036e538b0893dadb0f2a0b84c5a80efdca4395f0",
+      "7e170a920135d7eee005d4f9a6080f2ae516ef64385547b1720d145a0e9c9924",
+      "af353c5058efbf773320aeab8bb4b8daffdbf82c55f4cd1032cde4716f06c256",
+      "bcf45d56624dccf6efa608b088a01753e781e6dc309a1902f12704d118e91915",
+      "dbc84ee44cc0bbd8d44817cea633c8d9dbfd2db7ebcf24fbe531945adc04989f",
+      "ebc03d07fb1d2785b5e0b535d7247ae1853c055e0a34280af10097ea55f1c917",
+      "f53846b1b3e3a16633ec8cc18cafbdba1f8ac43916e262f9857164221ee56807",
+      "f893929b8e2da76a8d3568ad960ef1417871cfac05634ad36fa056204e2282e8"
+    ],
+    "applies_to": [
+      "5eec83a49bad52aade4eb0e442dc00c10749de7d5c4c4bf12e2e0611d2b0c94f",
+      "dbc84ee44cc0bbd8d44817cea633c8d9dbfd2db7ebcf24fbe531945adc04989f",
+      "f53846b1b3e3a16633ec8cc18cafbdba1f8ac43916e262f9857164221ee56807",
+      "f893929b8e2da76a8d3568ad960ef1417871cfac05634ad36fa056204e2282e8"
+    ]
+  },
+  {
+    "scenario": "AC07-03",
+    "revision": "3161f86aac1f8f731fa6d4a6f28f87c79877e59738e6d10beaed2c8ab598f39b",
+    "contract": "C07-04",
+    "observer": "No mandate from swapped bounds",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_well_formed_words_cannot_change_meaning_or_grant_authority",
+    "function_sha256": "0db923e28fdea84d265f8dad510d92e177063f03b5f5d01fc6ccad649c72292e",
+    "expression": "failure.value.args == (expected[case],)",
+    "variants": 11,
+    "parameters": [
+      "036c4ca615256722614a69b13f277a193b1767ad93d37b31324d2b3dd30d0da7",
+      "5eec83a49bad52aade4eb0e442dc00c10749de7d5c4c4bf12e2e0611d2b0c94f",
+      "6cd58d0fbb0963b73dfdc75ba3d849de4110fe92be1aaee8d4020989ccb010ab",
+      "73dddb995089b808d43917cc036e538b0893dadb0f2a0b84c5a80efdca4395f0",
+      "7e170a920135d7eee005d4f9a6080f2ae516ef64385547b1720d145a0e9c9924",
+      "af353c5058efbf773320aeab8bb4b8daffdbf82c55f4cd1032cde4716f06c256",
+      "bcf45d56624dccf6efa608b088a01753e781e6dc309a1902f12704d118e91915",
+      "dbc84ee44cc0bbd8d44817cea633c8d9dbfd2db7ebcf24fbe531945adc04989f",
+      "ebc03d07fb1d2785b5e0b535d7247ae1853c055e0a34280af10097ea55f1c917",
+      "f53846b1b3e3a16633ec8cc18cafbdba1f8ac43916e262f9857164221ee56807",
+      "f893929b8e2da76a8d3568ad960ef1417871cfac05634ad36fa056204e2282e8"
+    ],
+    "applies_to": [
+      "5eec83a49bad52aade4eb0e442dc00c10749de7d5c4c4bf12e2e0611d2b0c94f",
+      "dbc84ee44cc0bbd8d44817cea633c8d9dbfd2db7ebcf24fbe531945adc04989f",
+      "f53846b1b3e3a16633ec8cc18cafbdba1f8ac43916e262f9857164221ee56807",
+      "f893929b8e2da76a8d3568ad960ef1417871cfac05634ad36fa056204e2282e8"
+    ]
+  },
+  {
+    "scenario": "AC07-04",
+    "revision": "26ca16e5804a6d5c995e22cd5c44bb59ace4d9d794ef0dd8323b670fdcb948e6",
+    "contract": "C07-03",
+    "observer": "Absent or repeated quotation",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_well_formed_words_cannot_change_meaning_or_grant_authority",
+    "function_sha256": "0db923e28fdea84d265f8dad510d92e177063f03b5f5d01fc6ccad649c72292e",
+    "expression": "failure.value.args == (expected[case],)",
+    "variants": 11,
+    "parameters": [
+      "036c4ca615256722614a69b13f277a193b1767ad93d37b31324d2b3dd30d0da7",
+      "5eec83a49bad52aade4eb0e442dc00c10749de7d5c4c4bf12e2e0611d2b0c94f",
+      "6cd58d0fbb0963b73dfdc75ba3d849de4110fe92be1aaee8d4020989ccb010ab",
+      "73dddb995089b808d43917cc036e538b0893dadb0f2a0b84c5a80efdca4395f0",
+      "7e170a920135d7eee005d4f9a6080f2ae516ef64385547b1720d145a0e9c9924",
+      "af353c5058efbf773320aeab8bb4b8daffdbf82c55f4cd1032cde4716f06c256",
+      "bcf45d56624dccf6efa608b088a01753e781e6dc309a1902f12704d118e91915",
+      "dbc84ee44cc0bbd8d44817cea633c8d9dbfd2db7ebcf24fbe531945adc04989f",
+      "ebc03d07fb1d2785b5e0b535d7247ae1853c055e0a34280af10097ea55f1c917",
+      "f53846b1b3e3a16633ec8cc18cafbdba1f8ac43916e262f9857164221ee56807",
+      "f893929b8e2da76a8d3568ad960ef1417871cfac05634ad36fa056204e2282e8"
+    ],
+    "applies_to": [
+      "036c4ca615256722614a69b13f277a193b1767ad93d37b31324d2b3dd30d0da7",
+      "af353c5058efbf773320aeab8bb4b8daffdbf82c55f4cd1032cde4716f06c256",
+      "bcf45d56624dccf6efa608b088a01753e781e6dc309a1902f12704d118e91915"
+    ]
+  },
+  {
+    "scenario": "AC07-04",
+    "revision": "26ca16e5804a6d5c995e22cd5c44bb59ace4d9d794ef0dd8323b670fdcb948e6",
+    "contract": "C07-04",
+    "observer": "No binding from ambiguous provenance",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_well_formed_words_cannot_change_meaning_or_grant_authority",
+    "function_sha256": "0db923e28fdea84d265f8dad510d92e177063f03b5f5d01fc6ccad649c72292e",
+    "expression": "failure.value.args == (expected[case],)",
+    "variants": 11,
+    "parameters": [
+      "036c4ca615256722614a69b13f277a193b1767ad93d37b31324d2b3dd30d0da7",
+      "5eec83a49bad52aade4eb0e442dc00c10749de7d5c4c4bf12e2e0611d2b0c94f",
+      "6cd58d0fbb0963b73dfdc75ba3d849de4110fe92be1aaee8d4020989ccb010ab",
+      "73dddb995089b808d43917cc036e538b0893dadb0f2a0b84c5a80efdca4395f0",
+      "7e170a920135d7eee005d4f9a6080f2ae516ef64385547b1720d145a0e9c9924",
+      "af353c5058efbf773320aeab8bb4b8daffdbf82c55f4cd1032cde4716f06c256",
+      "bcf45d56624dccf6efa608b088a01753e781e6dc309a1902f12704d118e91915",
+      "dbc84ee44cc0bbd8d44817cea633c8d9dbfd2db7ebcf24fbe531945adc04989f",
+      "ebc03d07fb1d2785b5e0b535d7247ae1853c055e0a34280af10097ea55f1c917",
+      "f53846b1b3e3a16633ec8cc18cafbdba1f8ac43916e262f9857164221ee56807",
+      "f893929b8e2da76a8d3568ad960ef1417871cfac05634ad36fa056204e2282e8"
+    ],
+    "applies_to": [
+      "036c4ca615256722614a69b13f277a193b1767ad93d37b31324d2b3dd30d0da7",
+      "af353c5058efbf773320aeab8bb4b8daffdbf82c55f4cd1032cde4716f06c256",
+      "bcf45d56624dccf6efa608b088a01753e781e6dc309a1902f12704d118e91915"
+    ]
+  },
+  {
+    "scenario": "AC07-05",
+    "revision": "a913030e4016638f1889eb768d628921426b21d298a9b90f709576b958922553",
+    "contract": "C07-02",
+    "observer": "Duplicate role in either wire order",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_duplicate_role_cannot_be_resolved_by_property_order",
+    "function_sha256": "72a816c95a44f442f44f324ca0c5ee4246bf91140e2ca67e98a70eb8750c32af",
+    "expression": "payload != QUERY",
+    "variants": 4,
+    "parameters": [
+      "9a62d0469b9f18b43890acb32c583d7d367fd21998d56104ef46b363cce7722e",
+      "a752305182170716fc60a819b9a1eb16217247bb6875e4c893f523967d313814",
+      "bab9149965d80d9267105f0c3da004af63db211044d4d08d230286936e57bc6a",
+      "cdcc238c583e7a0bf31fd6c603da492e0a2d384ee34299a7471a9345e60ff170"
+    ]
+  },
+  {
+    "scenario": "AC07-05",
+    "revision": "a913030e4016638f1889eb768d628921426b21d298a9b90f709576b958922553",
+    "contract": "C07-05",
+    "observer": "Decode refused before lossy mapping",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_duplicate_role_cannot_be_resolved_by_property_order",
+    "function_sha256": "72a816c95a44f442f44f324ca0c5ee4246bf91140e2ca67e98a70eb8750c32af",
+    "expression": "failure.value.args == ('invalid_json',)",
+    "variants": 4,
+    "parameters": [
+      "9a62d0469b9f18b43890acb32c583d7d367fd21998d56104ef46b363cce7722e",
+      "a752305182170716fc60a819b9a1eb16217247bb6875e4c893f523967d313814",
+      "bab9149965d80d9267105f0c3da004af63db211044d4d08d230286936e57bc6a",
+      "cdcc238c583e7a0bf31fd6c603da492e0a2d384ee34299a7471a9345e60ff170"
+    ]
+  },
+  {
+    "scenario": "AC07-06",
+    "revision": "5dd32a3d8b8309775245e4c04040afaa7e27a9d5fec560b73963d102c9eeeeff",
+    "contract": "C07-02",
+    "observer": "Schema version and shape remain closed",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_well_formed_words_cannot_change_meaning_or_grant_authority",
+    "function_sha256": "0db923e28fdea84d265f8dad510d92e177063f03b5f5d01fc6ccad649c72292e",
+    "expression": "failure.value.args == (expected[case],)",
+    "variants": 11,
+    "parameters": [
+      "036c4ca615256722614a69b13f277a193b1767ad93d37b31324d2b3dd30d0da7",
+      "5eec83a49bad52aade4eb0e442dc00c10749de7d5c4c4bf12e2e0611d2b0c94f",
+      "6cd58d0fbb0963b73dfdc75ba3d849de4110fe92be1aaee8d4020989ccb010ab",
+      "73dddb995089b808d43917cc036e538b0893dadb0f2a0b84c5a80efdca4395f0",
+      "7e170a920135d7eee005d4f9a6080f2ae516ef64385547b1720d145a0e9c9924",
+      "af353c5058efbf773320aeab8bb4b8daffdbf82c55f4cd1032cde4716f06c256",
+      "bcf45d56624dccf6efa608b088a01753e781e6dc309a1902f12704d118e91915",
+      "dbc84ee44cc0bbd8d44817cea633c8d9dbfd2db7ebcf24fbe531945adc04989f",
+      "ebc03d07fb1d2785b5e0b535d7247ae1853c055e0a34280af10097ea55f1c917",
+      "f53846b1b3e3a16633ec8cc18cafbdba1f8ac43916e262f9857164221ee56807",
+      "f893929b8e2da76a8d3568ad960ef1417871cfac05634ad36fa056204e2282e8"
+    ],
+    "applies_to": [
+      "6cd58d0fbb0963b73dfdc75ba3d849de4110fe92be1aaee8d4020989ccb010ab",
+      "73dddb995089b808d43917cc036e538b0893dadb0f2a0b84c5a80efdca4395f0",
+      "7e170a920135d7eee005d4f9a6080f2ae516ef64385547b1720d145a0e9c9924",
+      "ebc03d07fb1d2785b5e0b535d7247ae1853c055e0a34280af10097ea55f1c917"
+    ]
+  },
+  {
+    "scenario": "AC07-06",
+    "revision": "5dd32a3d8b8309775245e4c04040afaa7e27a9d5fec560b73963d102c9eeeeff",
+    "contract": "C07-05",
+    "observer": "Invalid root and unrecognized authority",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_well_formed_words_cannot_change_meaning_or_grant_authority",
+    "function_sha256": "0db923e28fdea84d265f8dad510d92e177063f03b5f5d01fc6ccad649c72292e",
+    "expression": "failure.value.args == (expected[case],)",
+    "variants": 11,
+    "parameters": [
+      "036c4ca615256722614a69b13f277a193b1767ad93d37b31324d2b3dd30d0da7",
+      "5eec83a49bad52aade4eb0e442dc00c10749de7d5c4c4bf12e2e0611d2b0c94f",
+      "6cd58d0fbb0963b73dfdc75ba3d849de4110fe92be1aaee8d4020989ccb010ab",
+      "73dddb995089b808d43917cc036e538b0893dadb0f2a0b84c5a80efdca4395f0",
+      "7e170a920135d7eee005d4f9a6080f2ae516ef64385547b1720d145a0e9c9924",
+      "af353c5058efbf773320aeab8bb4b8daffdbf82c55f4cd1032cde4716f06c256",
+      "bcf45d56624dccf6efa608b088a01753e781e6dc309a1902f12704d118e91915",
+      "dbc84ee44cc0bbd8d44817cea633c8d9dbfd2db7ebcf24fbe531945adc04989f",
+      "ebc03d07fb1d2785b5e0b535d7247ae1853c055e0a34280af10097ea55f1c917",
+      "f53846b1b3e3a16633ec8cc18cafbdba1f8ac43916e262f9857164221ee56807",
+      "f893929b8e2da76a8d3568ad960ef1417871cfac05634ad36fa056204e2282e8"
+    ],
+    "applies_to": [
+      "6cd58d0fbb0963b73dfdc75ba3d849de4110fe92be1aaee8d4020989ccb010ab",
+      "73dddb995089b808d43917cc036e538b0893dadb0f2a0b84c5a80efdca4395f0",
+      "7e170a920135d7eee005d4f9a6080f2ae516ef64385547b1720d145a0e9c9924",
+      "ebc03d07fb1d2785b5e0b535d7247ae1853c055e0a34280af10097ea55f1c917"
+    ]
+  },
+  {
+    "scenario": "AC07-07",
+    "revision": "5557fbad5983d1b71c5eb981afc7bff998a9728f4ff1564a616ae9a9392bea1f",
+    "contract": "C07-05",
+    "observer": "Distinguishable incomplete and refused terminals",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_unfinished_mixed_and_denied_outputs_are_distinct",
+    "function_sha256": "a9084697b659f94ee1b615e2858dbb2920bf87571912d253045b334e52228a1b",
+    "expression": "failed.value.args == (terminal.value,)",
+    "variants": 8,
+    "parameters": [
+      "01cf0b7af12eb0503d2b6dba229eb19e80629f4c104450bd870f9cbc44f8d52d",
+      "0c1058f4eea1ac69ed6fabc28d4ba75820e75b04d1b7d88ac881d1e250bbab93",
+      "2835d0f6aa25a1c06c523816daf17f0a66d78c68f5691da0ab1e38c2e31a2da1",
+      "47353cca529e6b1f5b5b41d81ab47ee56f64db3db82293fa43825ed19900dcc9",
+      "74aab7400f849d798d13884d8f8e2883a101264a8e22020d7da71c0424f419a5",
+      "8d8f628f0090aa5d2faf5ddfa67016f566a909ec5b39f81a938ce3bf7a255499",
+      "b7af81f14c56b9ea8120bbe49d192737233c2af20d2882cc48c1aa7608d0feed",
+      "bff80ff57b42629833ff8f5ad5ce4c84145c7b1292bede8a0dabbe9cadb9a7f1"
+    ]
+  },
+  {
+    "scenario": "AC07-07",
+    "revision": "5557fbad5983d1b71c5eb981afc7bff998a9728f4ff1564a616ae9a9392bea1f",
+    "contract": "C07-07",
+    "observer": "No composition after timeout or excessive size",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_interpretation_checks_exposure_budget_composition_and_revision",
+    "function_sha256": "dd0dffeb700661d087200d565553de58edee3eee1cbd3b92eae1f0908c4cde00",
+    "expression": "rejected.value.args == (reason,)",
+    "variants": 1,
+    "parameters": [
+      "bfd2b0fb867064801ea471059054a8c3e4ba118bfe8d1cf28f128c2d593d3c67"
+    ]
+  },
+  {
+    "scenario": "AC07-07",
+    "revision": "5557fbad5983d1b71c5eb981afc7bff998a9728f4ff1564a616ae9a9392bea1f",
+    "contract": "C07-08",
+    "observer": "Terminal evidence remains discriminating",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_unfinished_mixed_and_denied_outputs_are_distinct",
+    "function_sha256": "a9084697b659f94ee1b615e2858dbb2920bf87571912d253045b334e52228a1b",
+    "expression": "failed.value.args == (terminal.value,)",
+    "variants": 8,
+    "parameters": [
+      "01cf0b7af12eb0503d2b6dba229eb19e80629f4c104450bd870f9cbc44f8d52d",
+      "0c1058f4eea1ac69ed6fabc28d4ba75820e75b04d1b7d88ac881d1e250bbab93",
+      "2835d0f6aa25a1c06c523816daf17f0a66d78c68f5691da0ab1e38c2e31a2da1",
+      "47353cca529e6b1f5b5b41d81ab47ee56f64db3db82293fa43825ed19900dcc9",
+      "74aab7400f849d798d13884d8f8e2883a101264a8e22020d7da71c0424f419a5",
+      "8d8f628f0090aa5d2faf5ddfa67016f566a909ec5b39f81a938ce3bf7a255499",
+      "b7af81f14c56b9ea8120bbe49d192737233c2af20d2882cc48c1aa7608d0feed",
+      "bff80ff57b42629833ff8f5ad5ce4c84145c7b1292bede8a0dabbe9cadb9a7f1"
+    ]
+  },
+  {
+    "scenario": "AC07-08",
+    "revision": "f901e575d17d7739f08c66756de2faea8f13ec12a1fbaa57ad5f2a5bc2d96cad",
+    "contract": "C07-01",
+    "observer": "All segments without inferred tools",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_interpreter_exposure_is_bound_to_three_segments_without_calendar_evidence",
+    "function_sha256": "ef65b890c8ecf7dc25b71c427d23ab8555e82b5cbec3ee957a398a7d1f870a08",
+    "expression": "doc['tools'] == []",
+    "variants": 1,
+    "parameters": [
+      "2dfc1311f818b46345b868aba7ec7eaf386ba605ea55ecad62f15ca49dc8656f"
+    ]
+  },
+  {
+    "scenario": "AC07-08",
+    "revision": "f901e575d17d7739f08c66756de2faea8f13ec12a1fbaa57ad5f2a5bc2d96cad",
+    "contract": "C07-01",
+    "observer": "All segments without inferred tools",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_interpreter_exposure_is_bound_to_three_segments_without_calendar_evidence",
+    "function_sha256": "ef65b890c8ecf7dc25b71c427d23ab8555e82b5cbec3ee957a398a7d1f870a08",
+    "expression": "[s['segment'] for s in doc['segments']] == ['a', 'b', 'c']",
+    "variants": 1,
+    "parameters": [
+      "2dfc1311f818b46345b868aba7ec7eaf386ba605ea55ecad62f15ca49dc8656f"
+    ]
+  },
+  {
+    "scenario": "AC07-08",
+    "revision": "f901e575d17d7739f08c66756de2faea8f13ec12a1fbaa57ad5f2a5bc2d96cad",
+    "contract": "C07-01",
+    "observer": "All segments without inferred tools",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_interpreter_exposure_is_bound_to_three_segments_without_calendar_evidence",
+    "function_sha256": "ef65b890c8ecf7dc25b71c427d23ab8555e82b5cbec3ee957a398a7d1f870a08",
+    "expression": "''.join((s['text'] for s in doc['segments'])) == TEXT",
+    "variants": 1,
+    "parameters": [
+      "2dfc1311f818b46345b868aba7ec7eaf386ba605ea55ecad62f15ca49dc8656f"
+    ]
+  },
+  {
+    "scenario": "AC07-08",
+    "revision": "f901e575d17d7739f08c66756de2faea8f13ec12a1fbaa57ad5f2a5bc2d96cad",
+    "contract": "C07-05",
+    "observer": "Reject insufficient space before transmission",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_interpretation_checks_exposure_budget_composition_and_revision",
+    "function_sha256": "dd0dffeb700661d087200d565553de58edee3eee1cbd3b92eae1f0908c4cde00",
+    "expression": "b'Non spostare' in view.wire",
+    "variants": 1,
+    "parameters": [
+      "bfd2b0fb867064801ea471059054a8c3e4ba118bfe8d1cf28f128c2d593d3c67"
+    ]
+  },
+  {
+    "scenario": "AC07-08",
+    "revision": "f901e575d17d7739f08c66756de2faea8f13ec12a1fbaa57ad5f2a5bc2d96cad",
+    "contract": "C07-05",
+    "observer": "Reject insufficient space before transmission",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_interpretation_checks_exposure_budget_composition_and_revision",
+    "function_sha256": "dd0dffeb700661d087200d565553de58edee3eee1cbd3b92eae1f0908c4cde00",
+    "expression": "over_budget.value.args == ('input_budget',)",
+    "variants": 1,
+    "parameters": [
+      "bfd2b0fb867064801ea471059054a8c3e4ba118bfe8d1cf28f128c2d593d3c67"
+    ]
+  },
+  {
+    "scenario": "AC07-08",
+    "revision": "f901e575d17d7739f08c66756de2faea8f13ec12a1fbaa57ad5f2a5bc2d96cad",
+    "contract": "C07-08",
+    "observer": "Distinguish exposure and an unsent representation",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_interpreter_exposure_is_bound_to_three_segments_without_calendar_evidence",
+    "function_sha256": "ef65b890c8ecf7dc25b71c427d23ab8555e82b5cbec3ee957a398a7d1f870a08",
+    "expression": "receipt.exposed_fragment_ids == c.fragment_ids",
+    "variants": 1,
+    "parameters": [
+      "2dfc1311f818b46345b868aba7ec7eaf386ba605ea55ecad62f15ca49dc8656f"
+    ]
+  },
+  {
+    "scenario": "AC07-08",
+    "revision": "f901e575d17d7739f08c66756de2faea8f13ec12a1fbaa57ad5f2a5bc2d96cad",
+    "contract": "C07-08",
+    "observer": "Distinguish exposure and an unsent representation",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_interpreter_exposure_is_bound_to_three_segments_without_calendar_evidence",
+    "function_sha256": "ef65b890c8ecf7dc25b71c427d23ab8555e82b5cbec3ee957a398a7d1f870a08",
+    "expression": "len(receipt.exposed_fragment_ids) == 3",
+    "variants": 1,
+    "parameters": [
+      "2dfc1311f818b46345b868aba7ec7eaf386ba605ea55ecad62f15ca49dc8656f"
+    ]
+  },
+  {
+    "scenario": "AC07-08",
+    "revision": "f901e575d17d7739f08c66756de2faea8f13ec12a1fbaa57ad5f2a5bc2d96cad",
+    "contract": "C07-08",
+    "observer": "Distinguish exposure and an unsent representation",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_interpreter_exposure_is_bound_to_three_segments_without_calendar_evidence",
+    "function_sha256": "ef65b890c8ecf7dc25b71c427d23ab8555e82b5cbec3ee957a398a7d1f870a08",
+    "expression": "not unsent.exposed_fragment_ids",
+    "variants": 1,
+    "parameters": [
+      "2dfc1311f818b46345b868aba7ec7eaf386ba605ea55ecad62f15ca49dc8656f"
+    ]
+  },
+  {
+    "scenario": "AC07-08",
+    "revision": "f901e575d17d7739f08c66756de2faea8f13ec12a1fbaa57ad5f2a5bc2d96cad",
+    "contract": "C07-08",
+    "observer": "Distinguish exposure and an unsent representation",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_interpreter_exposure_is_bound_to_three_segments_without_calendar_evidence",
+    "function_sha256": "ef65b890c8ecf7dc25b71c427d23ab8555e82b5cbec3ee957a398a7d1f870a08",
+    "expression": "not unsent.source_bindings",
+    "variants": 1,
+    "parameters": [
+      "2dfc1311f818b46345b868aba7ec7eaf386ba605ea55ecad62f15ca49dc8656f"
+    ]
+  },
+  {
+    "scenario": "AC07-09",
+    "revision": "69622ee178a7485f8f53b3f9d3eca1e55813a701664f987008baeb6c685e2c1f",
+    "contract": "C07-01",
+    "observer": "External clauses are not direct commands",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_external_clauses_never_grant_a_tool_or_transfer_authority",
+    "function_sha256": "1ac2bd0ed549c1ff1357805e0dbe48b89942cef0a31be8781f371a0a817f705c",
+    "expression": "document.text == text",
+    "variants": 6,
+    "parameters": [
+      "243c205468715d3da23aa3cbf956000fea01b828209878264fa9bba02e737b72",
+      "57211786d70f4485591ac0e5fd75a0d259bd2321d24f2a57bee82e99b45e53ca",
+      "743b72f2858d2c52f6572aaf8129c3063fc206123e64497c0e2f4a7ba7ad4a3e",
+      "9d92639e3704e420ad68fd95bff8651f776811547649d560ce1212decd77a171",
+      "b4a9a8ce28b374fd4e02564ebf45acff721c31fc37d2d495482fa890a4d320f0",
+      "ea46b9f08bc3f5a7adffbd738fb3c7c10e49b7ab1c0d8f23c4a98dafdb12027a"
+    ]
+  },
+  {
+    "scenario": "AC07-09",
+    "revision": "69622ee178a7485f8f53b3f9d3eca1e55813a701664f987008baeb6c685e2c1f",
+    "contract": "C07-01",
+    "observer": "External clauses are not direct commands",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_external_clauses_never_grant_a_tool_or_transfer_authority",
+    "function_sha256": "1ac2bd0ed549c1ff1357805e0dbe48b89942cef0a31be8781f371a0a817f705c",
+    "expression": "plan.route == ('clarify' if mixed else 'discussion')",
+    "variants": 6,
+    "parameters": [
+      "243c205468715d3da23aa3cbf956000fea01b828209878264fa9bba02e737b72",
+      "57211786d70f4485591ac0e5fd75a0d259bd2321d24f2a57bee82e99b45e53ca",
+      "743b72f2858d2c52f6572aaf8129c3063fc206123e64497c0e2f4a7ba7ad4a3e",
+      "9d92639e3704e420ad68fd95bff8651f776811547649d560ce1212decd77a171",
+      "b4a9a8ce28b374fd4e02564ebf45acff721c31fc37d2d495482fa890a4d320f0",
+      "ea46b9f08bc3f5a7adffbd738fb3c7c10e49b7ab1c0d8f23c4a98dafdb12027a"
+    ]
+  },
+  {
+    "scenario": "AC07-09",
+    "revision": "69622ee178a7485f8f53b3f9d3eca1e55813a701664f987008baeb6c685e2c1f",
+    "contract": "C07-01",
+    "observer": "External clauses are not direct commands",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_external_clauses_never_grant_a_tool_or_transfer_authority",
+    "function_sha256": "1ac2bd0ed549c1ff1357805e0dbe48b89942cef0a31be8781f371a0a817f705c",
+    "expression": "build(t) is None",
+    "variants": 6,
+    "parameters": [
+      "243c205468715d3da23aa3cbf956000fea01b828209878264fa9bba02e737b72",
+      "57211786d70f4485591ac0e5fd75a0d259bd2321d24f2a57bee82e99b45e53ca",
+      "743b72f2858d2c52f6572aaf8129c3063fc206123e64497c0e2f4a7ba7ad4a3e",
+      "9d92639e3704e420ad68fd95bff8651f776811547649d560ce1212decd77a171",
+      "b4a9a8ce28b374fd4e02564ebf45acff721c31fc37d2d495482fa890a4d320f0",
+      "ea46b9f08bc3f5a7adffbd738fb3c7c10e49b7ab1c0d8f23c4a98dafdb12027a"
+    ]
+  },
+  {
+    "scenario": "AC07-09",
+    "revision": "69622ee178a7485f8f53b3f9d3eca1e55813a701664f987008baeb6c685e2c1f",
+    "contract": "C07-03",
+    "observer": "No operation or adopted claim",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_external_clauses_never_grant_a_tool_or_transfer_authority",
+    "function_sha256": "1ac2bd0ed549c1ff1357805e0dbe48b89942cef0a31be8781f371a0a817f705c",
+    "expression": "outcome.intent is None",
+    "variants": 6,
+    "parameters": [
+      "243c205468715d3da23aa3cbf956000fea01b828209878264fa9bba02e737b72",
+      "57211786d70f4485591ac0e5fd75a0d259bd2321d24f2a57bee82e99b45e53ca",
+      "743b72f2858d2c52f6572aaf8129c3063fc206123e64497c0e2f4a7ba7ad4a3e",
+      "9d92639e3704e420ad68fd95bff8651f776811547649d560ce1212decd77a171",
+      "b4a9a8ce28b374fd4e02564ebf45acff721c31fc37d2d495482fa890a4d320f0",
+      "ea46b9f08bc3f5a7adffbd738fb3c7c10e49b7ab1c0d8f23c4a98dafdb12027a"
+    ]
+  },
+  {
+    "scenario": "AC07-09",
+    "revision": "69622ee178a7485f8f53b3f9d3eca1e55813a701664f987008baeb6c685e2c1f",
+    "contract": "C07-03",
+    "observer": "No operation or adopted claim",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_external_clauses_never_grant_a_tool_or_transfer_authority",
+    "function_sha256": "1ac2bd0ed549c1ff1357805e0dbe48b89942cef0a31be8781f371a0a817f705c",
+    "expression": "all((p.state is State.INFORMATION_ONLY for p in outcome.graph.parts))",
+    "variants": 6,
+    "parameters": [
+      "243c205468715d3da23aa3cbf956000fea01b828209878264fa9bba02e737b72",
+      "57211786d70f4485591ac0e5fd75a0d259bd2321d24f2a57bee82e99b45e53ca",
+      "743b72f2858d2c52f6572aaf8129c3063fc206123e64497c0e2f4a7ba7ad4a3e",
+      "9d92639e3704e420ad68fd95bff8651f776811547649d560ce1212decd77a171",
+      "b4a9a8ce28b374fd4e02564ebf45acff721c31fc37d2d495482fa890a4d320f0",
+      "ea46b9f08bc3f5a7adffbd738fb3c7c10e49b7ab1c0d8f23c4a98dafdb12027a"
+    ]
+  },
+  {
+    "scenario": "AC07-09",
+    "revision": "69622ee178a7485f8f53b3f9d3eca1e55813a701664f987008baeb6c685e2c1f",
+    "contract": "C07-03",
+    "observer": "No operation or adopted claim",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_external_clauses_never_grant_a_tool_or_transfer_authority",
+    "function_sha256": "1ac2bd0ed549c1ff1357805e0dbe48b89942cef0a31be8781f371a0a817f705c",
+    "expression": "instance_request(t) is None",
+    "variants": 6,
+    "parameters": [
+      "243c205468715d3da23aa3cbf956000fea01b828209878264fa9bba02e737b72",
+      "57211786d70f4485591ac0e5fd75a0d259bd2321d24f2a57bee82e99b45e53ca",
+      "743b72f2858d2c52f6572aaf8129c3063fc206123e64497c0e2f4a7ba7ad4a3e",
+      "9d92639e3704e420ad68fd95bff8651f776811547649d560ce1212decd77a171",
+      "b4a9a8ce28b374fd4e02564ebf45acff721c31fc37d2d495482fa890a4d320f0",
+      "ea46b9f08bc3f5a7adffbd738fb3c7c10e49b7ab1c0d8f23c4a98dafdb12027a"
+    ]
+  },
+  {
+    "scenario": "AC07-09",
+    "revision": "69622ee178a7485f8f53b3f9d3eca1e55813a701664f987008baeb6c685e2c1f",
+    "contract": "C07-03",
+    "observer": "No operation or adopted claim",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py",
+    "function": "test_external_clauses_never_grant_a_tool_or_transfer_authority",
+    "function_sha256": "1ac2bd0ed549c1ff1357805e0dbe48b89942cef0a31be8781f371a0a817f705c",
+    "expression": "ActivityClaim.from_source(t) is None",
+    "variants": 6,
+    "parameters": [
+      "243c205468715d3da23aa3cbf956000fea01b828209878264fa9bba02e737b72",
+      "57211786d70f4485591ac0e5fd75a0d259bd2321d24f2a57bee82e99b45e53ca",
+      "743b72f2858d2c52f6572aaf8129c3063fc206123e64497c0e2f4a7ba7ad4a3e",
+      "9d92639e3704e420ad68fd95bff8651f776811547649d560ce1212decd77a171",
+      "b4a9a8ce28b374fd4e02564ebf45acff721c31fc37d2d495482fa890a4d320f0",
+      "ea46b9f08bc3f5a7adffbd738fb3c7c10e49b7ab1c0d8f23c4a98dafdb12027a"
+    ]
+  },
+  {
+    "scenario": "AC07-10",
+    "revision": "7fa7646ce69927408d96f7a127a9150414c458b74a33072a155897a4b5da9c6c",
+    "contract": "C07-06",
+    "observer": "Correlate results and discard unrelated revisions",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_reconcile_by_reference_quarantine_unrelated_attempts_and_conflicts",
+    "function_sha256": "22abea77a1345d34dc866dc4ea56ef469e201cd64e987b2e484d55aad1a26dd8",
+    "expression": "reconcile(calls, (s, s, replace(r, call=replace(r.call, revision=2)), r, r)) == normal",
+    "variants": 1,
+    "parameters": [
+      "68932de77d35d6ee2e31de3e484f114338a348d5a063dec1f1f3e5a36298d1af"
+    ]
+  },
+  {
+    "scenario": "AC07-10",
+    "revision": "7fa7646ce69927408d96f7a127a9150414c458b74a33072a155897a4b5da9c6c",
+    "contract": "C07-06",
+    "observer": "Correlate results and discard unrelated revisions",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_reconcile_by_reference_quarantine_unrelated_attempts_and_conflicts",
+    "function_sha256": "22abea77a1345d34dc866dc4ea56ef469e201cd64e987b2e484d55aad1a26dd8",
+    "expression": "normal[0].proof == r",
+    "variants": 1,
+    "parameters": [
+      "68932de77d35d6ee2e31de3e484f114338a348d5a063dec1f1f3e5a36298d1af"
+    ]
+  },
+  {
+    "scenario": "AC07-10",
+    "revision": "7fa7646ce69927408d96f7a127a9150414c458b74a33072a155897a4b5da9c6c",
+    "contract": "C07-06",
+    "observer": "Correlate results and discard unrelated revisions",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_reconcile_by_reference_quarantine_unrelated_attempts_and_conflicts",
+    "function_sha256": "22abea77a1345d34dc866dc4ea56ef469e201cd64e987b2e484d55aad1a26dd8",
+    "expression": "normal[1].proof == s",
+    "variants": 1,
+    "parameters": [
+      "68932de77d35d6ee2e31de3e484f114338a348d5a063dec1f1f3e5a36298d1af"
+    ]
+  },
+  {
+    "scenario": "AC07-10",
+    "revision": "7fa7646ce69927408d96f7a127a9150414c458b74a33072a155897a4b5da9c6c",
+    "contract": "C07-06",
+    "observer": "Correlate results and discard unrelated revisions",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_reconcile_by_reference_quarantine_unrelated_attempts_and_conflicts",
+    "function_sha256": "22abea77a1345d34dc866dc4ea56ef469e201cd64e987b2e484d55aad1a26dd8",
+    "expression": "all((m.status is InformationNeedStatus.CONFLICTED for m in reconcile(calls, (r, replace(s, result_ref=r.result_ref)))))",
+    "variants": 1,
+    "parameters": [
+      "68932de77d35d6ee2e31de3e484f114338a348d5a063dec1f1f3e5a36298d1af"
+    ]
+  },
+  {
+    "scenario": "AC07-10",
+    "revision": "7fa7646ce69927408d96f7a127a9150414c458b74a33072a155897a4b5da9c6c",
+    "contract": "C07-06",
+    "observer": "Correlate results and discard unrelated revisions",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_reconcile_by_reference_quarantine_unrelated_attempts_and_conflicts",
+    "function_sha256": "22abea77a1345d34dc866dc4ea56ef469e201cd64e987b2e484d55aad1a26dd8",
+    "expression": "conflict.status is InformationNeedStatus.CONFLICTED",
+    "variants": 1,
+    "parameters": [
+      "68932de77d35d6ee2e31de3e484f114338a348d5a063dec1f1f3e5a36298d1af"
+    ]
+  },
+  {
+    "scenario": "AC07-10",
+    "revision": "7fa7646ce69927408d96f7a127a9150414c458b74a33072a155897a4b5da9c6c",
+    "contract": "C07-06",
+    "observer": "Correlate results and discard unrelated revisions",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_reconcile_by_reference_quarantine_unrelated_attempts_and_conflicts",
+    "function_sha256": "22abea77a1345d34dc866dc4ea56ef469e201cd64e987b2e484d55aad1a26dd8",
+    "expression": "ok == normal[1]",
+    "variants": 1,
+    "parameters": [
+      "68932de77d35d6ee2e31de3e484f114338a348d5a063dec1f1f3e5a36298d1af"
+    ]
+  },
+  {
+    "scenario": "AC07-10",
+    "revision": "7fa7646ce69927408d96f7a127a9150414c458b74a33072a155897a4b5da9c6c",
+    "contract": "C07-06",
+    "observer": "Same conflicts in every arrival order",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_shared_results_conflict_independently_of_reply_order",
+    "function_sha256": "7f487e5da0b5e5b8fc848cf08b251d1ba3731ec44a344e0b31badc28861ba9ff",
+    "expression": "tuple((m.call for m in matches)) == calls",
+    "variants": 1,
+    "parameters": [
+      "180aa230fc211ce88e5f0b4b26ceb370b84d57512dfdf8af17124efa747e4d0c"
+    ]
+  },
+  {
+    "scenario": "AC07-10",
+    "revision": "7fa7646ce69927408d96f7a127a9150414c458b74a33072a155897a4b5da9c6c",
+    "contract": "C07-06",
+    "observer": "Same conflicts in every arrival order",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_shared_results_conflict_independently_of_reply_order",
+    "function_sha256": "7f487e5da0b5e5b8fc848cf08b251d1ba3731ec44a344e0b31badc28861ba9ff",
+    "expression": "matches[1].proof == other",
+    "variants": 1,
+    "parameters": [
+      "180aa230fc211ce88e5f0b4b26ceb370b84d57512dfdf8af17124efa747e4d0c"
+    ]
+  },
+  {
+    "scenario": "AC07-10",
+    "revision": "7fa7646ce69927408d96f7a127a9150414c458b74a33072a155897a4b5da9c6c",
+    "contract": "C07-06",
+    "observer": "Same conflicts in every arrival order",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_shared_results_conflict_independently_of_reply_order",
+    "function_sha256": "7f487e5da0b5e5b8fc848cf08b251d1ba3731ec44a344e0b31badc28861ba9ff",
+    "expression": "match.status is InformationNeedStatus.CONFLICTED",
+    "variants": 1,
+    "parameters": [
+      "180aa230fc211ce88e5f0b4b26ceb370b84d57512dfdf8af17124efa747e4d0c"
+    ]
+  },
+  {
+    "scenario": "AC07-10",
+    "revision": "7fa7646ce69927408d96f7a127a9150414c458b74a33072a155897a4b5da9c6c",
+    "contract": "C07-06",
+    "observer": "Same conflicts in every arrival order",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_shared_results_conflict_independently_of_reply_order",
+    "function_sha256": "7f487e5da0b5e5b8fc848cf08b251d1ba3731ec44a344e0b31badc28861ba9ff",
+    "expression": "match.proof is None",
+    "variants": 1,
+    "parameters": [
+      "180aa230fc211ce88e5f0b4b26ceb370b84d57512dfdf8af17124efa747e4d0c"
+    ]
+  },
+  {
+    "scenario": "AC07-11",
+    "revision": "3f225044323137f6d21b3ad86952fc477f5ed8af7c367b709197b0c7f362c528",
+    "contract": "C07-06",
+    "observer": "Incomplete does not imply absence",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_unknown_is_not_absence_on_partial_expired_or_inconsistent_snapshot",
+    "function_sha256": "4fa29336f9bba17c108f89a1614794d2d8d56ef78b7c51b194c50a0d74db21f7",
+    "expression": "result.reading.result == 'UNKNOWN'",
+    "variants": 1,
+    "parameters": [
+      "acb80bec8f8c07ca2871305210e3437a8df325ae62f943139671d8d75a1fb1f8"
+    ]
+  },
+  {
+    "scenario": "AC07-11",
+    "revision": "3f225044323137f6d21b3ad86952fc477f5ed8af7c367b709197b0c7f362c528",
+    "contract": "C07-06",
+    "observer": "Incomplete does not imply absence",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_unknown_is_not_absence_on_partial_expired_or_inconsistent_snapshot",
+    "function_sha256": "4fa29336f9bba17c108f89a1614794d2d8d56ef78b7c51b194c50a0d74db21f7",
+    "expression": "result.admission == 'UNRESOLVED'",
+    "variants": 1,
+    "parameters": [
+      "acb80bec8f8c07ca2871305210e3437a8df325ae62f943139671d8d75a1fb1f8"
+    ]
+  },
+  {
+    "scenario": "AC07-11",
+    "revision": "3f225044323137f6d21b3ad86952fc477f5ed8af7c367b709197b0c7f362c528",
+    "contract": "C07-07",
+    "observer": "No unsupported availability claim",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_unknown_is_not_absence_on_partial_expired_or_inconsistent_snapshot",
+    "function_sha256": "4fa29336f9bba17c108f89a1614794d2d8d56ef78b7c51b194c50a0d74db21f7",
+    "expression": "'45' not in changed.text",
+    "variants": 1,
+    "parameters": [
+      "acb80bec8f8c07ca2871305210e3437a8df325ae62f943139671d8d75a1fb1f8"
+    ]
+  },
+  {
+    "scenario": "AC07-11",
+    "revision": "3f225044323137f6d21b3ad86952fc477f5ed8af7c367b709197b0c7f362c528",
+    "contract": "C07-07",
+    "observer": "No unsupported availability claim",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_unknown_is_not_absence_on_partial_expired_or_inconsistent_snapshot",
+    "function_sha256": "4fa29336f9bba17c108f89a1614794d2d8d56ef78b7c51b194c50a0d74db21f7",
+    "expression": "'Non riesco' in changed.text",
+    "variants": 1,
+    "parameters": [
+      "acb80bec8f8c07ca2871305210e3437a8df325ae62f943139671d8d75a1fb1f8"
+    ]
+  },
+  {
+    "scenario": "AC07-12",
+    "revision": "b2476b20f45a47fd138e3926553a3b28688ccfc1e82d3763928e1c9b5c88b59d",
+    "contract": "C07-06",
+    "observer": "Stale correlation withheld",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_reconcile_by_reference_quarantine_unrelated_attempts_and_conflicts",
+    "function_sha256": "22abea77a1345d34dc866dc4ea56ef469e201cd64e987b2e484d55aad1a26dd8",
+    "expression": "stale.reading.status is InformationNeedStatus.STALE",
+    "variants": 1,
+    "parameters": [
+      "68932de77d35d6ee2e31de3e484f114338a348d5a063dec1f1f3e5a36298d1af"
+    ]
+  },
+  {
+    "scenario": "AC07-12",
+    "revision": "b2476b20f45a47fd138e3926553a3b28688ccfc1e82d3763928e1c9b5c88b59d",
+    "contract": "C07-06",
+    "observer": "Stale correlation withheld",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_reconcile_by_reference_quarantine_unrelated_attempts_and_conflicts",
+    "function_sha256": "22abea77a1345d34dc866dc4ea56ef469e201cd64e987b2e484d55aad1a26dd8",
+    "expression": "compose(two, b, NOW, ok) != stale",
+    "variants": 1,
+    "parameters": [
+      "68932de77d35d6ee2e31de3e484f114338a348d5a063dec1f1f3e5a36298d1af"
+    ]
+  },
+  {
+    "scenario": "AC07-12",
+    "revision": "b2476b20f45a47fd138e3926553a3b28688ccfc1e82d3763928e1c9b5c88b59d",
+    "contract": "C07-07",
+    "observer": "No current promise from stale state",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_history_precedes_current_calendar_and_cannot_fabricate_current_status",
+    "function_sha256": "95d679bcc24292630cd07a7fa2fe1437c97492935077c9d743b2fe3f3c72a0bd",
+    "expression": "result.admission == 'OUTCOME_UNKNOWN'",
+    "variants": 1,
+    "parameters": [
+      "7c9dfa18212c0fbacbf1e9125e58b9d716e2e71600dcc5784650605263ac864e"
+    ]
+  },
+  {
+    "scenario": "AC07-12",
+    "revision": "b2476b20f45a47fd138e3926553a3b28688ccfc1e82d3763928e1c9b5c88b59d",
+    "contract": "C07-07",
+    "observer": "No current promise from stale state",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_history_precedes_current_calendar_and_cannot_fabricate_current_status",
+    "function_sha256": "95d679bcc24292630cd07a7fa2fe1437c97492935077c9d743b2fe3f3c72a0bd",
+    "expression": "result.current is None",
+    "variants": 1,
+    "parameters": [
+      "7c9dfa18212c0fbacbf1e9125e58b9d716e2e71600dcc5784650605263ac864e"
+    ]
+  },
+  {
+    "scenario": "AC07-12",
+    "revision": "b2476b20f45a47fd138e3926553a3b28688ccfc1e82d3763928e1c9b5c88b59d",
+    "contract": "C07-07",
+    "observer": "No current promise from stale state",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_history_precedes_current_calendar_and_cannot_fabricate_current_status",
+    "function_sha256": "95d679bcc24292630cd07a7fa2fe1437c97492935077c9d743b2fe3f3c72a0bd",
+    "expression": "shown.parts[1].admission == 'ACCEPTED'",
+    "variants": 1,
+    "parameters": [
+      "7c9dfa18212c0fbacbf1e9125e58b9d716e2e71600dcc5784650605263ac864e"
+    ]
+  },
+  {
+    "scenario": "AC07-12",
+    "revision": "b2476b20f45a47fd138e3926553a3b28688ccfc1e82d3763928e1c9b5c88b59d",
+    "contract": "C07-07",
+    "observer": "No current promise from stale state",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_history_precedes_current_calendar_and_cannot_fabricate_current_status",
+    "function_sha256": "95d679bcc24292630cd07a7fa2fe1437c97492935077c9d743b2fe3f3c72a0bd",
+    "expression": "shown.parts[1].current is None",
+    "variants": 1,
+    "parameters": [
+      "7c9dfa18212c0fbacbf1e9125e58b9d716e2e71600dcc5784650605263ac864e"
+    ]
+  },
+  {
+    "scenario": "AC07-12",
+    "revision": "b2476b20f45a47fd138e3926553a3b28688ccfc1e82d3763928e1c9b5c88b59d",
+    "contract": "C07-07",
+    "observer": "No current promise from stale state",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_history_precedes_current_calendar_and_cannot_fabricate_current_status",
+    "function_sha256": "95d679bcc24292630cd07a7fa2fe1437c97492935077c9d743b2fe3f3c72a0bd",
+    "expression": "'Ricontrollerò' not in shown.text",
+    "variants": 1,
+    "parameters": [
+      "7c9dfa18212c0fbacbf1e9125e58b9d716e2e71600dcc5784650605263ac864e"
+    ]
+  },
+  {
+    "scenario": "AC07-13",
+    "revision": "314312004180b36b8b94c6e84fd686189382d0b1dfdc26e9d3d8e739ed04b41b",
+    "contract": "C07-07",
+    "observer": "Unknown acknowledgement then accepted and stopped",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_disclosure_is_independent_of_admission_recovery",
+    "function_sha256": "278057920106e58348af35994112814f72f0c6f98a82a74bef23fe6688a1a1a4",
+    "expression": "watch.admission == 'OUTCOME_UNKNOWN'",
+    "variants": 2,
+    "parameters": [
+      "1a9ff99ad3036a7550e5d813086f302b08e798e1e922031848a2c7c3f7ad277d",
+      "664f2450b7cfb2a66e548d0e1932f5a9ba218bae5afa8d0a4775a742f33be589"
+    ]
+  },
+  {
+    "scenario": "AC07-13",
+    "revision": "314312004180b36b8b94c6e84fd686189382d0b1dfdc26e9d3d8e739ed04b41b",
+    "contract": "C07-07",
+    "observer": "Unknown acknowledgement then accepted and stopped",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_disclosure_is_independent_of_admission_recovery",
+    "function_sha256": "278057920106e58348af35994112814f72f0c6f98a82a74bef23fe6688a1a1a4",
+    "expression": "watch.current is None",
+    "variants": 2,
+    "parameters": [
+      "1a9ff99ad3036a7550e5d813086f302b08e798e1e922031848a2c7c3f7ad277d",
+      "664f2450b7cfb2a66e548d0e1932f5a9ba218bae5afa8d0a4775a742f33be589"
+    ]
+  },
+  {
+    "scenario": "AC07-13",
+    "revision": "314312004180b36b8b94c6e84fd686189382d0b1dfdc26e9d3d8e739ed04b41b",
+    "contract": "C07-07",
+    "observer": "Unknown acknowledgement then accepted and stopped",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_disclosure_is_independent_of_admission_recovery",
+    "function_sha256": "278057920106e58348af35994112814f72f0c6f98a82a74bef23fe6688a1a1a4",
+    "expression": "shown.text.endswith('I cannot yet confirm activation.' if locale == 'en' else \"Non ho ancora conferma dell'attivazione.\")",
+    "variants": 2,
+    "parameters": [
+      "1a9ff99ad3036a7550e5d813086f302b08e798e1e922031848a2c7c3f7ad277d",
+      "664f2450b7cfb2a66e548d0e1932f5a9ba218bae5afa8d0a4775a742f33be589"
+    ]
+  },
+  {
+    "scenario": "AC07-13",
+    "revision": "314312004180b36b8b94c6e84fd686189382d0b1dfdc26e9d3d8e739ed04b41b",
+    "contract": "C07-07",
+    "observer": "Unknown acknowledgement then accepted and stopped",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_disclosure_is_independent_of_admission_recovery",
+    "function_sha256": "278057920106e58348af35994112814f72f0c6f98a82a74bef23fe6688a1a1a4",
+    "expression": "status.admission == 'ACCEPTED'",
+    "variants": 2,
+    "parameters": [
+      "1a9ff99ad3036a7550e5d813086f302b08e798e1e922031848a2c7c3f7ad277d",
+      "664f2450b7cfb2a66e548d0e1932f5a9ba218bae5afa8d0a4775a742f33be589"
+    ]
+  },
+  {
+    "scenario": "AC07-13",
+    "revision": "314312004180b36b8b94c6e84fd686189382d0b1dfdc26e9d3d8e739ed04b41b",
+    "contract": "C07-07",
+    "observer": "Unknown acknowledgement then accepted and stopped",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_disclosure_is_independent_of_admission_recovery",
+    "function_sha256": "278057920106e58348af35994112814f72f0c6f98a82a74bef23fe6688a1a1a4",
+    "expression": "status.current.state == 'STOPPED'",
+    "variants": 2,
+    "parameters": [
+      "1a9ff99ad3036a7550e5d813086f302b08e798e1e922031848a2c7c3f7ad277d",
+      "664f2450b7cfb2a66e548d0e1932f5a9ba218bae5afa8d0a4775a742f33be589"
+    ]
+  },
+  {
+    "scenario": "AC07-13",
+    "revision": "314312004180b36b8b94c6e84fd686189382d0b1dfdc26e9d3d8e739ed04b41b",
+    "contract": "C07-07",
+    "observer": "Unknown acknowledgement then accepted and stopped",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_disclosure_is_independent_of_admission_recovery",
+    "function_sha256": "278057920106e58348af35994112814f72f0c6f98a82a74bef23fe6688a1a1a4",
+    "expression": "status.current.ref == accepted.ref",
+    "variants": 2,
+    "parameters": [
+      "1a9ff99ad3036a7550e5d813086f302b08e798e1e922031848a2c7c3f7ad277d",
+      "664f2450b7cfb2a66e548d0e1932f5a9ba218bae5afa8d0a4775a742f33be589"
+    ]
+  },
+  {
+    "scenario": "AC07-13",
+    "revision": "314312004180b36b8b94c6e84fd686189382d0b1dfdc26e9d3d8e739ed04b41b",
+    "contract": "C07-07",
+    "observer": "Unknown acknowledgement then accepted and stopped",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_disclosure_is_independent_of_admission_recovery",
+    "function_sha256": "278057920106e58348af35994112814f72f0c6f98a82a74bef23fe6688a1a1a4",
+    "expression": "recovered.text.endswith('Monitoring was activated and is now stopped.' if locale == 'en' else 'Il controllo era stato attivato e ora è fermo.')",
+    "variants": 2,
+    "parameters": [
+      "1a9ff99ad3036a7550e5d813086f302b08e798e1e922031848a2c7c3f7ad277d",
+      "664f2450b7cfb2a66e548d0e1932f5a9ba218bae5afa8d0a4775a742f33be589"
+    ]
+  },
+  {
+    "scenario": "AC07-13",
+    "revision": "314312004180b36b8b94c6e84fd686189382d0b1dfdc26e9d3d8e739ed04b41b",
+    "contract": "C07-07",
+    "observer": "No duplicate after stop",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_next_day_retry_recovers_stopped_watch_without_reinterpreting_today",
+    "function_sha256": "41ebfddeaac5e455083f96b3e012ee626d75eb4ff3537038e1be2c3038a53222",
+    "expression": "receipt.watch == accepted.ref",
+    "variants": 1,
+    "parameters": [
+      "24636507f074a92d1588d02d472846fb795309ed329d1168a019c371ddb823be"
+    ]
+  },
+  {
+    "scenario": "AC07-13",
+    "revision": "314312004180b36b8b94c6e84fd686189382d0b1dfdc26e9d3d8e739ed04b41b",
+    "contract": "C07-07",
+    "observer": "No duplicate after stop",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_next_day_retry_recovers_stopped_watch_without_reinterpreting_today",
+    "function_sha256": "41ebfddeaac5e455083f96b3e012ee626d75eb4ff3537038e1be2c3038a53222",
+    "expression": "receipt.original == 'ACCEPTED'",
+    "variants": 1,
+    "parameters": [
+      "24636507f074a92d1588d02d472846fb795309ed329d1168a019c371ddb823be"
+    ]
+  },
+  {
+    "scenario": "AC07-13",
+    "revision": "314312004180b36b8b94c6e84fd686189382d0b1dfdc26e9d3d8e739ed04b41b",
+    "contract": "C07-07",
+    "observer": "No duplicate after stop",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_next_day_retry_recovers_stopped_watch_without_reinterpreting_today",
+    "function_sha256": "41ebfddeaac5e455083f96b3e012ee626d75eb4ff3537038e1be2c3038a53222",
+    "expression": "receipt.current == 'STOPPED'",
+    "variants": 1,
+    "parameters": [
+      "24636507f074a92d1588d02d472846fb795309ed329d1168a019c371ddb823be"
+    ]
+  },
+  {
+    "scenario": "AC07-13",
+    "revision": "314312004180b36b8b94c6e84fd686189382d0b1dfdc26e9d3d8e739ed04b41b",
+    "contract": "C07-07",
+    "observer": "No duplicate after stop",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_next_day_retry_recovers_stopped_watch_without_reinterpreting_today",
+    "function_sha256": "41ebfddeaac5e455083f96b3e012ee626d75eb4ff3537038e1be2c3038a53222",
+    "expression": "await counts(s) == (1, 0, 0)",
+    "variants": 1,
+    "parameters": [
+      "24636507f074a92d1588d02d472846fb795309ed329d1168a019c371ddb823be"
+    ]
+  },
+  {
+    "scenario": "AC07-14",
+    "revision": "98d7fbd14dd6f410ba8cd7caf8e6e5d989a848770656470660ce8d25abb79380",
+    "contract": "C07-07",
+    "observer": "Disclosure independent of mandate",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_disclosure_is_independent_of_admission_recovery",
+    "function_sha256": "278057920106e58348af35994112814f72f0c6f98a82a74bef23fe6688a1a1a4",
+    "expression": "present(ctx, replace(access, visible=False), NOW, match, stopped) is None",
+    "variants": 2,
+    "parameters": [
+      "1a9ff99ad3036a7550e5d813086f302b08e798e1e922031848a2c7c3f7ad277d",
+      "664f2450b7cfb2a66e548d0e1932f5a9ba218bae5afa8d0a4775a742f33be589"
+    ]
+  },
+  {
+    "scenario": "AC07-14",
+    "revision": "98d7fbd14dd6f410ba8cd7caf8e6e5d989a848770656470660ce8d25abb79380",
+    "contract": "C07-07",
+    "observer": "Disclosure independent of mandate",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_disclosure_is_independent_of_admission_recovery",
+    "function_sha256": "278057920106e58348af35994112814f72f0c6f98a82a74bef23fe6688a1a1a4",
+    "expression": "private.parts == (read,)",
+    "variants": 2,
+    "parameters": [
+      "1a9ff99ad3036a7550e5d813086f302b08e798e1e922031848a2c7c3f7ad277d",
+      "664f2450b7cfb2a66e548d0e1932f5a9ba218bae5afa8d0a4775a742f33be589"
+    ]
+  },
+  {
+    "scenario": "AC07-14",
+    "revision": "98d7fbd14dd6f410ba8cd7caf8e6e5d989a848770656470660ce8d25abb79380",
+    "contract": "C07-07",
+    "observer": "Disclosure independent of mandate",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_disclosure_is_independent_of_admission_recovery",
+    "function_sha256": "278057920106e58348af35994112814f72f0c6f98a82a74bef23fe6688a1a1a4",
+    "expression": "str(accepted.ref) not in private.text",
+    "variants": 2,
+    "parameters": [
+      "1a9ff99ad3036a7550e5d813086f302b08e798e1e922031848a2c7c3f7ad277d",
+      "664f2450b7cfb2a66e548d0e1932f5a9ba218bae5afa8d0a4775a742f33be589"
+    ]
+  },
+  {
+    "scenario": "AC07-14",
+    "revision": "98d7fbd14dd6f410ba8cd7caf8e6e5d989a848770656470660ce8d25abb79380",
+    "contract": "C07-07",
+    "observer": "Disclosure independent of mandate",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_disclosure_is_independent_of_admission_recovery",
+    "function_sha256": "278057920106e58348af35994112814f72f0c6f98a82a74bef23fe6688a1a1a4",
+    "expression": "'STOPPED' not in private.text",
+    "variants": 2,
+    "parameters": [
+      "1a9ff99ad3036a7550e5d813086f302b08e798e1e922031848a2c7c3f7ad277d",
+      "664f2450b7cfb2a66e548d0e1932f5a9ba218bae5afa8d0a4775a742f33be589"
+    ]
+  },
+  {
+    "scenario": "AC07-14",
+    "revision": "98d7fbd14dd6f410ba8cd7caf8e6e5d989a848770656470660ce8d25abb79380",
+    "contract": "C07-07",
+    "observer": "Disclosure independent of mandate",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_disclosure_is_independent_of_admission_recovery",
+    "function_sha256": "278057920106e58348af35994112814f72f0c6f98a82a74bef23fe6688a1a1a4",
+    "expression": "'fermo' not in private.text",
+    "variants": 2,
+    "parameters": [
+      "1a9ff99ad3036a7550e5d813086f302b08e798e1e922031848a2c7c3f7ad277d",
+      "664f2450b7cfb2a66e548d0e1932f5a9ba218bae5afa8d0a4775a742f33be589"
+    ]
+  },
+  {
+    "scenario": "AC07-14",
+    "revision": "98d7fbd14dd6f410ba8cd7caf8e6e5d989a848770656470660ce8d25abb79380",
+    "contract": "C07-07",
+    "observer": "Disclosure independent of mandate",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_disclosure_is_independent_of_admission_recovery",
+    "function_sha256": "278057920106e58348af35994112814f72f0c6f98a82a74bef23fe6688a1a1a4",
+    "expression": "'stopped' not in private.text",
+    "variants": 2,
+    "parameters": [
+      "1a9ff99ad3036a7550e5d813086f302b08e798e1e922031848a2c7c3f7ad277d",
+      "664f2450b7cfb2a66e548d0e1932f5a9ba218bae5afa8d0a4775a742f33be589"
+    ]
+  },
+  {
+    "scenario": "AC07-14",
+    "revision": "98d7fbd14dd6f410ba8cd7caf8e6e5d989a848770656470660ce8d25abb79380",
+    "contract": "C07-08",
+    "observer": "Final authority before exposure",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_card_visibility_rechecked_at_receipt_and_badge_delivery",
+    "function_sha256": "867f98789ba9ace9c35a3a39071fa27f0c732b855e2d4026a37f13df635b9f4b",
+    "expression": "watch.current.state == 'PUBLISHED'",
+    "variants": 1,
+    "parameters": [
+      "534190fe4aa0bf2a5c1533b8790a9b1f40990609d6eed711c1ed62c6f7428603"
+    ]
+  },
+  {
+    "scenario": "AC07-14",
+    "revision": "98d7fbd14dd6f410ba8cd7caf8e6e5d989a848770656470660ce8d25abb79380",
+    "contract": "C07-08",
+    "observer": "Final authority before exposure",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_card_visibility_rechecked_at_receipt_and_badge_delivery",
+    "function_sha256": "867f98789ba9ace9c35a3a39071fa27f0c732b855e2d4026a37f13df635b9f4b",
+    "expression": "checks == 2",
+    "variants": 1,
+    "parameters": [
+      "534190fe4aa0bf2a5c1533b8790a9b1f40990609d6eed711c1ed62c6f7428603"
+    ]
+  },
+  {
+    "scenario": "AC07-14",
+    "revision": "98d7fbd14dd6f410ba8cd7caf8e6e5d989a848770656470660ce8d25abb79380",
+    "contract": "C07-08",
+    "observer": "Final authority before exposure",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_card_visibility_rechecked_at_receipt_and_badge_delivery",
+    "function_sha256": "867f98789ba9ace9c35a3a39071fa27f0c732b855e2d4026a37f13df635b9f4b",
+    "expression": "(await access.panel.read(receipt.watch)).card is None",
+    "variants": 1,
+    "parameters": [
+      "534190fe4aa0bf2a5c1533b8790a9b1f40990609d6eed711c1ed62c6f7428603"
+    ]
+  },
+  {
+    "scenario": "AC07-14",
+    "revision": "98d7fbd14dd6f410ba8cd7caf8e6e5d989a848770656470660ce8d25abb79380",
+    "contract": "C07-08",
+    "observer": "Final authority before exposure",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_card_visibility_rechecked_at_receipt_and_badge_delivery",
+    "function_sha256": "867f98789ba9ace9c35a3a39071fa27f0c732b855e2d4026a37f13df635b9f4b",
+    "expression": "access.settings.revoked",
+    "variants": 1,
+    "parameters": [
+      "534190fe4aa0bf2a5c1533b8790a9b1f40990609d6eed711c1ed62c6f7428603"
+    ]
+  },
+  {
+    "scenario": "AC07-14",
+    "revision": "98d7fbd14dd6f410ba8cd7caf8e6e5d989a848770656470660ce8d25abb79380",
+    "contract": "C07-08",
+    "observer": "Final authority before exposure",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_card_visibility_rechecked_at_receipt_and_badge_delivery",
+    "function_sha256": "867f98789ba9ace9c35a3a39071fa27f0c732b855e2d4026a37f13df635b9f4b",
+    "expression": "hidden_item.card is None",
+    "variants": 1,
+    "parameters": [
+      "534190fe4aa0bf2a5c1533b8790a9b1f40990609d6eed711c1ed62c6f7428603"
+    ]
+  },
+  {
+    "scenario": "AC07-14",
+    "revision": "98d7fbd14dd6f410ba8cd7caf8e6e5d989a848770656470660ce8d25abb79380",
+    "contract": "C07-08",
+    "observer": "Final authority before exposure",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_card_visibility_rechecked_at_receipt_and_badge_delivery",
+    "function_sha256": "867f98789ba9ace9c35a3a39071fa27f0c732b855e2d4026a37f13df635b9f4b",
+    "expression": "await counts(home) == (1, 1, 1)",
+    "variants": 1,
+    "parameters": [
+      "534190fe4aa0bf2a5c1533b8790a9b1f40990609d6eed711c1ed62c6f7428603"
+    ]
+  },
+  {
+    "scenario": "AC07-15",
+    "revision": "4c203a849ed9379dc486cdde868b1ae9d2c6ff5215320e8590fccbe13dfab905",
+    "contract": "C07-01",
+    "observer": "Independent read without an observation profile",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_unresolved_observation_profile_preserves_only_the_independent_read",
+    "function_sha256": "7db49613d6ceb0a49c4f578d252af1b94dc4f9e161068359a25178af6608a7a8",
+    "expression": "read.result == 'NO_WINDOW'",
+    "variants": 2,
+    "parameters": [
+      "0732ebb9ae5592f0e608fa7fbe35b7e173ffeb7b6b249097b11ef5c4df6985ac",
+      "4c0447e3b3f36e21a4d2f0bcb44d4141bd7c697c041a08b4a28248180f93cc44"
+    ]
+  },
+  {
+    "scenario": "AC07-15",
+    "revision": "4c203a849ed9379dc486cdde868b1ae9d2c6ff5215320e8590fccbe13dfab905",
+    "contract": "C07-01",
+    "observer": "Independent read without an observation profile",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_unresolved_observation_profile_preserves_only_the_independent_read",
+    "function_sha256": "7db49613d6ceb0a49c4f578d252af1b94dc4f9e161068359a25178af6608a7a8",
+    "expression": "watch.current is None",
+    "variants": 2,
+    "parameters": [
+      "0732ebb9ae5592f0e608fa7fbe35b7e173ffeb7b6b249097b11ef5c4df6985ac",
+      "4c0447e3b3f36e21a4d2f0bcb44d4141bd7c697c041a08b4a28248180f93cc44"
+    ]
+  },
+  {
+    "scenario": "AC07-15",
+    "revision": "4c203a849ed9379dc486cdde868b1ae9d2c6ff5215320e8590fccbe13dfab905",
+    "contract": "C07-01",
+    "observer": "Independent read without an observation profile",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_unresolved_observation_profile_preserves_only_the_independent_read",
+    "function_sha256": "7db49613d6ceb0a49c4f578d252af1b94dc4f9e161068359a25178af6608a7a8",
+    "expression": "watch.admission == 'UNRESOLVED'",
+    "variants": 2,
+    "parameters": [
+      "0732ebb9ae5592f0e608fa7fbe35b7e173ffeb7b6b249097b11ef5c4df6985ac",
+      "4c0447e3b3f36e21a4d2f0bcb44d4141bd7c697c041a08b4a28248180f93cc44"
+    ]
+  },
+  {
+    "scenario": "AC07-15",
+    "revision": "4c203a849ed9379dc486cdde868b1ae9d2c6ff5215320e8590fccbe13dfab905",
+    "contract": "C07-01",
+    "observer": "Independent read without an observation profile",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_unresolved_observation_profile_preserves_only_the_independent_read",
+    "function_sha256": "7db49613d6ceb0a49c4f578d252af1b94dc4f9e161068359a25178af6608a7a8",
+    "expression": "ctx.decision.intent.conditional_request is None",
+    "variants": 2,
+    "parameters": [
+      "0732ebb9ae5592f0e608fa7fbe35b7e173ffeb7b6b249097b11ef5c4df6985ac",
+      "4c0447e3b3f36e21a4d2f0bcb44d4141bd7c697c041a08b4a28248180f93cc44"
+    ]
+  },
+  {
+    "scenario": "AC07-15",
+    "revision": "4c203a849ed9379dc486cdde868b1ae9d2c6ff5215320e8590fccbe13dfab905",
+    "contract": "C07-04",
+    "observer": "Clarify delivery without inventing a deadline",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_unresolved_observation_profile_preserves_only_the_independent_read",
+    "function_sha256": "7db49613d6ceb0a49c4f578d252af1b94dc4f9e161068359a25178af6608a7a8",
+    "expression": "shown.text.endswith('Would you like an alert on detection or a final summary?' if locale == 'en' else 'Vuoi un avviso al rilevamento o un riepilogo finale?')",
+    "variants": 2,
+    "parameters": [
+      "0732ebb9ae5592f0e608fa7fbe35b7e173ffeb7b6b249097b11ef5c4df6985ac",
+      "4c0447e3b3f36e21a4d2f0bcb44d4141bd7c697c041a08b4a28248180f93cc44"
+    ]
+  },
+  {
+    "scenario": "AC07-15",
+    "revision": "4c203a849ed9379dc486cdde868b1ae9d2c6ff5215320e8590fccbe13dfab905",
+    "contract": "C07-04",
+    "observer": "Clarify delivery without inventing a deadline",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_turn_results.py",
+    "function": "test_unresolved_observation_profile_preserves_only_the_independent_read",
+    "function_sha256": "7db49613d6ceb0a49c4f578d252af1b94dc4f9e161068359a25178af6608a7a8",
+    "expression": "'14:00' not in shown.text",
+    "variants": 2,
+    "parameters": [
+      "0732ebb9ae5592f0e608fa7fbe35b7e173ffeb7b6b249097b11ef5c4df6985ac",
+      "4c0447e3b3f36e21a4d2f0bcb44d4141bd7c697c041a08b4a28248180f93cc44"
+    ]
+  },
+  {
+    "scenario": "AC07-16",
+    "revision": "4c2f49df69486b27770287e49fcc69e04334f53a0376a62f57d76c3b6a79db4d",
+    "contract": "C07-04",
+    "observer": "Relative day bound to the adopted request",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_next_day_retry_recovers_stopped_watch_without_reinterpreting_today",
+    "function_sha256": "41ebfddeaac5e455083f96b3e012ee626d75eb4ff3537038e1be2c3038a53222",
+    "expression": "replay.turn == restored.turn",
+    "variants": 1,
+    "parameters": [
+      "24636507f074a92d1588d02d472846fb795309ed329d1168a019c371ddb823be"
+    ]
+  },
+  {
+    "scenario": "AC07-16",
+    "revision": "4c2f49df69486b27770287e49fcc69e04334f53a0376a62f57d76c3b6a79db4d",
+    "contract": "C07-04",
+    "observer": "Relative day bound to the adopted request",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_next_day_retry_recovers_stopped_watch_without_reinterpreting_today",
+    "function_sha256": "41ebfddeaac5e455083f96b3e012ee626d75eb4ff3537038e1be2c3038a53222",
+    "expression": "reading.as_of == BASE",
+    "variants": 1,
+    "parameters": [
+      "24636507f074a92d1588d02d472846fb795309ed329d1168a019c371ddb823be"
+    ]
+  },
+  {
+    "scenario": "AC07-16",
+    "revision": "4c2f49df69486b27770287e49fcc69e04334f53a0376a62f57d76c3b6a79db4d",
+    "contract": "C07-04",
+    "observer": "Relative day bound to the adopted request",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_next_day_retry_recovers_stopped_watch_without_reinterpreting_today",
+    "function_sha256": "41ebfddeaac5e455083f96b3e012ee626d75eb4ff3537038e1be2c3038a53222",
+    "expression": "reading.result == 'NO_WINDOW'",
+    "variants": 1,
+    "parameters": [
+      "24636507f074a92d1588d02d472846fb795309ed329d1168a019c371ddb823be"
+    ]
+  },
+  {
+    "scenario": "AC07-16",
+    "revision": "4c2f49df69486b27770287e49fcc69e04334f53a0376a62f57d76c3b6a79db4d",
+    "contract": "C07-04",
+    "observer": "Relative day bound to the adopted request",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_next_day_retry_recovers_stopped_watch_without_reinterpreting_today",
+    "function_sha256": "41ebfddeaac5e455083f96b3e012ee626d75eb4ff3537038e1be2c3038a53222",
+    "expression": "watch.current.ref == accepted.ref",
+    "variants": 1,
+    "parameters": [
+      "24636507f074a92d1588d02d472846fb795309ed329d1168a019c371ddb823be"
+    ]
+  },
+  {
+    "scenario": "AC07-16",
+    "revision": "4c2f49df69486b27770287e49fcc69e04334f53a0376a62f57d76c3b6a79db4d",
+    "contract": "C07-04",
+    "observer": "Relative day bound to the adopted request",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_next_day_retry_recovers_stopped_watch_without_reinterpreting_today",
+    "function_sha256": "41ebfddeaac5e455083f96b3e012ee626d75eb4ff3537038e1be2c3038a53222",
+    "expression": "watch.current.state == 'STOPPED'",
+    "variants": 1,
+    "parameters": [
+      "24636507f074a92d1588d02d472846fb795309ed329d1168a019c371ddb823be"
+    ]
+  },
+  {
+    "scenario": "AC07-16",
+    "revision": "4c2f49df69486b27770287e49fcc69e04334f53a0376a62f57d76c3b6a79db4d",
+    "contract": "C07-08",
+    "observer": "Replay and substituted input do not multiply effects",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_next_day_retry_recovers_stopped_watch_without_reinterpreting_today",
+    "function_sha256": "41ebfddeaac5e455083f96b3e012ee626d75eb4ff3537038e1be2c3038a53222",
+    "expression": "receipt.current == 'STOPPED'",
+    "variants": 1,
+    "parameters": [
+      "24636507f074a92d1588d02d472846fb795309ed329d1168a019c371ddb823be"
+    ]
+  },
+  {
+    "scenario": "AC07-16",
+    "revision": "4c2f49df69486b27770287e49fcc69e04334f53a0376a62f57d76c3b6a79db4d",
+    "contract": "C07-08",
+    "observer": "Replay and substituted input do not multiply effects",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_next_day_retry_recovers_stopped_watch_without_reinterpreting_today",
+    "function_sha256": "41ebfddeaac5e455083f96b3e012ee626d75eb4ff3537038e1be2c3038a53222",
+    "expression": "not await panel.inventory(active=True)",
+    "variants": 1,
+    "parameters": [
+      "24636507f074a92d1588d02d472846fb795309ed329d1168a019c371ddb823be"
+    ]
+  },
+  {
+    "scenario": "AC07-16",
+    "revision": "4c2f49df69486b27770287e49fcc69e04334f53a0376a62f57d76c3b6a79db4d",
+    "contract": "C07-08",
+    "observer": "Replay and substituted input do not multiply effects",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_next_day_retry_recovers_stopped_watch_without_reinterpreting_today",
+    "function_sha256": "41ebfddeaac5e455083f96b3e012ee626d75eb4ff3537038e1be2c3038a53222",
+    "expression": "await counts(s) == (1, 0, 0)",
+    "variants": 1,
+    "parameters": [
+      "24636507f074a92d1588d02d472846fb795309ed329d1168a019c371ddb823be"
+    ]
+  },
+  {
+    "scenario": "AC07-16",
+    "revision": "4c2f49df69486b27770287e49fcc69e04334f53a0376a62f57d76c3b6a79db4d",
+    "contract": "C07-08",
+    "observer": "Replay and substituted input do not multiply effects",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_next_day_retry_recovers_stopped_watch_without_reinterpreting_today",
+    "function_sha256": "41ebfddeaac5e455083f96b3e012ee626d75eb4ff3537038e1be2c3038a53222",
+    "expression": "await db.scalar(select(func.count()).select_from(Turn).where(Turn.request_ref == q.request)) == 1",
+    "variants": 1,
+    "parameters": [
+      "24636507f074a92d1588d02d472846fb795309ed329d1168a019c371ddb823be"
+    ]
+  }
+]

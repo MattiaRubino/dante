@@ -297,15 +297,29 @@ def test_well_formed_words_cannot_change_meaning_or_grant_authority(case: str) -
         case _:
             assert case == "root"
     t = intake(text)
-    with pytest.raises(ProposalError):
+    with pytest.raises(ProposalError) as failure:
         partition(t, SCOPE, propose(t, json.dumps(doc) + ("{}" if case == "root" else "")))
+    expected = {
+        "swapped": "semantic_coverage",
+        "wrong_scope": "semantic_coverage",
+        "duplicate": "cardinality",
+        "invented": "source",
+        "absent": "semantic_coverage",
+        "approved": "additional_property_forbidden",
+        "version": "enum_mismatch",
+        "null": "type_mismatch",
+        "unresolved": "semantic_coverage",
+        "repeated": "source",
+        "root": "invalid_json",
+    }
+    assert failure.value.args == (expected[case],)
 
 
 @pytest.mark.parametrize("terminal", [x for x in Terminal if x != Terminal.COMPLETE])
 def test_unfinished_mixed_and_denied_outputs_are_distinct(terminal: Terminal) -> None:
     t = intake(TEXT)
     view = prepare_view(t, Profile.AVAILABILITY, uuid4(), LIMITS, allowed=True)
-    with pytest.raises(ProposalError, match=terminal.value):
+    with pytest.raises(ProposalError, match=terminal.value) as failed:
         interpret(
             view,
             Answer(view.binding, terminal, QUERY.encode()),
@@ -313,6 +327,7 @@ def test_unfinished_mixed_and_denied_outputs_are_distinct(terminal: Terminal) ->
             elapsed_ms=1,
             allowed=True,
         )
+    assert failed.value.args == (terminal.value,)
 
 
 def test_interpretation_checks_exposure_budget_composition_and_revision() -> None:
@@ -322,7 +337,7 @@ def test_interpretation_checks_exposure_budget_composition_and_revision() -> Non
     view = prepare_view(t, Profile.AVAILABILITY, uuid4(), LIMITS, allowed=True)
     assert str(t.owner).encode() not in view.wire
     assert b"Non spostare" in view.wire
-    with pytest.raises(ProposalError, match="input_budget"):
+    with pytest.raises(ProposalError, match="input_budget") as over_budget:
         prepare_view(
             t,
             Profile.AVAILABILITY,
@@ -330,6 +345,7 @@ def test_interpretation_checks_exposure_budget_composition_and_revision() -> Non
             replace(LIMITS, capacity=len(view.wire) + 549),
             allowed=True,
         )
+    assert over_budget.value.args == ("input_budget",)
     answer = Answer(view.binding, Terminal.COMPLETE, QUERY.encode())
     for item, access, elapsed, reason in (
         (answer, False, 1, "stale"),
@@ -337,8 +353,9 @@ def test_interpretation_checks_exposure_budget_composition_and_revision() -> Non
         (replace(answer, binding=replace(view.binding, attempt=uuid4())), True, 1, "stale"),
         (replace(answer, content=b" " * 4097), True, 1, "bytes"),
     ):
-        with pytest.raises(ProposalError, match=reason):
+        with pytest.raises(ProposalError, match=reason) as rejected:
             interpret(view, item, current=t, elapsed_ms=elapsed, allowed=access)
+        assert rejected.value.args == (reason,)
     with pytest.raises(ProposalError, match="stale"):
         interpret(view, answer, current=replace(t, revision=2), elapsed_ms=1, allowed=True)
 
@@ -4106,3 +4123,18 @@ def test_declared_comparison_does_not_infer_calendar_authority(locale: str, cloc
                 assert restricted(mixed), extra
                 assert not build(mixed)
             assert restricted(replace(intake(f"Ho solo {clock}? {instruction}"), locale=locale))
+
+
+@pytest.mark.parametrize("role_key", ['"role"', r'"r\u006fle"'])
+@pytest.mark.parametrize("insert_first", [False, True])
+def test_duplicate_role_cannot_be_resolved_by_property_order(
+    role_key: str, insert_first: bool
+) -> None:
+    original = '"role": "ask"'
+    competing = f'{role_key}: "other"'
+    fields = (competing, original) if insert_first else (original, competing)
+    payload = QUERY.replace(original, ", ".join(fields), 1)
+    assert payload != QUERY
+    with pytest.raises(ProposalError, match="invalid_json") as failure:
+        propose(intake(TEXT), payload)
+    assert failure.value.args == ("invalid_json",)

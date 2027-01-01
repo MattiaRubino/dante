@@ -6128,6 +6128,12 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 - **Controllo aggiuntivo.** Dal 14 gennaio 2027 alle 11 UTC in Europe/Rome, per ogni intero da 1 a 1440 in entrambe le lingue ruotare le sei permutazioni fra verbo di ricerca, minuti e settimana corrente. Ripetere con una restrizione serale IT o un’eccezione di giorno EN. Verificati 2880 casi positivi e 2880 esclusioni su `home_plan` per l’ingresso positivo, `partition`, `build` e `restricted` per entrambi. Mediana su sette serie da 250 chiamate a `home_plan` con sorgente preparata da 1440 minuti, 103,32 µs IT e 111,16 µs EN. Esclusi I/O e database.
 - **Stato a quella revisione.** Per AC12-01 e C12-03 vedere il successivo [obiettivo settimanale](#obiettivo-settimana). Nessuna decisione implicita su attività o totale personale in assenza di riferimento. Tappa 3 a 162/179, insieme 634/906. E2E e B14 non eseguiti.
 
+<a id="riscontri-regia"></a>
+
+### Tappa 5 · Regia del turno, comprensione e continuità
+
+**Piano su `aa5d0e44b` pulito.** C25-01 e C25-02, G30. Per [AC06–07](../../architecture/ai/43-low-level-design/06-07-accettazione.md) verificare separatamente tutte le coppie del 44 su backend. Il permesso dipende dall’origine e dalla clausola corrente. Citare, negare o rettificare una richiesta non abilita altri effetti. L’ordine delle parti non può cambiare durata, termine o divieti. Un errore nel documento, nella provenienza o nell’esito terminale deve essere distinguibile da un rifiuto generico. Legare i casi negativi al codice osservato nella [prova del contratto](../../../apps/backend/tests/unit/modules/intelligence/test_interpretation_contract.py). Controllare anche effetti intermedi, persistenza, ripetizioni, autorità e scadenza con PostgreSQL temporaneo. Per le varianti sintetiche del dialogo verificare solo lo smistamento e gli effetti locali. Restano separati il giudizio sulle risposte libere, il browser e B14.
+
 <a id="riscontri-decisioni"></a>
 
 ### Tappa 5 · Asserzioni sulle decisioni e sui loro effetti
