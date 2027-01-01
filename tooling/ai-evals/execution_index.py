@@ -15,6 +15,7 @@ from dataclasses import asdict, dataclass
 from hashlib import sha256
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import pytest
 from acceptance_catalog import ROOT, Scenario, analyse, load_sources
@@ -318,11 +319,28 @@ def inventories(
     return {prefix: tuple(group) for prefix, group in groups.items()}
 
 
+def _timings_valid(values: object) -> bool:
+    return (
+        isinstance(values, list)
+        and len(values) == 3
+        and all(type(value) is int and value >= 0 for value in values)
+    )
+
+
+def _sequence(run: str, records: list[dict[str, Any]]) -> str:
+    """Bind the runner's phase measurements to parameter identity and execution order."""
+    return fingerprint(
+        [run, sorted((r["position"], r["parameter_sha256"], r["phase_ns"]) for r in records)]
+    )
+
+
 class Observation:
     """Track setup, call and teardown separately for each concrete pytest parameter."""
 
-    def __init__(self, selection: tuple[Witness, ...]) -> None:
+    def __init__(self, selection: tuple[Witness, ...], *, run: str | None = None) -> None:
         self.selection = selection
+        self.run = run or uuid4().hex
+        self.phase_ns: dict[str, list[int]] = defaultdict(list)
         self.lookup: dict[str, list[tuple[str, int]]] = defaultdict(list)
         for w in selection:
             identity = fingerprint(asdict(w))
@@ -368,6 +386,7 @@ class Observation:
             self.lines[item.nodeid] = set(trace.get_data().lines(str(item.path)) or ())
 
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
+        self.phase_ns[report.nodeid].append(round(report.duration * 1_000_000_000))
         self.phases[report.nodeid].append(
             (report.when, "xfail" if hasattr(report, "wasxfail") else report.outcome)
         )
@@ -378,7 +397,10 @@ class Observation:
             and self.complete()
             and self.phases.keys() == self.nodes.keys() == self.lines.keys()
         )
-        records = []
+        records: list[dict[str, Any]] = []
+        # Setup reports arrive in actual execution order, which can differ from collection.
+        positions = {node: i for i, node in enumerate(self.phases)}
+        ok &= self.phase_ns.keys() == self.phases.keys()
         expected = [(phase, "passed") for phase in ("setup", "call", "teardown")]
         for node in self.nodes:
             parameter = fingerprint(node)
@@ -390,10 +412,20 @@ class Observation:
                 ok &= line in executed
             ok &= bool(observed)
             ok &= phases == expected
+            durations = self.phase_ns.get(node, [])
+            ok &= _timings_valid(durations)
             records.append(
-                {"parameter_sha256": parameter, "phases": phases, "observations": observed}
+                {
+                    "parameter_sha256": parameter,
+                    "phases": phases,
+                    "observations": observed,
+                    "position": positions.get(node, -1),
+                    "phase_ns": durations.copy(),
+                }
             )
         return {
+            "run": self.run,
+            "sequence_sha256": _sequence(self.run, records),
             "complete": ok,
             "exit_code": int(exit_code),
             "inventory": [asdict(w) for w in self.selection],
@@ -410,14 +442,17 @@ class Observation:
         reports = {}
         complete = self.complete() and self.phases.keys() == self.nodes.keys() == self.lines.keys()
         for prefix, group in parts.items():
-            view = Observation(tuple(group))
+            view = Observation(tuple(group), run=self.run)
             for node, target in self.nodes.items():
                 if fingerprint(node) in view.lookup:
                     view.nodes[node] = target
                     if node in self.lines:
                         view.lines[node] = self.lines[node]
-                    if node in self.phases:
-                        view.phases[node] = self.phases[node]
+            for node, phases in self.phases.items():
+                if node in view.nodes:
+                    view.phases[node] = phases
+                    if node in self.phase_ns:
+                        view.phase_ns[node] = self.phase_ns[node]
             reports[prefix] = view.report(exit_code)
             complete &= reports[prefix]["complete"]
         if not complete:
@@ -464,16 +499,30 @@ def review_reports(
         attempts = report.get("attempts")
         if not isinstance(attempts, list) or len(attempts) != len(by_parameter):
             return False
+        run = report.get("run")
+        if not isinstance(run, str) or not re.fullmatch(r"[a-f0-9]{32}", run):
+            return False
+        remaining_positions = set(range(len(attempts)))
         for attempt in attempts:
             if not isinstance(attempt, dict) or not isinstance(
                 attempt.get("parameter_sha256"), str
             ):
                 return False
+            position = attempt.get("position")
+            if (
+                type(position) is not int
+                or position not in remaining_positions
+                or not _timings_valid(attempt.get("phase_ns"))
+            ):
+                return False
+            remaining_positions.remove(position)
             parameter = attempt["parameter_sha256"]
             hits = by_parameter.pop(parameter, None)
             if not hits or fingerprint(attempt) != fingerprint(
                 {
                     "parameter_sha256": parameter,
+                    "position": position,
+                    "phase_ns": attempt["phase_ns"],
                     "phases": [[phase, "passed"] for phase in ("setup", "call", "teardown")],
                     "observations": hits,
                 }
@@ -483,6 +532,8 @@ def review_reports(
         if fingerprint(header) != fingerprint(
             {
                 "group": group,
+                "run": run,
+                "sequence_sha256": _sequence(run, attempts),
                 "catalog": catalog,
                 "dirty": False,
                 "revision": commit,

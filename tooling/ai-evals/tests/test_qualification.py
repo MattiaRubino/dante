@@ -7,7 +7,7 @@ import sys
 from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import pytest
 
@@ -568,6 +568,7 @@ def test_one_parameter_cannot_supply_another_parameters_witness() -> None:
     for name in ("left", "right"):
         observer.nodes[name] = witness.link.target
         observer.phases[name] = success
+        observer.phase_ns[name] = [20, 120, 10]
         observer.lines[name] = {witness.line}
         assert observer.report(0)["complete"] is (name == "right")
     observer.nodes["unexpected"] = observer.nodes.pop("left")
@@ -694,6 +695,7 @@ def test_catalog_review_reconstructs_parameter_hits_and_rejects_mixed_evidence(
         for name in names:
             observer.nodes[name] = w.link.target
             observer.phases[name] = [(phase, "passed") for phase in ("setup", "call", "teardown")]
+            observer.phase_ns[name] = [20, 120, 10]
             observer.lines[name] = {w.line}
         report = observer.report(0)
         report.update(
@@ -713,6 +715,27 @@ def test_catalog_review_reconstructs_parameter_hits_and_rejects_mixed_evidence(
 
     reports[0]["attempts"].reverse()
     assert accepted(reports[::-1])
+    assert reports[0]["run"] != reports[1]["run"]
+    for field, altered in (
+        ("position", False),
+        ("position", -1),
+        ("position", 0),
+        ("position", 2),
+        ("phase_ns", []),
+        ("phase_ns", [True, 120, 10]),
+        ("phase_ns", [-1, 5, 3]),
+        ("phase_ns", [20, 121, 10]),
+    ):
+        changed = deepcopy(reports)
+        changed[0]["attempts"][0][field] = altered
+        assert not accepted(changed)
+    changed = deepcopy(reports)
+    changed[0]["run"] = changed[1]["run"]
+    assert not accepted(changed)
+    changed = deepcopy(reports)
+    for item in changed[0]["attempts"]:
+        item["position"] = 1 - item["position"]
+    assert not accepted(changed)
     relabeled = [dict(report, catalog="AC23") for report in reports]
     assert not ix.review_reports(relabeled, "AC23", tuple(witnesses), (commit, False))
     assert not ix.review_reports([], "AC23", tuple(witnesses), (commit, False))
@@ -826,6 +849,7 @@ def test_conditional_assertions_require_the_exact_branch_and_common_obligations(
     for name, w in zip(nodes, witnesses[1:], strict=True):
         observer.nodes[name] = w.link.target
         observer.phases[name] = [(phase, "passed") for phase in ("setup", "call", "teardown")]
+        observer.phase_ns[name] = [0, 120, 10]
         observer.lines[name] = {shared.line, w.line}
     report = observer.report(0)
     assert report["complete"]
@@ -866,12 +890,18 @@ def test_catalog_batch_reuses_only_identical_parameters_and_requires_every_obser
     unique = replace(other, link=replace(other.link, parameters=(ix.fingerprint("unique"),)))
     probe = ix.Observation((first, second, unique))
     probe.nodes = {"shared": first.link.target, "unique": unique.link.target}
-    for node in probe.nodes:
+    for node in reversed(probe.nodes):
+        probe.phase_ns[node] = [1, 2, 3] if node == "shared" else [4, 5, 6]
         probe.phases[node] = [(phase, "passed") for phase in ("setup", "call", "teardown")]
     probe.lines = {"shared": {first.line, second.line}, "unique": {unique.line}}
     parts = probe.reports(0)
     assert list(parts) == ["AC11", "AC12"]
     assert [len(r["attempts"]) for r in parts.values()] == [1, 2]
+    assert parts["AC11"]["run"] == parts["AC12"]["run"] == probe.run
+    assert parts["AC11"]["attempts"][0]["position"] == 0
+    shared, other_attempt = parts["AC12"]["attempts"]
+    assert (shared["position"], shared["phase_ns"]) == (1, [1, 2, 3])
+    assert (other_attempt["position"], other_attempt["phase_ns"]) == (0, [4, 5, 6])
     for prefix, group in (("AC11", (first,)), ("AC12", (second, unique))):
         report = parts[prefix]
         report.update(
@@ -918,3 +948,37 @@ def test_offline_selection_is_exact_and_cannot_enable_paid_probes(
         out.write_text(json.dumps({**data, "selectors": invalid}), encoding="utf-8")
         with pytest.raises(ValueError, match="selector"):
             ix.declarations("AC18")
+
+
+def test_attempt_time_is_from_pytest_and_cannot_be_borrowed_from_another_phase() -> None:
+    import execution_index as ix
+
+    w = next(w for w in ix.inventory() if w.link.variants == 1)
+    w = replace(w, link=replace(w.link, parameters=(ix.fingerprint("case"),)))
+    probe = ix.Observation((w,))
+    probe.nodes["case"] = w.link.target
+    probe.lines["case"] = {w.line}
+    samples: tuple[tuple[Literal["setup", "call", "teardown"], float], ...] = (
+        ("setup", 0.125),
+        ("call", 0.25),
+        ("teardown", 0.0),
+    )
+    for phase, duration in samples:
+        probe.pytest_runtest_logreport(
+            pytest.TestReport(
+                nodeid="case",
+                location=("synthetic", 0, "test"),
+                keywords={},
+                outcome="passed",
+                longrepr=None,
+                when=phase,
+                duration=duration,
+            )
+        )
+    snapshot = probe.report(0)
+    assert snapshot["complete"]
+    durations = snapshot["attempts"][0]["phase_ns"]
+    assert durations == [125_000_000, 250_000_000, 0]
+    probe.phase_ns["case"].pop()
+    assert not probe.report(0)["complete"]
+    assert len(durations) == 3
