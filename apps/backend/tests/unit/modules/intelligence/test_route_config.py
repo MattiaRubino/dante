@@ -13,7 +13,11 @@ from dante.modules.intelligence.contracts.route_config import (
     RouteConfigSnapshot,
     RouteTargetState,
 )
-from dante.modules.intelligence.route_config import RouteConfigLoadError, load_route_config
+from dante.modules.intelligence.route_config import (
+    RouteConfigLoadError,
+    load_route_config,
+    parse_route_config,
+)
 
 _BACKEND_ROOT = Path(__file__).resolve().parents[4]
 _REVISIONS_ROOT = _BACKEND_ROOT / "config" / "intelligence" / "revisions"
@@ -167,8 +171,15 @@ def test_loader_rejects_duplicate_json_keys(tmp_path: Path) -> None:
     )
     path.write_text(duplicate, encoding="utf-8")
 
-    with pytest.raises(RouteConfigLoadError, match="duplicate JSON key"):
+    with pytest.raises(RouteConfigLoadError, match="duplicate JSON key") as from_file:
         load_route_config(root, "test-v1")
+    with pytest.raises(RouteConfigLoadError, match="duplicate JSON key") as from_bytes:
+        parse_route_config(path.read_bytes(), "test-v1")
+    assert (
+        str(from_file.value)
+        == str(from_bytes.value)
+        == "duplicate JSON key is forbidden: schema_version"
+    )
 
 
 def test_loader_rejects_unknown_behavior_fields(tmp_path: Path) -> None:
@@ -206,8 +217,6 @@ def test_snapshot_rejects_identity_not_bound_to_artifact_bytes() -> None:
 
 @pytest.mark.parametrize("version", [True, False])
 def test_file_and_packaged_routes_reject_boolean_revisions(version: bool, tmp_path: Path) -> None:
-    from dante.modules.intelligence.route_config import parse_route_config
-
     revisions = tuple(_REVISIONS_ROOT.glob("*.json"))
     assert revisions
     for artifact in revisions:
@@ -215,7 +224,8 @@ def test_file_and_packaged_routes_reject_boolean_revisions(version: bool, tmp_pa
         doc = json.loads(snapshot.artifact_bytes)
         doc["schema_version"] = version
         path = _write_artifact(tmp_path, artifact.stem, doc)
-        with pytest.raises(RouteConfigLoadError, match="must be an integer"):
+        with pytest.raises(RouteConfigLoadError, match="must be an integer") as from_file:
             load_route_config(tmp_path, artifact.stem)
-        with pytest.raises(RouteConfigLoadError, match="must be an integer"):
+        with pytest.raises(RouteConfigLoadError, match="must be an integer") as from_bytes:
             parse_route_config(path.read_bytes(), artifact.stem)
+        assert str(from_file.value) == str(from_bytes.value) == "schema_version must be an integer"

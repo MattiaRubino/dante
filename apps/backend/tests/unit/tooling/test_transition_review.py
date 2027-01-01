@@ -56,7 +56,8 @@ def test_first_incompatible_fact_is_a_one_way_boundary_even_on_binary_failure() 
     forward = tr.Review(response="forward_only", retirement="reader_review")
     assert check(pair) == forward
     inventory["first_incompatible_write"] = 20
-    assert check(pair) == forward
+    confirmed_boundary = check(pair)
+    assert confirmed_boundary == forward
     for erased in (None, 19, 21):
         live["first_incompatible_write"] = erased
         assert check(pair) == tr.HOLD
@@ -85,7 +86,8 @@ def test_no_idle_period_discharges_a_dependency_in_any_family(family: str) -> No
     live["actual"][family].append(pending)
     for doc in pair:
         doc["cut"]["observed_at"] = NOW - 365 * 86400
-    assert check(pair) == tr.HOLD
+    unresolved = check(pair)
+    assert unresolved == tr.HOLD
     pending.update(state="transferred", target="c" * 64, proof="d" * 64, reader=1)
     assert check(pair) == READY
     pending.update(target=dependency["identity"])
@@ -232,7 +234,8 @@ def test_each_reachable_version_requires_a_lossless_round_trip(loss: str) -> Non
     for report in live["compatibility"]:
         key = loss + "_preserved"
         report[key] = False
-        assert check(pair) == tr.HOLD
+        rejected = check(pair)
+        assert rejected == tr.HOLD
         report[key] = True
     for key in ("producer", "consumer", "contract", "proof"):
         report = live["compatibility"][0]

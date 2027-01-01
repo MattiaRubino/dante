@@ -6146,6 +6146,12 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 
 **Prima del codice su `2c1fc6319`.** G26, C26-07. Vincolare il controllo locale a una sola prova immutabile. Escludere selezioni in mancanza di un riscontro valido, conservare lo stop nonostante aggiornamenti favorevoli tardivi o concorrenti, distinguere copertura insufficiente e perdita del controllo. Provare le due lingue, la scadenza esclusa anche se nessuno consulta lo stato, ripetizioni, conflitti, arresto durante la selezione e perdita di controllo su una sola prova. Il riesame non abilita nuove chiamate, traffico parallelo o distribuzioni.
 
+<a id="riscontri-ac26"></a>
+
+### Tappa 5 · Asserzioni osservate per AC26
+
+**Prima della modifica su `47b014c49`.** G30, C25-01/02. Aggiungere una selezione esplicita per AC26 conservando il comportamento predefinito di AC25. Verificare che un catalogo mancante, scambiato o parziale non possa attestare l'altro. Osservare i rifiuti di configurazione sia da file sia da byte e le asserzioni di compatibilità in ogni variante concreta, inclusi i percorsi PostgreSQL. Il conteggio di scenari collegati resta distinto dalla qualifica operativa.
+
 <a id="verifica-obblighi"></a>
 
 ### Tappa 5 · Evidenza eseguibile e valutazione dei percorsi

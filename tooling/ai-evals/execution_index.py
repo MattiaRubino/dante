@@ -1,4 +1,4 @@
-"""Offline assertion-level witnesses. Run only the reviewed AC25 selection, never a release gate."""
+"""Offline assertion-level witnesses. Run only a reviewed catalog selection, never a release gate."""
 
 from __future__ import annotations
 
@@ -20,7 +20,10 @@ from dante_eval_core import unique_object
 from qualification import fingerprint
 
 PROJECT = ROOT.parent
-MANIFEST = Path(__file__).with_name("ac25_assertions.json")
+MANIFESTS = {
+    "AC25": Path(__file__).with_name("ac25_assertions.json"),
+    "AC26": Path(__file__).with_name("ac26_assertions.json"),
+}
 REGISTRY = ROOT / "development/test-case-registry.json"
 GROUPS = {"lab": "tooling/ai-evals/tests/", "backend": "apps/backend/tests/"}
 
@@ -51,9 +54,12 @@ class Witness:
     owner: str
 
 
-def declarations() -> tuple[Link, ...]:
+def declarations(prefix: str = "AC25") -> tuple[Link, ...]:
+    if prefix not in MANIFESTS:
+        raise ValueError("unknown catalog")
     return tuple(
-        Link(**r) for r in json.loads(MANIFEST.read_bytes(), object_pairs_hook=unique_object)
+        Link(**r)
+        for r in json.loads(MANIFESTS[prefix].read_bytes(), object_pairs_hook=unique_object)
     )
 
 
@@ -125,17 +131,17 @@ def resolve(
     return tuple(result)
 
 
-def inventory() -> tuple[Witness, ...]:
+def inventory(prefix: str = "AC25") -> tuple[Witness, ...]:
     cases = analyse(*load_sources())
-    links = declarations()
+    links = declarations(prefix)
     expected = {
         (c.identity, k)
         for c in cases.values()
-        if c.identity.startswith("AC25-")
+        if c.identity.startswith(prefix + "-")
         for k in c.contracts
     }
-    if {(l.scenario, l.contract) for l in links} != expected:
-        raise ValueError("incomplete AC25 inventory")
+    if not expected or {(l.scenario, l.contract) for l in links} != expected:
+        raise ValueError(f"incomplete {prefix} inventory")
     return resolve(links, cases, json.loads(REGISTRY.read_bytes())["tests"])
 
 
@@ -227,9 +233,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("group", choices=GROUPS)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--catalog", choices=MANIFESTS, default="AC25")
     args = parser.parse_args()
     before = revision()
-    witnesses = inventory()
+    witnesses = inventory(args.catalog)
     selected = tuple(w for w in witnesses if w.link.path.startswith(GROUPS[args.group]))
     targets = sorted({str(PROJECT / w.link.path) + "::" + w.link.function for w in selected})
     if not targets:
@@ -240,12 +247,13 @@ def main() -> int:
         report = probe.report(code)
         report.update(
             group=args.group,
+            catalog=args.catalog,
             revision=before[0],
             dirty=before[1],
             python=sys.version,
             pytest=pytest.__version__,
         )
-        if inventory() != witnesses or before != revision():
+        if inventory(args.catalog) != witnesses or before != revision():
             report.update(complete=False, changed=True)
         json.dump(report, file, indent=2, sort_keys=True)
     return 0 if report["complete"] else 1

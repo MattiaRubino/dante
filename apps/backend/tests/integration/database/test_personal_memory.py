@@ -14230,6 +14230,7 @@ async def test_quarantined_branch_requires_stable_search_generation(
             await verify_restored_branch(
                 replica.session_factory, s.ctx, client, independent=latest, epoch=8, attest=live
             )
+        assert await _original_checkpoint(s) == latest
 
 
 async def test_weekly_source_reads_are_bounded_and_each_derived_clause_is_checked(

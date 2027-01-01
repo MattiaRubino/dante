@@ -636,3 +636,29 @@ def test_blind_calibration_keeps_disagreements_and_critical_misses_local() -> No
         replace(correct, forward=1)  # type: ignore[arg-type]
     with pytest.raises(ValueError):
         replace(it, language=" ")
+
+
+def test_catalog_witnesses_are_complete_and_cannot_cross_groups(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import execution_index as ix
+
+    original = ix.inventory()
+    assert original == ix.inventory("AC25")
+    witnesses = ix.inventory("AC26")
+    assert {w.link.scenario for w in witnesses} == {f"AC26-{n:02}" for n in range(1, 21)}
+    assert len({w.link.target for w in witnesses}) < len(witnesses)
+    assert all(w.link.path.startswith(ix.GROUPS["backend"]) for w in witnesses)
+    with pytest.raises(ValueError, match="unknown catalog"):
+        ix.inventory("AC")
+    source = json.loads(ix.MANIFESTS["AC26"].read_bytes())
+    monkeypatch.setitem(ix.MANIFESTS, "AC26", ix.MANIFESTS["AC25"])
+    with pytest.raises(ValueError, match="incomplete AC26"):
+        ix.inventory("AC26")
+    partial = tmp_path / "partial.json"
+    monkeypatch.setitem(ix.MANIFESTS, "AC26", partial)
+    for subset in ([], [r for r in source if r["scenario"] != "AC26-01"]):
+        partial.write_text(json.dumps(subset), encoding="utf-8")
+        with pytest.raises(ValueError, match="incomplete AC26"):
+            ix.inventory("AC26")
+    assert ix.inventory() == original

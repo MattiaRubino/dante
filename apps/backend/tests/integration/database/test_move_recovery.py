@@ -965,7 +965,8 @@ async def test_mixed_receipt_cutover_rechecks_batches_and_fences_old_reader(
     assert compare(observed) == tr.Review(response="forward_only", retirement="reader_review")
     omitted = commitments.pop()
     last = deps["active"].pop()
-    assert compare(observed) == tr.HOLD
+    without_notice = compare(observed)
+    assert without_notice == tr.HOLD
     commitments.append(dict(omitted, binding="0" * 64))
     deps["active"].append(last)
     assert compare(observed) == tr.HOLD

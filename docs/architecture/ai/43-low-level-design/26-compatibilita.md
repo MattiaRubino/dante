@@ -105,6 +105,8 @@ Caso guida ispirato alla distinzione Notion fra database e sorgenti dati. Se un 
 
 Un modello dismesso o un cambio di regione richiede rivalutazione H18/H20/H22/H25. Se la composizione precedente scade fra autorizzazione e invio, verificare l’esistenza di un sostituto già qualificato e coperto dalle stesse condizioni prima di ogni nuova uscita. Se la prima uscita può essere avvenuta si applica prima H24. Senza sostituto sicuro resta disponibile il percorso nativo indipendente.
 
+**Applicazione locale.** Il [catalogo dei connettori](../../../workstreams/44-implementation-plan/registro.md#scadenze-connettori) associa al profilo esatto due termini esclusivi. Dopo il primo non si avviano altri invii. Fino al secondo si può ancora ricevere un riscontro autorizzato dell’operazione originale. La persistenza delle prove precedenti non prolunga nessuno dei due termini.
+
 <a id="c26-07"></a>
 
 ## C26-07 · Distribuzione progressiva
@@ -126,6 +128,8 @@ Un modello dismesso o un cambio di regione richiede rivalutazione H18/H20/H22/H2
 
 **Verifica sul candidato.** Il [controllo locale](../../../workstreams/44-implementation-plan/transizione.md#controllo-rientro) distingue rientro del binario e riesame dei lettori. Le [prove del passaggio](../../../workstreams/44-implementation-plan/registro.md#passaggio-versione) distinguono osservazione inerte, assegnazione, seguito già dovuto e riconciliazione economica. L’osservatore riceve solo dati dal processo isolato. L’isolamento del processo e l’attualità delle prove di esercizio restano da verificare nella distribuzione.
 
+**Applicazione locale.** Il [controllo del gruppo](../../../workstreams/44-implementation-plan/registro.md#stop-coorte) arresta la singola prova anche in caso di esito avverso tardivo. Non sostituisce un’autorità distribuita.
+
 <a id="c26-08"></a>
 
 ## C26-08 · Dismissione verificabile
@@ -135,3 +139,5 @@ Il registro di uscita elenca produttori e consumatori residui, versioni minime, 
 Ritirare prima la possibilità di scrivere, quindi credenziali e destinazioni inutili, infine i lettori non più necessari. Una credenziale che consente invio non va mantenuta per la sola possibilità di leggere una ricevuta. Prevedere se possibile accesso separato di riconciliazione. Eliminare proiezioni, copie di confronto e autorizzazioni temporanee secondo H19–20. Conservare il minimo per spiegare decisioni, versioni e restrizioni residue.
 
 **Caso finale.** Vecchio client con vista V1, e1 già concluso, e2 ancora dovuto, chat ritirata, nuovo modello e nuovo indice. Il client può riconoscere il risultato della propria conferma se ancora autorizzato. La nuova generazione dell’indice non reintroduce la chat. Il nuovo modello non rilegge il sabato. Il solo responsabile assegnato a e2 usa la prova minima dell’operazione e il mandato originale ancora valido. La vecchia risposta economica aggiorna esclusivamente il tentativo relativo. Una seconda card non si giustifica con il cambio di versione.
+
+**Applicazione locale.** Il [censimento delle ricevute](../../../workstreams/44-implementation-plan/registro.md#censimento-seguito) vincola il seguito a ogni partizione letta. L’accordo fra i due inventari non basta se entrambi omettono un avviso pendente.
