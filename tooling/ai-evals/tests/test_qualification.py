@@ -683,7 +683,8 @@ def test_catalog_review_reconstructs_parameter_hits_and_rejects_mixed_evidence(
     original = ix.inventory()
     witnesses = []
     reports = []
-    for group, prefix in ix.GROUPS.items():
+    for group in ("lab", "backend"):
+        prefix = ix.GROUPS[group]
         w = next(w for w in original if w.link.path.startswith(prefix))
         names = [group + suffix for suffix in ("-a", "-b")]
         pins = tuple(sorted(ix.fingerprint(n) for n in names))
@@ -712,6 +713,9 @@ def test_catalog_review_reconstructs_parameter_hits_and_rejects_mixed_evidence(
 
     reports[0]["attempts"].reverse()
     assert accepted(reports[::-1])
+    relabeled = [dict(report, catalog="AC23") for report in reports]
+    assert not ix.review_reports(relabeled, "AC23", tuple(witnesses), (commit, False))
+    assert not ix.review_reports([], "AC23", tuple(witnesses), (commit, False))
     assert not accepted(reports[:1])
     assert not accepted([reports[0], reports[0]])
     assert not ix.review_reports(reports, "AC25", tuple(witnesses), (commit, True))
@@ -738,3 +742,40 @@ def test_catalog_review_reconstructs_parameter_hits_and_rejects_mixed_evidence(
     path.write_text('{"complete":false,"complete":true}', encoding="utf-8")
     with pytest.raises(ValueError):
         ix.read_report(path)
+
+
+@pytest.mark.parametrize(
+    ("prefix", "groups"), [("AC23", {"backend", "observability"}), ("AC24", {"backend"})]
+)
+def test_diagnostics_and_recovery_require_their_own_assertion_scope(
+    prefix: str, groups: set[str]
+) -> None:
+    import execution_index as ix
+    from acceptance_catalog import analyse, load_sources
+
+    witnesses = ix.inventory(prefix)
+    assert {w.link.scenario for w in witnesses} == {f"{prefix}-{n:02}" for n in range(1, 21)}
+    assert {
+        g for g, path in ix.GROUPS.items() if any(w.link.path.startswith(path) for w in witnesses)
+    } == groups
+    cases = analyse(*load_sources())
+    registry = json.loads(ix.REGISTRY.read_bytes())["tests"]
+    wrong: tuple[ix.Link, ...]
+    if prefix == "AC23":
+        method = next(w.link for w in witnesses if "::" in w.link.function)
+        assert method.expression.startswith("self.assertEqual(")
+        wrong = (
+            replace(method, function=method.function.split("::")[-1]),
+            replace(method, function="Other::test_unrelated"),
+        )
+    else:
+        delegated = next(w.link for w in witnesses if w.link.helper == "_exercise_cutover")
+        wrong = (
+            replace(delegated, helper=None),
+            replace(delegated, helper="_missing"),
+            replace(delegated, helper="_replay"),
+            replace(delegated, function_sha256="changed"),
+        )
+    for link in wrong:
+        with pytest.raises(ValueError):
+            ix.resolve((link,), cases, registry)

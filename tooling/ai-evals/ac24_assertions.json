@@ -1,0 +1,502 @@
+[
+  {
+    "scenario": "AC24-01",
+    "revision": "a25de2e25c1c18281fbafacc3d5564fbe592874f33822646e9f454dbddb8a501",
+    "contract": "C24-01",
+    "observer": "single publication",
+    "path": "apps/backend/tests/integration/database/test_durable_work.py",
+    "function": "test_worker_process_loss_after_publication_keeps_one_card",
+    "function_sha256": "1c183a396182ad9b87e4c8bd502d543361a5335d8d932828e7be8955cc9dddc7",
+    "expression": "(await db.scalars(select(Publication.card_ref))).all() == [initial.card]",
+    "variants": 1,
+    "parameters": [
+      "52f15b399d251479c79944cad6ccd57c6c1e0f34fccfef060451fe4d534aa2ab"
+    ]
+  },
+  {
+    "scenario": "AC24-01",
+    "revision": "a25de2e25c1c18281fbafacc3d5564fbe592874f33822646e9f454dbddb8a501",
+    "contract": "C24-01",
+    "observer": "one unit",
+    "path": "apps/backend/tests/integration/database/test_durable_work.py",
+    "function": "test_worker_process_loss_after_publication_keeps_one_card",
+    "function_sha256": "1c183a396182ad9b87e4c8bd502d543361a5335d8d932828e7be8955cc9dddc7",
+    "expression": "await db.scalar(select(Watch.units)) == 1",
+    "variants": 1,
+    "parameters": [
+      "52f15b399d251479c79944cad6ccd57c6c1e0f34fccfef060451fe4d534aa2ab"
+    ]
+  },
+  {
+    "scenario": "AC24-02",
+    "revision": "86451e618632799a98befd44d67a8abba7aa491b69a2a27a929a402732af3b54",
+    "contract": "C24-01",
+    "observer": "uncertain history",
+    "path": "apps/backend/tests/integration/database/test_watch_resumption.py",
+    "function": "test_database_ready_is_not_worker_authority_and_only_live_cuts_can_resume",
+    "function_sha256": "97a235d988bb432095fdf1b5e039eed65af46a21be9524a8cc517d4c25e53b20",
+    "expression": "refused.value.args == (reason,)",
+    "variants": 1,
+    "parameters": [
+      "7f7b8c98c2eaad6a4c2c390291913a9adbde0a5b33fac4a81d14cf4580fa59c0"
+    ]
+  },
+  {
+    "scenario": "AC24-03",
+    "revision": "d9530ba644a76d50a247deec806a1251eb016bd9070cffe581011a934e93a882",
+    "contract": "C24-02",
+    "observer": "displaced writer",
+    "path": "apps/backend/tests/integration/database/test_restore_manifest.py",
+    "function": "test_surviving_writer_cannot_commit_or_deliver_after_physical_promotion",
+    "function_sha256": "88e00fb244b0114e586100798e3cc186d9a48330f88939084c736784b1c6774e",
+    "expression": "await standby(_STANDBY_STATE) == 'f|t|t|before,replacement'",
+    "variants": 1,
+    "parameters": [
+      "2ba95c6227b618b711fe04ad37f46086f5685085687aeb1f6588328c2b0bb4c7"
+    ],
+    "helper": "_exercise_cutover"
+  },
+  {
+    "scenario": "AC24-03",
+    "revision": "d9530ba644a76d50a247deec806a1251eb016bd9070cffe581011a934e93a882",
+    "contract": "C24-02",
+    "observer": "old destination denied",
+    "path": "apps/backend/tests/integration/database/test_restore_manifest.py",
+    "function": "test_surviving_writer_cannot_commit_or_deliver_after_physical_promotion",
+    "function_sha256": "88e00fb244b0114e586100798e3cc186d9a48330f88939084c736784b1c6774e",
+    "expression": "not await fresh(old_key, b'e')",
+    "variants": 1,
+    "parameters": [
+      "2ba95c6227b618b711fe04ad37f46086f5685085687aeb1f6588328c2b0bb4c7"
+    ],
+    "helper": "_exercise_cutover"
+  },
+  {
+    "scenario": "AC24-04",
+    "revision": "aed6b83283c15dfe41d56972f220b5345945fe71c00604aa72eca81f263900ef",
+    "contract": "C24-02",
+    "observer": "isolated callback",
+    "path": "apps/backend/tests/integration/database/test_charge_recovery.py",
+    "function": "test_signed_late_callback_uses_only_the_current_quarantine",
+    "function_sha256": "637a79105b8c1db3ab2eac583eb56c125b62146ec5b822edc51987256d187ddc",
+    "expression": "turn.status == 'unknown'",
+    "variants": 1,
+    "parameters": [
+      "692b09e86f8211d7dd1726ffc1f1cd4d2b4afdbda82c404f4a23d476b97c5e23"
+    ]
+  },
+  {
+    "scenario": "AC24-04",
+    "revision": "aed6b83283c15dfe41d56972f220b5345945fe71c00604aa72eca81f263900ef",
+    "contract": "C24-02",
+    "observer": "no new admissions",
+    "path": "apps/backend/tests/integration/database/test_charge_recovery.py",
+    "function": "test_signed_late_callback_uses_only_the_current_quarantine",
+    "function_sha256": "637a79105b8c1db3ab2eac583eb56c125b62146ec5b822edc51987256d187ddc",
+    "expression": "not await ledger.affordable(db, 0)",
+    "variants": 1,
+    "parameters": [
+      "692b09e86f8211d7dd1726ffc1f1cd4d2b4afdbda82c404f4a23d476b97c5e23"
+    ]
+  },
+  {
+    "scenario": "AC24-05",
+    "revision": "e70b15eff71e816bde6f71bf27d907b6c1f8490c708140fb7c7ba1a691094570",
+    "contract": "C24-03",
+    "observer": "missing WAL",
+    "path": "apps/backend/tests/integration/database/test_restore_manifest.py",
+    "function": "test_named_replay_requires_contiguous_wal_and_preserves_delivery",
+    "function_sha256": "61871b5968732f4251158b1f7e7db4acf4bbb32e5f73cb8b21fd028f12145cb9",
+    "expression": "output == 'incomplete'",
+    "variants": 1,
+    "parameters": [
+      "a9906d055e5afcf6bc2d6763b415fbc2c24fb1d4ef687fb8d1653484f2a77416"
+    ],
+    "helper": "_replay"
+  },
+  {
+    "scenario": "AC24-05",
+    "revision": "e70b15eff71e816bde6f71bf27d907b6c1f8490c708140fb7c7ba1a691094570",
+    "contract": "C24-03",
+    "observer": "remaining gap",
+    "path": "apps/backend/tests/integration/database/test_restore_manifest.py",
+    "function": "test_named_replay_requires_contiguous_wal_and_preserves_delivery",
+    "function_sha256": "61871b5968732f4251158b1f7e7db4acf4bbb32e5f73cb8b21fd028f12145cb9",
+    "expression": "check.uncovered_bytes == target.end - (middle - 1) // size * size",
+    "variants": 1,
+    "parameters": [
+      "a9906d055e5afcf6bc2d6763b415fbc2c24fb1d4ef687fb8d1653484f2a77416"
+    ],
+    "helper": "_replay"
+  },
+  {
+    "scenario": "AC24-06",
+    "revision": "0250e06c5f068990cc6937d618e14e8c36c92259e52046b9343e54fe49b07c71",
+    "contract": "C24-03",
+    "observer": "downstream blocks",
+    "path": "apps/backend/tests/unit/platform/recovery/test_restore_manifest.py",
+    "function": "test_exact_material_or_key_loss_quarantines_all_and_only_dependent_branches",
+    "function_sha256": "54da720af8511ea360e93d8553b376f7c81abb796c328d99df50ddc01e25ba4c",
+    "expression": "result.blocked == items - {independent}",
+    "variants": 1,
+    "parameters": [
+      "8849ddf0634816b7c14b5b038084831439747e6eeb4748515007847f94279269"
+    ]
+  },
+  {
+    "scenario": "AC24-07",
+    "revision": "1b5c504af89b6766351f3eb0c67ddc8e4a7b58b03778f255f81d45e7e4ae356e",
+    "contract": "C24-04",
+    "observer": "withdrawal at restored point",
+    "path": "apps/backend/tests/integration/database/test_restore_manifest.py",
+    "function": "test_named_replay_requires_contiguous_wal_and_preserves_delivery",
+    "function_sha256": "61871b5968732f4251158b1f7e7db4acf4bbb32e5f73cb8b21fd028f12145cb9",
+    "expression": "data['withdrawn'] is (target == final)",
+    "variants": 1,
+    "parameters": [
+      "a9906d055e5afcf6bc2d6763b415fbc2c24fb1d4ef687fb8d1653484f2a77416"
+    ],
+    "helper": "_replay"
+  },
+  {
+    "scenario": "AC24-07",
+    "revision": "1b5c504af89b6766351f3eb0c67ddc8e4a7b58b03778f255f81d45e7e4ae356e",
+    "contract": "C24-04",
+    "observer": "no chat origin",
+    "path": "apps/backend/tests/integration/database/test_restore_manifest.py",
+    "function": "test_named_replay_requires_contiguous_wal_and_preserves_delivery",
+    "function_sha256": "61871b5968732f4251158b1f7e7db4acf4bbb32e5f73cb8b21fd028f12145cb9",
+    "expression": "data['origins'] == 0",
+    "variants": 1,
+    "parameters": [
+      "a9906d055e5afcf6bc2d6763b415fbc2c24fb1d4ef687fb8d1653484f2a77416"
+    ],
+    "helper": "_replay"
+  },
+  {
+    "scenario": "AC24-08",
+    "revision": "c471412fddd76c740518d4cca45ae17d830d9f48328ec7c4476cd37a9b729fe0",
+    "contract": "C24-04",
+    "observer": "withdrawal pending",
+    "path": "apps/backend/tests/integration/database/test_watch_resumption.py",
+    "function": "test_database_ready_is_not_worker_authority_and_only_live_cuts_can_resume",
+    "function_sha256": "97a235d988bb432095fdf1b5e039eed65af46a21be9524a8cc517d4c25e53b20",
+    "expression": "pending.value.args == ('withdrawal_pending',)",
+    "variants": 1,
+    "parameters": [
+      "7f7b8c98c2eaad6a4c2c390291913a9adbde0a5b33fac4a81d14cf4580fa59c0"
+    ]
+  },
+  {
+    "scenario": "AC24-09",
+    "revision": "18b37f2d8db03ea00b54e8f1b47cf24fc7583393abd9b2a0a2db4b2610eb4943",
+    "contract": "C24-04",
+    "observer": "concurrent revocation",
+    "path": "apps/backend/tests/integration/database/test_watch_resumption.py",
+    "function": "test_new_withdrawal_between_scan_and_open_fences_the_worker",
+    "function_sha256": "aa8eb33c957003251582acc81f405b878345d774d19d46f77fa0856e60305313",
+    "expression": "host.observations == 0",
+    "variants": 1,
+    "parameters": [
+      "17df1db4d6b382f172041d81dd00342ce6fbc22a5ad69dacce620a299bda4daf"
+    ]
+  },
+  {
+    "scenario": "AC24-10",
+    "revision": "d71b429e71927c30b2bdb49b742db069cc9a0e96ccaa5874977cca5b40041924",
+    "contract": "C24-04",
+    "observer": "retention horizon",
+    "path": "apps/backend/tests/integration/database/test_watch_resumption.py",
+    "function": "test_database_ready_is_not_worker_authority_and_only_live_cuts_can_resume",
+    "function_sha256": "97a235d988bb432095fdf1b5e039eed65af46a21be9524a8cc517d4c25e53b20",
+    "expression": "uncovered.value.args == ('insufficient_retention',)",
+    "variants": 1,
+    "parameters": [
+      "7f7b8c98c2eaad6a4c2c390291913a9adbde0a5b33fac4a81d14cf4580fa59c0"
+    ]
+  },
+  {
+    "scenario": "AC24-11",
+    "revision": "957face07a4b352e4ff8749b10f98aa15c38ff82c4723fb1ae3ff689830dc8f9",
+    "contract": "C24-05",
+    "observer": "same host exposure",
+    "path": "apps/backend/tests/integration/database/test_charge_recovery.py",
+    "function": "test_quarantined_copy_cannot_forget_a_later_accounts_attempt",
+    "function_sha256": "2af123fde28fea2d9a241e693635271e6c1ae3b57c3cbbafdeab56b047c68031",
+    "expression": "report.pending == report.missing == (debit.attempt,)",
+    "variants": 1,
+    "parameters": [
+      "b8aaee5ace553dcbc16c333a6ba9780369063c8ae67f48af53d5c6a1d9f48aed"
+    ]
+  },
+  {
+    "scenario": "AC24-11",
+    "revision": "957face07a4b352e4ff8749b10f98aa15c38ff82c4723fb1ae3ff689830dc8f9",
+    "contract": "C24-05",
+    "observer": "discrepancy",
+    "path": "apps/backend/tests/integration/database/test_charge_recovery.py",
+    "function": "test_quarantined_copy_cannot_forget_a_later_accounts_attempt",
+    "function_sha256": "2af123fde28fea2d9a241e693635271e6c1ae3b57c3cbbafdeab56b047c68031",
+    "expression": "not report.aligned",
+    "variants": 1,
+    "parameters": [
+      "b8aaee5ace553dcbc16c333a6ba9780369063c8ae67f48af53d5c6a1d9f48aed"
+    ]
+  },
+  {
+    "scenario": "AC24-11",
+    "revision": "957face07a4b352e4ff8749b10f98aa15c38ff82c4723fb1ae3ff689830dc8f9",
+    "contract": "C24-05",
+    "observer": "held amount",
+    "path": "apps/backend/tests/integration/database/test_charge_recovery.py",
+    "function": "test_quarantined_copy_cannot_forget_a_later_accounts_attempt",
+    "function_sha256": "2af123fde28fea2d9a241e693635271e6c1ae3b57c3cbbafdeab56b047c68031",
+    "expression": "verified.balance == Balance(confirmed=6, exposed=profile.maximum)",
+    "variants": 1,
+    "parameters": [
+      "b8aaee5ace553dcbc16c333a6ba9780369063c8ae67f48af53d5c6a1d9f48aed"
+    ]
+  },
+  {
+    "scenario": "AC24-12",
+    "revision": "9d5e73c93d6fd84f35b7d59e7ade6b105ba4c04723b2fc221c5b116256dec05c",
+    "contract": "C24-05",
+    "observer": "pre-network reservation",
+    "path": "apps/backend/tests/integration/database/test_charge_recovery.py",
+    "function": "test_committed_attempt_survives_loss_before_network_and_no_worker_replays",
+    "function_sha256": "1e8895b225cbff8650bc217cefb67d34c1f018961444d360c27a1ee31f70354c",
+    "expression": "entry.amount == Balance(exposed=entry.maximum)",
+    "variants": 2,
+    "parameters": [
+      "8eb37bc39594a22e26e64e0d06210306094e49f5bb3ffc1363838220a2b5c9cb",
+      "c1ffb3125693222bb5f759ef7af8e0e4a48ec165e5797fdef5c3bf08f94868a6"
+    ]
+  },
+  {
+    "scenario": "AC24-12",
+    "revision": "9d5e73c93d6fd84f35b7d59e7ade6b105ba4c04723b2fc221c5b116256dec05c",
+    "contract": "C24-05",
+    "observer": "exposure retained",
+    "path": "apps/backend/tests/integration/database/test_charge_recovery.py",
+    "function": "test_committed_attempt_survives_loss_before_network_and_no_worker_replays",
+    "function_sha256": "1e8895b225cbff8650bc217cefb67d34c1f018961444d360c27a1ee31f70354c",
+    "expression": "record.amount == entry.amount",
+    "variants": 2,
+    "parameters": [
+      "8eb37bc39594a22e26e64e0d06210306094e49f5bb3ffc1363838220a2b5c9cb",
+      "c1ffb3125693222bb5f759ef7af8e0e4a48ec165e5797fdef5c3bf08f94868a6"
+    ]
+  },
+  {
+    "scenario": "AC24-13",
+    "revision": "683ff87c1086b71b1dfeadca609ee365d9a57b0078ff1a4a40482c6d06f659c1",
+    "contract": "C24-05",
+    "observer": "single charge",
+    "path": "apps/backend/tests/integration/database/test_charge_recovery.py",
+    "function": "test_independent_callback_and_poll_after_expiry_share_only_the_charge",
+    "function_sha256": "b7a3f20e829074310f90ee2b0ad69eb7f665624441e75f7d732792560785d2c4",
+    "expression": "line.attempts == (receipt.attempt,)",
+    "variants": 1,
+    "parameters": [
+      "4de53e41abd50841dc259e3cb6aab2d0236a5da57a1809d3fba3ea05d0018bad"
+    ]
+  },
+  {
+    "scenario": "AC24-13",
+    "revision": "683ff87c1086b71b1dfeadca609ee365d9a57b0078ff1a4a40482c6d06f659c1",
+    "contract": "C24-05",
+    "observer": "single debit",
+    "path": "apps/backend/tests/integration/database/test_charge_recovery.py",
+    "function": "test_independent_callback_and_poll_after_expiry_share_only_the_charge",
+    "function_sha256": "b7a3f20e829074310f90ee2b0ad69eb7f665624441e75f7d732792560785d2c4",
+    "expression": "line.balance == Balance(confirmed=8)",
+    "variants": 1,
+    "parameters": [
+      "4de53e41abd50841dc259e3cb6aab2d0236a5da57a1809d3fba3ea05d0018bad"
+    ]
+  },
+  {
+    "scenario": "AC24-14",
+    "revision": "81be31dfe905d039e8324e5d22a508f039493d325c7ef38ec05913bfb78fc83e",
+    "contract": "C24-06",
+    "observer": "scoped cursor loss",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_calendar_sync_410_rebuilds_only_affected_collection",
+    "function_sha256": "21f867931e48c8cd9f0137780e649be92294e58f9a6b8dbd808c4b5a69ef3525",
+    "expression": "db.execute('SELECT activity_ref FROM dante.activity WHERE activity_ref=%s', (native,)).fetchone() == (native,)",
+    "variants": 1,
+    "parameters": [
+      "24a59e4dee60e0be177a17f7be5a7b17114607e2ad89d401db8c516d31a5afdb"
+    ]
+  },
+  {
+    "scenario": "AC24-14",
+    "revision": "81be31dfe905d039e8324e5d22a508f039493d325c7ef38ec05913bfb78fc83e",
+    "contract": "C24-06",
+    "observer": "reset cursor",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_calendar_sync_410_rebuilds_only_affected_collection",
+    "function_sha256": "21f867931e48c8cd9f0137780e649be92294e58f9a6b8dbd808c4b5a69ef3525",
+    "expression": "retry.base is None",
+    "variants": 1,
+    "parameters": [
+      "24a59e4dee60e0be177a17f7be5a7b17114607e2ad89d401db8c516d31a5afdb"
+    ]
+  },
+  {
+    "scenario": "AC24-15",
+    "revision": "393fa64a87ad9dceb3621d76692ed7504ada27f3e6fd0e19144d4c7e05a2e475",
+    "contract": "C24-06",
+    "observer": "stale authority",
+    "path": "apps/backend/tests/integration/database/test_watch_resumption.py",
+    "function": "test_offline_confirmation_cannot_migrate_into_a_reopened_history",
+    "function_sha256": "876a89bc680624d8dce7468631f46373306e37ea381830965c0e4adbc8574452",
+    "expression": "new != cached",
+    "variants": 1,
+    "parameters": [
+      "5fdb77d5f6d8b70ca39ab9b0fbe917c2d4ca70a747675bfe4715a47eec9d09e7"
+    ]
+  },
+  {
+    "scenario": "AC24-15",
+    "revision": "393fa64a87ad9dceb3621d76692ed7504ada27f3e6fd0e19144d4c7e05a2e475",
+    "contract": "C24-06",
+    "observer": "no auto approval",
+    "path": "apps/backend/tests/integration/database/test_watch_resumption.py",
+    "function": "test_offline_confirmation_cannot_migrate_into_a_reopened_history",
+    "function_sha256": "876a89bc680624d8dce7468631f46373306e37ea381830965c0e4adbc8574452",
+    "expression": "await db.scalar(select(PrivateWatchRow.watch_ref)) is None",
+    "variants": 1,
+    "parameters": [
+      "5fdb77d5f6d8b70ca39ab9b0fbe917c2d4ca70a747675bfe4715a47eec9d09e7"
+    ]
+  },
+  {
+    "scenario": "AC24-16",
+    "revision": "03ecfd06d5a1d835e32f07507dffc70387ae4b9e229e90588d00ba751b8cf00c",
+    "contract": "C24-07",
+    "observer": "saturation",
+    "path": "apps/backend/tests/integration/database/test_watch_resumption.py",
+    "function": "test_no_finite_drain_at_saturation_and_stop_still_has_capacity",
+    "function_sha256": "07237d4d1240dd308a1110b1169ec00471a47de05114721cc57dfc4abf58b83e",
+    "expression": "report.drain(ordinary_per_minute=rate, arrivals_per_minute=incoming) is None",
+    "variants": 1,
+    "parameters": [
+      "8daf103ee276c80bd4d8ffd4896494bfd06a60f8a3088317e75ab5e53c49cc95"
+    ]
+  },
+  {
+    "scenario": "AC24-16",
+    "revision": "03ecfd06d5a1d835e32f07507dffc70387ae4b9e229e90588d00ba751b8cf00c",
+    "contract": "C24-07",
+    "observer": "reserved stop",
+    "path": "apps/backend/tests/integration/database/test_watch_resumption.py",
+    "function": "test_no_finite_drain_at_saturation_and_stop_still_has_capacity",
+    "function_sha256": "07237d4d1240dd308a1110b1169ec00471a47de05114721cc57dfc4abf58b83e",
+    "expression": "(await s.submit(await s.envelope(stop), stop)).current == 'STOPPED'",
+    "variants": 1,
+    "parameters": [
+      "8daf103ee276c80bd4d8ffd4896494bfd06a60f8a3088317e75ab5e53c49cc95"
+    ]
+  },
+  {
+    "scenario": "AC24-17",
+    "revision": "92040d0221c58c5998f7130dbcac989a4c44c453be9a83be5463608c416b21cd",
+    "contract": "C24-07",
+    "observer": "expired backlog",
+    "path": "apps/backend/tests/integration/database/test_watch_resumption.py",
+    "function": "test_clock_after_restart_and_subscription_loss_never_refresh_deadlines",
+    "function_sha256": "8d6158d0e91ab4caa27fd3a9070066ec9aefe0db04a75f4c88f7c5f2343b9308",
+    "expression": "await db.scalar(select(PrivateWatchRow.state)) == 'EXPIRED'",
+    "variants": 1,
+    "parameters": [
+      "ff50a3997687ea7c8021534069f00d4ad3d19f074dfe1863189679dcd933844a"
+    ]
+  },
+  {
+    "scenario": "AC24-17",
+    "revision": "92040d0221c58c5998f7130dbcac989a4c44c453be9a83be5463608c416b21cd",
+    "contract": "C24-07",
+    "observer": "no late check",
+    "path": "apps/backend/tests/integration/database/test_watch_resumption.py",
+    "function": "test_clock_after_restart_and_subscription_loss_never_refresh_deadlines",
+    "function_sha256": "8d6158d0e91ab4caa27fd3a9070066ec9aefe0db04a75f4c88f7c5f2343b9308",
+    "expression": "host.observations == 0",
+    "variants": 1,
+    "parameters": [
+      "ff50a3997687ea7c8021534069f00d4ad3d19f074dfe1863189679dcd933844a"
+    ]
+  },
+  {
+    "scenario": "AC24-18",
+    "revision": "9a50f1d45f426cdc5684b5861c56315356ba2dbba86d7499a2086250ada49cdc",
+    "contract": "C24-08",
+    "observer": "attested move only",
+    "path": "apps/backend/tests/integration/database/test_occurrence_adoption.py",
+    "function": "test_history_gap_preserves_only_the_attested_move",
+    "function_sha256": "b3533b68cf235cb9015c5fbeeedfff4a5111becbe6ac8f449f2007bc2315a80a",
+    "expression": "historical.current is None",
+    "variants": 2,
+    "parameters": [
+      "9210af43a18a73e3b54e668ea4bbe5a35d84940063fad38a22cf9fdbac14827f",
+      "c039550df9734732a06737b792e4fe9b4dc635d032551addb49ab7f06dd00f03"
+    ]
+  },
+  {
+    "scenario": "AC24-18",
+    "revision": "9a50f1d45f426cdc5684b5861c56315356ba2dbba86d7499a2086250ada49cdc",
+    "contract": "C24-08",
+    "observer": "historical timestamp",
+    "path": "apps/backend/tests/integration/database/test_occurrence_adoption.py",
+    "function": "test_history_gap_preserves_only_the_attested_move",
+    "function_sha256": "b3533b68cf235cb9015c5fbeeedfff4a5111becbe6ac8f449f2007bc2315a80a",
+    "expression": "historical.as_of == proof.committed_at",
+    "variants": 2,
+    "parameters": [
+      "9210af43a18a73e3b54e668ea4bbe5a35d84940063fad38a22cf9fdbac14827f",
+      "c039550df9734732a06737b792e4fe9b4dc635d032551addb49ab7f06dd00f03"
+    ]
+  },
+  {
+    "scenario": "AC24-19",
+    "revision": "f6726fcbb1e6e65c807b29467346bf4a7211872614d78598d50c1ea14d6db3aa",
+    "contract": "C24-08",
+    "observer": "invoice without effect",
+    "path": "apps/backend/tests/integration/database/test_charge_recovery.py",
+    "function": "test_invoice_alone_cannot_establish_a_move_or_a_notice",
+    "function_sha256": "deae1b4293762dfe3ac90037fbaf75efc80f753ea3f02ff5a2e81cbd5fade8d5",
+    "expression": "await move_receipt.committed_move(db, account, person, s.origin.turn, invoice.attempt, invocation, include_current=True, viewer_zone='UTC') == (None, None)",
+    "variants": 1,
+    "parameters": [
+      "8892c28614f0c0dff07ee55dbf268b6715cc531d9a810659ee346e617a08c796"
+    ]
+  },
+  {
+    "scenario": "AC24-19",
+    "revision": "f6726fcbb1e6e65c807b29467346bf4a7211872614d78598d50c1ea14d6db3aa",
+    "contract": "C24-08",
+    "observer": "independent settlement",
+    "path": "apps/backend/tests/integration/database/test_charge_recovery.py",
+    "function": "test_invoice_alone_cannot_establish_a_move_or_a_notice",
+    "function_sha256": "deae1b4293762dfe3ac90037fbaf75efc80f753ea3f02ff5a2e81cbd5fade8d5",
+    "expression": "await db.scalar(select(Turn.charge)) == total",
+    "variants": 1,
+    "parameters": [
+      "8892c28614f0c0dff07ee55dbf268b6715cc531d9a810659ee346e617a08c796"
+    ]
+  },
+  {
+    "scenario": "AC24-20",
+    "revision": "5c42ea34e1a1e022d6fc523b16e9c7ce06cb210c51b1bb735fb0acd6620949a7",
+    "contract": "C24-09",
+    "observer": "worker reopening",
+    "path": "apps/backend/tests/integration/database/test_watch_resumption.py",
+    "function": "test_database_ready_is_not_worker_authority_and_only_live_cuts_can_resume",
+    "function_sha256": "97a235d988bb432095fdf1b5e039eed65af46a21be9524a8cc517d4c25e53b20",
+    "expression": "opened.worker_ready - opened.database_ready == 15 * MIN",
+    "variants": 1,
+    "parameters": [
+      "7f7b8c98c2eaad6a4c2c390291913a9adbde0a5b33fac4a81d14cf4580fa59c0"
+    ]
+  }
+]

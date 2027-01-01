@@ -6128,6 +6128,12 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 - **Controllo aggiuntivo.** Dal 14 gennaio 2027 alle 11 UTC in Europe/Rome, per ogni intero da 1 a 1440 in entrambe le lingue ruotare le sei permutazioni fra verbo di ricerca, minuti e settimana corrente. Ripetere con una restrizione serale IT o un’eccezione di giorno EN. Verificati 2880 casi positivi e 2880 esclusioni su `home_plan` per l’ingresso positivo, `partition`, `build` e `restricted` per entrambi. Mediana su sette serie da 250 chiamate a `home_plan` con sorgente preparata da 1440 minuti, 103,32 µs IT e 111,16 µs EN. Esclusi I/O e database.
 - **Stato a quella revisione.** Per AC12-01 e C12-03 vedere il successivo [obiettivo settimanale](#obiettivo-settimana). Nessuna decisione implicita su attività o totale personale in assenza di riferimento. Tappa 3 a 162/179, insieme 634/906. E2E e B14 non eseguiti.
 
+<a id="riscontri-ac23-ac24"></a>
+
+### Tappa 5 · Diagnosi e ripristino osservati per variante
+
+**Prima delle modifiche su `4d85f3d9c`.** G30, C25-01/02 con G26 e G24. Verificare i 40 scenari AC23 e AC24 dalle asserzioni esistenti, includendo il caso osservabile solo in parte AC24-11 senza cambiare il vincolo sulla custodia fuori host. Tenere separati i controlli dell’ambiente di diagnosi e quelli backend con PostgreSQL temporaneo. Per i metodi unittest e le prove fisiche delegate a una funzione dello stesso file, legare l’espressione al preciso punto di esecuzione e alla revisione del codice interessato. Respingere riferimento ambiguo, funzione estranea o modificata, gruppo mancante, scambio di rapporti e parametrizzazione alterata. Esplicitare l’intervallo iniziale delle pubblicazioni e i motivi di chiusura del lettore. Nessun contatto reale con modelli o destinazioni, nessuna promozione o riapertura di esercizio.
+
 <a id="scadenze-connettori"></a>
 
 ### Tappa 5 · Versioni dei connettori e riscontri tardivi

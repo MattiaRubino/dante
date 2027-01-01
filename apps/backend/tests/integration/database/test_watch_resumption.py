@@ -144,15 +144,18 @@ async def test_database_ready_is_not_worker_authority_and_only_live_cuts_can_res
         (replace(basis, restored=True), "history_gap"),
     ):
         host.head = replace(base, continuity=missing)
-        with pytest.raises(WorkError, match=reason):
+        with pytest.raises(WorkError, match=reason) as refused:
             await host.restart()
+        assert refused.value.args == (reason,)
     host.head = replace(base, pending=frozenset({uuid7()}))
-    with pytest.raises(WorkError, match="withdrawal_pending"):
+    with pytest.raises(WorkError, match="withdrawal_pending") as pending:
         await host.restart()
+    assert pending.value.args == ("withdrawal_pending",)
     for until in (s.at, base.recoverable_until - timedelta.resolution):
         host.head = replace(base, protected_until=until)
-        with pytest.raises(WorkError, match="insufficient_retention"):
+        with pytest.raises(WorkError, match="insufficient_retention") as uncovered:
             await host.restart()
+        assert uncovered.value.args == ("insufficient_retention",)
     for other in (
         replace(base, stream=uuid7()),
         replace(base, segment=uuid7()),

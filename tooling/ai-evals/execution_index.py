@@ -22,11 +22,17 @@ from qualification import fingerprint
 
 PROJECT = ROOT.parent
 MANIFESTS = {
+    "AC23": Path(__file__).with_name("ac23_assertions.json"),
+    "AC24": Path(__file__).with_name("ac24_assertions.json"),
     "AC25": Path(__file__).with_name("ac25_assertions.json"),
     "AC26": Path(__file__).with_name("ac26_assertions.json"),
 }
 REGISTRY = ROOT / "development/test-case-registry.json"
-GROUPS = {"lab": "tooling/ai-evals/tests/", "backend": "apps/backend/tests/"}
+GROUPS = {
+    "observability": "tooling/observability/tests/",
+    "lab": "tooling/ai-evals/tests/",
+    "backend": "apps/backend/tests/",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,6 +47,7 @@ class Link:
     expression: str
     variants: int
     parameters: tuple[str, ...]
+    helper: str | None = None
 
     @property
     def target(self) -> str:
@@ -69,6 +76,67 @@ def declarations(prefix: str = "AC25") -> tuple[Link, ...]:
     return tuple(Link(**r) for r in rows)
 
 
+Function = ast.FunctionDef | ast.AsyncFunctionDef
+
+
+@dataclass(frozen=True, slots=True)
+class Scope:
+    digest: str
+    calls: frozenset[str]
+    lines: dict[str, list[int]]
+
+
+def _index_file(path: Path, required: set[str]) -> tuple[str, dict[str, Scope]]:
+    """Parse once per file. Index only reviewed callables, without importing their modules."""
+    raw = path.read_bytes()
+    source = raw.splitlines(keepends=True)
+    found: dict[str, Scope] = {}
+
+    def add(node: Function, prefix: str = "") -> None:
+        key = prefix + node.name
+        if key not in required:
+            return
+        if key in found:
+            raise ValueError("shadowed assertion scope")
+        start = min([node.lineno, *(d.lineno for d in node.decorator_list)])
+        digest = sha256(b"".join(source[start - 1 : node.end_lineno])).hexdigest()
+        lines: dict[str, list[int]] = defaultdict(list)
+        calls = set()
+        for item in ast.walk(node):
+            if isinstance(item, ast.Call) and isinstance(item.func, ast.Name):
+                calls.add(item.func.id)
+            if isinstance(item, ast.Assert):
+                lines[ast.unparse(item.test)].append(item.lineno)
+            elif (
+                prefix
+                and isinstance(item, ast.Expr)
+                and isinstance(item.value, ast.Call)
+                and isinstance(item.value.func, ast.Attribute)
+                and isinstance(item.value.func.value, ast.Name)
+                and item.value.func.value.id == "self"
+                and item.value.func.attr
+                in {
+                    "assertEqual",
+                    "assertNotEqual",
+                    "assertTrue",
+                    "assertFalse",
+                    "assertIn",
+                    "assertNotIn",
+                }
+            ):
+                lines[ast.unparse(item.value)].append(item.lineno)
+        found[key] = Scope(digest, frozenset(calls), dict(lines))
+
+    for node in ast.parse(raw).body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            add(node)
+        elif isinstance(node, ast.ClassDef):
+            for method in node.body:
+                if isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    add(method, node.name + "::")
+    return sha256(raw).hexdigest(), found
+
+
 def resolve(
     links: tuple[Link, ...], cases: dict[str, Scenario], registry: list[dict[str, Any]]
 ) -> tuple[Witness, ...]:
@@ -79,8 +147,16 @@ def resolve(
     seen: set[tuple[str, str, str, str]] = set()
     parameters: dict[str, tuple[str, ...]] = {}
     targets: dict[str, str] = {}
-    revisions: dict[str, str] = {}
-    files: dict[str, tuple[str, dict[tuple[str, str], list[int]]]] = {}
+    required: dict[str, set[str]] = defaultdict(set)
+    for link in links:
+        if not re.fullmatch(r"(?:[A-Za-z_]\w*::)?test_\w+", link.function):
+            raise ValueError("invalid test name")
+        required[link.path].add(link.function)
+        if link.helper is not None:
+            if not isinstance(link.helper, str) or not re.fullmatch(r"_[A-Za-z]\w*", link.helper):
+                raise ValueError("invalid helper name")
+            required[link.path].add(link.helper)
+    files: dict[str, tuple[str, dict[str, Scope]]] = {}
     result = []
     for link in links:
         case = cases.get(link.scenario)
@@ -111,33 +187,23 @@ def resolve(
             or registered[0]["status"] != "QUALIFIED"
             or not any(link.path.startswith(prefix) for prefix in GROUPS.values())
             or path.resolve().relative_to(PROJECT).as_posix() != link.path
-            or not link.function.startswith("test_")
         ):
             raise ValueError("unqualified test")
         if link.path not in files:
-            raw = path.read_bytes()
-            source = raw.splitlines(keepends=True)
-            lines: dict[tuple[str, str], list[int]] = defaultdict(list)
-            functions: set[str] = set()
-            for node in ast.parse(raw).body:
-                if isinstance(
-                    node, (ast.FunctionDef, ast.AsyncFunctionDef)
-                ) and node.name.startswith("test_"):
-                    if node.name in functions:
-                        raise ValueError("shadowed test")
-                    functions.add(node.name)
-                    start = min([node.lineno, *(d.lineno for d in node.decorator_list)])
-                    revisions[f"{link.path}::{node.name}"] = sha256(
-                        b"".join(source[start - 1 : node.end_lineno])
-                    ).hexdigest()
-                    for item in ast.walk(node):
-                        if isinstance(item, ast.Assert):
-                            lines[node.name, ast.unparse(item.test)].append(item.lineno)
-            files[link.path] = (sha256(raw).hexdigest(), lines)
+            files[link.path] = _index_file(path, required[link.path])
         digest, index = files[link.path]
-        if revisions.get(link.target) != link.function_sha256:
+        scope = index.get(link.function)
+        if scope is None:
+            raise ValueError("unknown test function")
+        revision = scope.digest
+        if link.helper is not None:
+            if link.helper not in scope.calls or link.helper not in index:
+                raise ValueError("helper not called by selected test")
+            scope = index[link.helper]
+            revision = fingerprint([revision, scope.digest])
+        if revision != link.function_sha256:
             raise ValueError("unreviewed function revision")
-        matches = index.get((link.function, link.expression), [])
+        matches = scope.lines.get(link.expression, [])
         if len(matches) != 1:
             raise ValueError("missing or ambiguous assertion")
         result.append(
@@ -178,14 +244,11 @@ class Observation:
 
     def pytest_collection_finish(self, session: pytest.Session) -> None:
         for item in session.items:
-            if (
-                not isinstance(item, pytest.Function)
-                or item.nodeid in self.nodes
-                or item.cls is not None
-            ):
+            if not isinstance(item, pytest.Function) or item.nodeid in self.nodes:
                 raise pytest.UsageError("unexpected test item")
             path = item.path.resolve().relative_to(PROJECT).as_posix()
-            self.nodes[item.nodeid] = f"{path}::{item.originalname}"
+            prefix = item.cls.__name__ + "::" if item.cls is not None else ""
+            self.nodes[item.nodeid] = f"{path}::{prefix}{item.originalname}"
         if not self.complete():
             raise pytest.UsageError("incomplete or unexpected selection")
 
@@ -250,12 +313,19 @@ def review_reports(
 ) -> bool:
     """Reconstruct every required hit from the reviewed inputs, independent of collection order."""
     commit, dirty = source
-    if dirty or not witnesses:
+    if (
+        dirty
+        or not witnesses
+        or catalog not in MANIFESTS
+        or any(not w.link.scenario.startswith(catalog + "-") for w in witnesses)
+    ):
         return False
     remaining = {
         group: [w for w in witnesses if w.link.path.startswith(prefix)]
         for group, prefix in GROUPS.items()
     }
+    if sum(map(len, remaining.values())) != len(witnesses):
+        return False
     for report in reports:
         if not isinstance(report, dict) or not isinstance(report.get("group"), str):
             return False
@@ -342,7 +412,7 @@ def main() -> int:
             ok = False
         if not ok or before != revision() or inventory(args.catalog) != witnesses:
             return 1
-        print(f"{args.catalog}: {len(witnesses)} verified links on {before[0]}")
+        print(f"{args.catalog}: {len(witnesses)} observed links on {before[0]}")
         return 0
     if len(args.paths) != 1:
         parser.error("provide a single unused output path")
