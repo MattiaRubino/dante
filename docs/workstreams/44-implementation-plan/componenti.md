@@ -1160,7 +1160,7 @@ Trasporto modello e login esterno esistono. Nessuno dei due dimostra sincronizza
 
 ## 30 · Qualificazione e laboratorio · ADAPT
 
-L’[indice di esecuzione](registro.md#riscontri-ac26) distingue i cataloghi, vincola le identità delle varianti e ricontrolla tutti i gruppi per revisione. Per [AC21–24](registro.md#riscontri-ac23-ac24) tiene separati i riscontri comuni e quelli dei rami condizionali. La verifica locale richiede rapporti provenienti da un esecutore fidato.
+L’[indice di esecuzione](registro.md#riscontri-ac26) distingue i cataloghi, vincola le identità delle varianti e ricontrolla tutti i gruppi per revisione. Per [AC05 e AC11–19](registro.md#riscontri-decisioni) registra, anche nelle esecuzioni comuni, l’identità del tentativo, l’ordine relativo effettivo e i tempi delle tre fasi. Per [AC21–24](registro.md#riscontri-ac23-ac24) tiene separati i riscontri comuni e quelli dei rami condizionali. La verifica locale richiede rapporti provenienti da un esecutore fidato.
 
 [Protocollo A e osservatori](registro.md#verifica-obblighi) · Per AC25 usare l’[indice delle asserzioni](../../../tooling/ai-evals/execution_index.py) e confrontare entrambe le selezioni sulla stessa revisione. Nel laboratorio tenere separati i riferimenti umani dalle prove sintetiche del criterio. Per il revisore ricostruire le decisioni da tutte le coppie, inclusi i casi non selezionati.
 
