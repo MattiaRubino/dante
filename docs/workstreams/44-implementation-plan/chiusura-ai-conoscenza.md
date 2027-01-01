@@ -217,6 +217,8 @@ Per la [ricostruzione delle proiezioni](registro.md#generazioni-proiezioni) camb
 
 Per il [confronto dei mandati](registro.md#identita-monitoraggi) verificare perdita della connessione da entrambi i lati del commit, riordino di vincoli equivalenti, scambio delle finestre, revoca durante la scrittura e lettura delle chiavi storiche. Al cambio di mapping o Dizionario ripetere il [controllo delle chiavi](registro.md#chiavi-proprietari) e le prove semantiche del proprietario interessato.
 
+Per le [letture con più autorizzazioni](registro.md#acquisizione-congiunta) negare separatamente il dettaglio e la disponibilità, poi rilasciare la proposta con permessi integri e ritirarne uno alla domanda sul motivo. Ripetere su routine ed eventi ricorrenti. Per il totale di un obiettivo confrontare il numero di acquisizioni della sessione conservando i controlli interni del proprietario dell’osservazione. Al rifiuto di un piano controllare separatamente decisioni per operazione e segnale complessivo.
+
 Per i [motivi verificabili](registro.md#motivi-piano) cambiare la durata mantenendo la fascia e ripetere a campi invertiti. Far scadere la regola durante la rilettura. Per i piani confrontare a parità di valore una durata fornita e una ereditata. Ripetere dopo la correzione e la nuova adozione. Controllare separatamente il diniego alla vecchia conferma. Verificare su posizioni ripetute le letture per gruppo e le elaborazioni per giorno. Leggere le etichette delle misure dal collettore locale.
 
 Per il controllo temporale ripetere la lettura subito prima e all’istante esatto del salvataggio, poi dopo una correzione. Confrontare con una lettura esplicitamente storica. Ripetere con la memoria in pausa e una durata ancora da indicare per una sessione aggiuntiva.

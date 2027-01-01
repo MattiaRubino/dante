@@ -116,6 +116,10 @@ Risoluzione lato servizio della [provenienza](cicli-automazioni.md#classi). Il c
 
 Nel [ciclo di lettura](18-gateway.md#c18-06) rivalidare il profilo risolto a ogni contatto e dopo la risposta complessiva. Quando l’autorità fornisce una decisione legata al tempo, usarla anche sul campione aggiornato prima dell’uscita e per le fonti secondarie.
 
+**Fonti congiunte in Home.** Nel [servizio](../../../../apps/backend/src/dante/modules/chat/service.py) il confronto delle alternative di calendario mantiene le due decisioni su giornata e cronologia. Per un totale indicato direttamente verificare giornata e obiettivi. Quando si deve risalire al turno precedente, aggiungere la cronologia. Ripetere tutti e tre i controlli quando si proietta il risultato. Non delegare al gruppo il controllo della singola osservazione.
+
+Per proporre una sessione aggiuntiva di una serie servono insieme dettaglio e disponibilità. [Applicare la stessa regola](../../../../apps/backend/src/dante/modules/chat/access.py) al motivo della proposta, anche se la domanda riguarda la sola durata adottata. Prima autorizzare la lettura del turno di origine, poi richiedere entrambi i permessi se il motivo dipende da quella proposta. La spiegazione di un’abitudine o di una preferenza consultata direttamente rimane indipendente dalla disponibilità. [Evidenza](../../../workstreams/44-implementation-plan/registro.md#acquisizione-congiunta).
+
 <a id="c20-05"></a>
 
 ## C20-05 · Trasferimento e prova di esposizione

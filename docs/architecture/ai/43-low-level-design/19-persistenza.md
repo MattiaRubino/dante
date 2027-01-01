@@ -147,6 +147,8 @@ Chiave minima di una cache privata composta da ambito autorizzativo, soggetto, c
 
 **Tempo della memoria.** Il [controllo della generazione](../../../../apps/backend/src/dante/modules/memory/owner.py) usa la chiave univoca `(account_ref, self_person_ref, generation)` della [ricevuta](../../../database/dictionary/tables/memory_receipt.json). Estrarre il solo risultato del confronto temporale. Per un piano con dieci attività verificare una sola consultazione di questa chiave oltre alla ricerca dei soggetti e alla lettura dei campi a parità di permessi.
 
+**Sessione e totale.** La [rilettura del totale](../../../../apps/backend/src/dante/modules/chat/history.py) su una singola osservazione usa un’acquisizione dello stato applicativo per fase, anche con tre permessi distinti. Restano autonomi i due controlli del [proprietario dell’osservazione](../../../../apps/backend/src/dante/modules/memory/contributions.py). Nella [prova PostgreSQL](../../../workstreams/44-implementation-plan/registro.md#acquisizione-congiunta) contare le acquisizioni con sessione ed entrambe le revisioni, distinguendo quelle con blocco da quelle senza blocco.
+
 <a id="c19-07"></a>
 
 ## C19-07 · Proiezioni e ricostruzione verificabile

@@ -81,6 +81,8 @@ Dopo il ritiro della chat il [pannello](../../../../apps/backend/src/dante/modul
 
 **Prova delle preferenze.** Per le nuove anteprime con regole personali e senza spostamento condizionato, legare al turno anche una prova separata di sola lettura. Ricalcolarla con radice corrente stabile, stessa persona, appartenenza ed epoca, richiesta, modello, occupazioni, collocazioni, versioni e fasce applicate. Verificare tutte le opzioni esposte e la disponibilità sull’intero intervallo. Senza questa prova pretendere l’identità della revisione completa. La conferma richiede sempre tale identità. Il [riscontro del confronto](../../../workstreams/44-implementation-plan/registro.md#motivi-piano) non rilancia la ricerca e non autorizza modifiche.
 
+**Decisioni congiunte.** La [lettura privata](../../../../apps/backend/src/dante/modules/chat/access.py) registra l’esito di ciascuna decisione. Il segnale complessivo per fase è unico. In presenza di un diniego alla pubblicazione emettere solo l’esito negativo del gruppo. Non dedurre la consegna da una singola autorizzazione positiva. [Evidenza](../../../workstreams/44-implementation-plan/registro.md#acquisizione-congiunta).
+
 <a id="c23-03"></a>
 
 ## C23-03 · Proiezione diagnostica a elenco chiuso
