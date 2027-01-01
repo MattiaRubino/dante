@@ -44,14 +44,16 @@ Usare la [richiesta del caso guida](../42-high-level-design/05-lavoro.md#caso). 
 
 ## Tracciabilità dal contratto all’accettazione
 
-| Contratto | Casi principali | Punto da isolare nella futura verifica |
+La tabella e il [registro 44](../../../workstreams/44-implementation-plan/registro.md#riscontri-decisioni) devono concordare su ogni coppia. Verificare separatamente il comando, la risposta alla persona e la transizione durevole quando lo stesso caso li attraversa.
+
+| Contratto | Casi associati | Punto da isolare nella verifica |
 |---|---|---|
 | [C05-01](05-contratti.md#c05-01) | 01, 02, 17 | Copertura del mandato, fuso e clausole indipendenti. |
 | [C05-02](05-contratti.md#c05-02) | 01, 04, 05 | Correttezza della finestra, integrità e attualità delle fonti. |
-| [C05-03](05-contratti.md#c05-03) | 03, 07, 08, 09, 13, 20 | Identità dei comandi, ripetizioni, autorità e sostituzione. |
+| [C05-03](05-contratti.md#c05-03) | 03, 07, 08, 09, 13, 16, 19, 20 | Identità dei comandi, ripetizioni, autorità e sostituzione. |
 | [C05-04](05-contratti.md#c05-04) | 03, 04, 09, 14, 15, 16, 20 | Risposta coerente con lo stato effettivo, nessuna deduzione automatica da una pubblicazione. |
 | [C05-05](05-esecuzione.md#c05-05) | 06, 07, 08, 10, 11, 18, 19 | Durata della responsabilità, terminalità e compatibilità di versione. |
-| [C05-06](05-esecuzione.md#concorrenza) | 03, 05, 06, 09, 10, 11, 12, 13 | Ordine di commit, assenza di doppio effetto, recupero. |
+| [C05-06](05-esecuzione.md#concorrenza) | 03, 05, 06, 07, 09, 10, 11, 12, 13, 20 | Ordine di commit, assenza di doppio effetto, recupero. |
 
 ## Cosa osservare senza registrare i contenuti privati
 

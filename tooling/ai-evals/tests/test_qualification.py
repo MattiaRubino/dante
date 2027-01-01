@@ -289,7 +289,7 @@ def test_catalogue_links_every_revision_without_promoting_evidence() -> None:
     docs, register, components = load_sources()
     cases = analyse(docs, register, components)
     assert len(cases) == 484
-    assert sum(len(c.contracts) for c in cases.values()) == 591
+    assert sum(len(c.contracts) for c in cases.values()) == 597
     assert len({k for c in cases.values() for k in c.contracts}) == 180
     assert cases["AC05-01"].contracts == ("C05-01", "C05-02")
     assert cases["AC05-01"].condition.startswith("Stato B")
@@ -516,7 +516,7 @@ def test_catalogue_export_is_exclusive_and_reversible(
         assert case["revision"] == assertion["revision"]
         assert key in doc["by_contract"][assertion["contract"]]
         assert all(case["identity"] in doc["by_evidence"][a] for a in case["evidence"])
-    assert len(seen) == 591
+    assert len(seen) == 597
     with pytest.raises(FileExistsError):
         catalogue.main()
     assert target.read_bytes() == raw
@@ -982,3 +982,41 @@ def test_attempt_time_is_from_pytest_and_cannot_be_borrowed_from_another_phase()
     probe.phase_ns["case"].pop()
     assert not probe.report(0)["complete"]
     assert len(durations) == 3
+
+
+def test_reverse_trace_rejects_reassigned_duplicate_or_missing_cases() -> None:
+    from acceptance_catalog import analyse, load_sources
+
+    docs, register, components = load_sources()
+    source = "05-accettazione.md"
+    checked = analyse(docs, register, components)
+    assert checked["AC05-16"].contracts == ("C05-03", "C05-04")
+    assert checked["AC05-20"].contracts == ("C05-03", "C05-04", "C05-06")
+    for old, new in (
+        ("01, 02, 17 |", "01, 03, 17 |"),
+        ("01, 02, 17 |", "01, 02, 02, 17 |"),
+        ("[C05-02](05-contratti.md#c05-02)", "[C05-02](05-contratti.md#c05-01)"),
+        ("| [C05-02]", "| [missing]"),
+    ):
+        assert old in docs[source]
+        changed = docs[source].replace(old, new, 1)
+        with pytest.raises(ValueError, match="trace"):
+            analyse({**docs, source: changed}, register, components)
+
+
+def test_mandate_inventory_requires_each_obligation_even_when_the_scenario_remains(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import execution_index as ix
+
+    observed = ix.inventory("AC05")
+    assert len({w.link.scenario for w in observed}) == 20
+    assert len({(w.link.scenario, w.link.contract) for w in observed}) == 38
+    rows = json.loads(ix.MANIFESTS["AC05"].read_bytes())
+    reduced = [row for row in rows if (row["scenario"], row["contract"]) != ("AC05-16", "C05-04")]
+    assert len({row["scenario"] for row in reduced}) == 20
+    target = tmp_path / "incomplete.json"
+    target.write_text(json.dumps(reduced), encoding="utf-8")
+    monkeypatch.setitem(ix.MANIFESTS, "AC05", target)
+    with pytest.raises(ValueError, match="incomplete AC05"):
+        ix.inventory("AC05")

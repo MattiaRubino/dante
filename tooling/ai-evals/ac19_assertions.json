@@ -1039,6 +1039,9 @@
     "parameters": [
       "a06211cd1b2872f5140e20c478d2aeed6090543e5c33ade1bdf690ed6c9f52e7",
       "fb866906de7ba261c28c1f0ac4350ea2ae8298eda591d24312469afc886f260d"
+    ],
+    "applies_to": [
+      "a06211cd1b2872f5140e20c478d2aeed6090543e5c33ade1bdf690ed6c9f52e7"
     ]
   },
   {
@@ -1054,6 +1057,27 @@
     "parameters": [
       "a06211cd1b2872f5140e20c478d2aeed6090543e5c33ade1bdf690ed6c9f52e7",
       "fb866906de7ba261c28c1f0ac4350ea2ae8298eda591d24312469afc886f260d"
+    ],
+    "applies_to": [
+      "a06211cd1b2872f5140e20c478d2aeed6090543e5c33ade1bdf690ed6c9f52e7"
+    ]
+  },
+  {
+    "scenario": "AC19-19",
+    "revision": "a6d09f84c1dfb1e66fe96a1ece7f5f116303232f160b1cdf120fe544cac5357a",
+    "contract": "C19-08",
+    "observer": "Minimal control after erasure",
+    "path": "apps/backend/tests/integration/database/test_durable_work.py",
+    "function": "test_retired_chat_blocks_first_admission_but_preserves_adopted_control",
+    "function_sha256": "bcd4cf62effbc61faf47aee9e024518d382a87e5ee656b02ae12b9894367fd10",
+    "expression": "(await s.submit(key)).current == 'STOPPED'",
+    "variants": 2,
+    "parameters": [
+      "a06211cd1b2872f5140e20c478d2aeed6090543e5c33ade1bdf690ed6c9f52e7",
+      "fb866906de7ba261c28c1f0ac4350ea2ae8298eda591d24312469afc886f260d"
+    ],
+    "applies_to": [
+      "a06211cd1b2872f5140e20c478d2aeed6090543e5c33ade1bdf690ed6c9f52e7"
     ]
   },
   {
@@ -1065,6 +1089,51 @@
     "function": "test_retired_chat_blocks_first_admission_but_preserves_adopted_control",
     "function_sha256": "bcd4cf62effbc61faf47aee9e024518d382a87e5ee656b02ae12b9894367fd10",
     "expression": "(row.question, row.answer, row.status) == ('', None, 'deleted')",
+    "variants": 2,
+    "parameters": [
+      "a06211cd1b2872f5140e20c478d2aeed6090543e5c33ade1bdf690ed6c9f52e7",
+      "fb866906de7ba261c28c1f0ac4350ea2ae8298eda591d24312469afc886f260d"
+    ]
+  },
+  {
+    "scenario": "AC19-19",
+    "revision": "a6d09f84c1dfb1e66fe96a1ece7f5f116303232f160b1cdf120fe544cac5357a",
+    "contract": "C19-08",
+    "observer": "Minimal control after erasure",
+    "path": "apps/backend/tests/integration/database/test_durable_work.py",
+    "function": "test_retired_chat_blocks_first_admission_but_preserves_adopted_control",
+    "function_sha256": "bcd4cf62effbc61faf47aee9e024518d382a87e5ee656b02ae12b9894367fd10",
+    "expression": "await db.scalar(select(func.count()).select_from(Command)) == (2 if adopted else 1)",
+    "variants": 2,
+    "parameters": [
+      "a06211cd1b2872f5140e20c478d2aeed6090543e5c33ade1bdf690ed6c9f52e7",
+      "fb866906de7ba261c28c1f0ac4350ea2ae8298eda591d24312469afc886f260d"
+    ]
+  },
+  {
+    "scenario": "AC19-19",
+    "revision": "a6d09f84c1dfb1e66fe96a1ece7f5f116303232f160b1cdf120fe544cac5357a",
+    "contract": "C19-08",
+    "observer": "Minimal control after erasure",
+    "path": "apps/backend/tests/integration/database/test_durable_work.py",
+    "function": "test_retired_chat_blocks_first_admission_but_preserves_adopted_control",
+    "function_sha256": "bcd4cf62effbc61faf47aee9e024518d382a87e5ee656b02ae12b9894367fd10",
+    "expression": "await db.scalar(select(func.count()).select_from(Watch)) == int(adopted)",
+    "variants": 2,
+    "parameters": [
+      "a06211cd1b2872f5140e20c478d2aeed6090543e5c33ade1bdf690ed6c9f52e7",
+      "fb866906de7ba261c28c1f0ac4350ea2ae8298eda591d24312469afc886f260d"
+    ]
+  },
+  {
+    "scenario": "AC19-19",
+    "revision": "a6d09f84c1dfb1e66fe96a1ece7f5f116303232f160b1cdf120fe544cac5357a",
+    "contract": "C19-08",
+    "observer": "Minimal control after erasure",
+    "path": "apps/backend/tests/integration/database/test_durable_work.py",
+    "function": "test_retired_chat_blocks_first_admission_but_preserves_adopted_control",
+    "function_sha256": "bcd4cf62effbc61faf47aee9e024518d382a87e5ee656b02ae12b9894367fd10",
+    "expression": "await db.scalar(select(func.count()).select_from(Check)) == int(adopted)",
     "variants": 2,
     "parameters": [
       "a06211cd1b2872f5140e20c478d2aeed6090543e5c33ade1bdf690ed6c9f52e7",

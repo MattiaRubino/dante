@@ -69,6 +69,26 @@ def _rows(text: str, pattern: str) -> dict[str, list[str]]:
     return index
 
 
+def _check_reverse(
+    text: str, chapter: str, cases: dict[str, Scenario], links: dict[str, str]
+) -> None:
+    """Check all scenario memberships, including exchanges that preserve counts."""
+    inverse = _rows(text, r"\[(C\d\d-\d\d)\]")
+    required: dict[str, set[str]] = {}
+    for case in cases.values():
+        if case.identity.startswith(f"AC{chapter}-"):
+            for contract in case.contracts:
+                required.setdefault(contract, set()).add(case.identity[-2:])
+    if inverse.keys() != required.keys():
+        raise ValueError(f"incomplete trace table for AC{chapter}")
+    for contract, row in inverse.items():
+        if len(row) != 3 or row[0] != f"[{contract}]({links[contract]})":
+            raise ValueError(f"wrong trace destination for {contract}")
+        labels = row[1].split(", ")
+        if len(set(labels)) != len(labels) or set(labels) != required[contract]:
+            raise ValueError(f"wrong trace cases for {contract}")
+
+
 def analyse(docs: dict[str, str], register: str, components: str) -> dict[str, Scenario]:
     mappings = _rows(register, r"\[(AC\d\d-\d\d)\]")
     contracts = _rows(register, r"\[(C\d\d-\d\d) · ")
@@ -172,6 +192,7 @@ def analyse(docs: dict[str, str], register: str, components: str) -> dict[str, S
             covered.update(ids)
     if result.keys() != mappings.keys() or covered != contracts.keys():
         raise ValueError("incomplete reverse coverage")
+    _check_reverse(docs["05-accettazione.md"], "05", result, links)
     return result
 
 

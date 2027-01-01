@@ -1819,3 +1819,33 @@ async def test_late_charge_survives_transfer_without_reviving_withdrawn_publicat
         assert await db.scalar(select(func.count()).select_from(Publication)) == 0
         assert await db.scalar(select(Watch.units)) == 1
         assert await preflight(db, s, resumed.fence) == 1
+
+
+@pytest.mark.asyncio
+async def test_committed_mandate_rejects_each_changed_term_on_issue_and_replay(
+    scene: Scenario,
+) -> None:
+    key = await scene.envelope()
+    receipt = await scene.submit(key)
+    for changed in (
+        replace(SPEC, starts=SPEC.starts + MIN),
+        replace(SPEC, ends=SPEC.ends + MIN),
+        replace(SPEC, seconds=SPEC.seconds - 60),
+        replace(SPEC, zone="Europe/London"),
+        replace(SPEC, deadline=SPEC.deadline - MIN),
+        replace(SPEC, cadence=SPEC.cadence + 60),
+        replace(SPEC, nodes=SPEC.nodes + 1),
+        replace(SPEC, units=SPEC.units + 1),
+        replace(SPEC, exams=SPEC.exams + 1),
+    ):
+        with pytest.raises(WorkError, match="intent_conflict") as issue_error:
+            await scene.envelope(changed)
+        with pytest.raises(WorkError, match="intent_conflict") as replay_error:
+            await scene.submit(key, changed)
+        assert str(issue_error.value) == str(replay_error.value) == "intent_conflict"
+    assert await scene.envelope() == key
+    assert await scene.submit(key) == receipt
+    async with scene.factory.begin() as db:
+        assert await db.scalar(select(func.count()).select_from(Revision)) == 1
+        assert await db.scalar(select(func.count()).select_from(Check)) == 1
+        assert await db.scalar(select(func.count()).select_from(Publication)) == 0

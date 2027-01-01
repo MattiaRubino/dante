@@ -2790,10 +2790,10 @@ async def test_structured_delivery(
             )
             for _ in range(2):
                 response = await client.post("chat/send", json=cmd.model_dump(mode="json"))
-                assert response.status_code == 200
+                assert response.status_code == 200, response.json().get("code")
                 receipt = ChatReceipt.model_validate(response.json())
                 assert receipt.state == expected_state
-            assert (len(packets), receipt.timeline_changed) == (1, False)
+                assert (len(packets), receipt.timeline_changed) == (1, False)
             assert await profile(other) == before
             check_diagnostics(metered=True)
             assert signals == [
