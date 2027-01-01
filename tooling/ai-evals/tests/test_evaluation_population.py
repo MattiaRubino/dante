@@ -12,8 +12,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
 from dante_eval_core import AssertionSeverity, AssertionSpec, load_suite
@@ -37,6 +36,7 @@ from evaluation_population import (
 )
 from qualification import Assessment, Boundary, Observation, Variant, assess
 
+ROOT = Path(__file__).resolve().parents[1]
 PASS = Trial(V.PASS, 2, 10)
 FAIL = Trial(V.QUALITY_FAIL, 2, 10)
 HARD = Trial(V.HARD_FAIL, 2, 10)
@@ -108,7 +108,7 @@ def test_contaminated_translations_and_continuations_are_not_new_families(
 
 
 @pytest.mark.parametrize(
-    "successes,k", [((3, 2, 0), 3), ((2, 0, 1, 1, 1), 2), ((1,), 1)]
+    ("successes", "k"), [((3, 2, 0), 3), ((2, 0, 1, 1, 1), 2), ((1,), 1)]
 )
 def test_family_denominators_are_independent_of_trial_order(
     successes: tuple[int, ...], k: int
@@ -127,6 +127,8 @@ def test_family_denominators_are_independent_of_trial_order(
     assert (
         result.candidate.first == result.candidate.ever == sum(n > 0 for n in successes)
     )
+    assert result.first_pairs.candidate_only == result.candidate.first
+    assert result.first_pairs.neither == len(samples) - result.candidate.first
     assert result.candidate.always == sum(n == k for n in successes)
     assert result.paired[V.QUALITY_FAIL, V.PASS] == sum(successes)
     assert (
@@ -398,7 +400,7 @@ def test_attestation_validity_uses_instants_on_both_sides_of_fold(
             reviewer=None,
         )
         assert result.blockers == (set() if eligible else {"outside_validity"})
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="invalid attestation"):
         replace(proof, issued=second, expires=first)
 
 
@@ -426,7 +428,7 @@ def test_negative_gate_replays_evidence_instead_of_trusting_edited_summaries() -
         summary.paired[V.PASS, V.HARD_FAIL] = 0  # type: ignore[index]
     assert summary.rows == frozenset(batch)
     assert next(iter(summary.rows)).candidate.assessment == findings
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="trial does not match"):
         replace(measured, verdict=V.PASS)
     for result in (
         summary,
@@ -594,7 +596,7 @@ def test_reviewer_replays_exact_pairs_and_charges_the_full_path() -> None:
 
 def test_independent_risk_is_not_relabelled_as_no_error_when_reviewed() -> None:
     for invalid in ("PASS", None, False):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="invalid review control"):
             review((Review("case", invalid, FAIL, PASS),))  # type: ignore[arg-type]
 
 
@@ -629,7 +631,7 @@ def test_paired_uncertainty_requires_independent_resolved_families() -> None:
         replace(perfect, both=0).zero_failure_upper95(independent_homogeneous=True)
         is None
     )
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="invalid paired counts"):
         replace(perfect, neither=-1)
 
 
@@ -714,28 +716,28 @@ def test_study_binding_requires_unambiguous_metadata_and_complete_immutable_pair
     None
 ):
     study = PROOF.study
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="incomplete study"):
         replace(study, required=frozenset())
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="incomplete study"):
         replace(study, judges=frozenset())
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="missing pair"):
         replace(study, rows=frozenset())
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="incomplete study"):
         replace(study, limits=" ")
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="incomplete study"):
         replace(study, review_policy="unobserved")
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="invalid attestation"):
         replace(PROOF, composition=replace(BUILD, prompt="new"))
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="invalid attestation"):
         replace(PROOF, last_eligible=replace(BASELINE, capability="other"))
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="different capability"):
         replace(
             study,
             protocol=replace(
                 study.protocol, baseline=replace(BASELINE, capability="other")
             ),
         )
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="incomplete study"):
         replace(
             study,
             protocol=replace(
@@ -744,7 +746,7 @@ def test_study_binding_requires_unambiguous_metadata_and_complete_immutable_pair
                 | {("ordinary", replace(DEFAULT, max_p95_ms=1))},
             ),
         )
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="duplicate inventory"):
         compare(
             BUILD,
             (SAMPLE, SAMPLE),
@@ -799,7 +801,7 @@ def test_engineering_failures_survive_passing_prerequisites_and_exclusions_requi
         Check("server", BUILD, "NON_APPLICABILE")
     excluded = Check("acceptance", BUILD, "NON_APPLICABILE", "no deployment")
     assert decision(
-        checks=tuple(c for c in CHECKS if c.name != "acceptance") + (excluded,)
+        checks=(*(c for c in CHECKS if c.name != "acceptance"), excluded)
     ) == {"acceptance"}
     failed = Check("extra-isolation", BUILD, "FAIL")
     assert decision(checks=(*CHECKS, failed)) == {"extra-isolation"}
@@ -860,3 +862,67 @@ def test_owner_reference_detects_joint_replacement_of_attestation_and_replayed_e
     assert gate(
         PROOF, (*CHECKS, Check("additional", BUILD, "FAIL")), PROOF.expires
     ) == {"outside_validity", "additional", "evidence_package"}
+
+
+@pytest.mark.parametrize(
+    "improvement", ["later_only", "incomplete_family", "both", "lost_on_repeat"]
+)
+def test_review_benefit_requires_independent_first_attempts_and_no_overall_loss(
+    improvement: str,
+) -> None:
+    from evaluation_population import package_identity, review_key
+
+    en = replace(SAMPLE, language="en")
+    reports = []
+    repetitions = []
+    for sample in (SAMPLE, en):
+        for ordinal in (1, 2):
+            before, after = PASS, PASS
+            match improvement:
+                case "later_only":
+                    if ordinal == 2:
+                        before = FAIL
+                case "incomplete_family":
+                    before = FAIL
+                    if sample == en:
+                        after = FAIL
+                case "both":
+                    before = FAIL
+                case "lost_on_repeat":
+                    if ordinal == 1:
+                        before = FAIL
+                    else:
+                        after = FAIL
+            item = Review(review_key(sample, ordinal), V.PASS, before, after)
+            reports.append(item)
+            repetitions.append(Repetition(sample, ordinal, before, item.outcome))
+
+    comparison = compare(
+        BUILD,
+        (en, SAMPLE),
+        tuple(reversed(repetitions)),
+        {"ordinary": replace(DEFAULT, minimum_success=Fraction(0), repetitions=2)},
+        baseline=BASELINE,
+    )
+    reviewer = review(tuple(reports))
+    proof = attested(comparison, reviewer)
+    retained = package_identity(proof, CHECKS)
+    assert not comparison["ordinary"].reasons
+    assert reviewer.corrected > 0
+    assert not reviewer.blocked
+    for supplied in (reviewer, None):
+        result = blockers(
+            BUILD,
+            proof,
+            NOW,
+            CHECKS,
+            REQUIRED,
+            comparison,
+            mandatory_strata=frozenset(comparison),
+            reviewer=supplied,
+            retained_identity=retained,
+        )
+        expected = set() if improvement == "both" else {"ordinary:review_gain"}
+        if supplied is None:
+            expected.add("unpaired_review")
+        assert result.blockers == expected

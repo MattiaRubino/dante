@@ -140,7 +140,7 @@
     "function": "test_family_denominators_are_independent_of_trial_order",
     "expression": "result.candidate.first == result.candidate.ever == sum((n > 0 for n in successes))",
     "variants": 3,
-    "function_sha256": "67d2f43c1968abc7c8b45643c6eed0143824d13cc008d5cad3fb2829f599a2b4",
+    "function_sha256": "87f3c58d229b19228b25f70f66729571e2a4a8acb133053b26b8d04768b99f5a",
     "parameters": [
       "23702a9d32ba9e28010ed9a9330ebbfffca2a2bb72fe1728348c7c20cfcc7c43",
       "8c63dd2281178623c5cd0ad12a59c2fa8c4698e0021843977ece440aa7623667",

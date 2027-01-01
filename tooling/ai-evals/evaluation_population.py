@@ -728,7 +728,11 @@ def _review_failures(
                     or observed.outcome != pair.candidate
                 ):
                     failures.add("unpaired_review")
-            if gain <= 0:
+            # Extra repetitions or multiple corrected variants of a still
+            # failing story cannot buy a review on the actual first attempt.
+            # Keep the all-attempt veto for harms seen on later repetitions.
+            first = comparison.first_pairs
+            if gain <= 0 or first.candidate_only <= first.baseline_only:
                 failures.add(f"{name}:review_gain")
         if indexed:
             failures.add("unpaired_review")
@@ -813,7 +817,7 @@ def blockers(
                 failures.update(f"{name}:{reason}" for reason in result.reasons)
     if reviewer is not None and (reviewer != stored or replaced):
         failures.update(_review_failures(comparisons, reviewer))
-    # P0–P7 are prerequisites to considering a controlled P8 rollout.
+    # P0 through P7 are prerequisites to considering a controlled P8 rollout.
     prerequisites = required | study.required | {f"P{i}" for i in range(8)}
     evidence: dict[str, list[Check]] = defaultdict(list)
     for check in checks:

@@ -1162,6 +1162,8 @@ Trasporto modello e login esterno esistono. Nessuno dei due dimostra sincronizza
 
 ## 30 · Qualificazione e laboratorio · ADAPT
 
+[Beneficio del revisore](registro.md#riesame-trasversale) · Il [confronto per popolazione](../../../tooling/ai-evals/evaluation_population.py) richiede un guadagno al primo tentativo per famiglia e sull’insieme delle ripetizioni, per ciascuna classe valutata. Le due letture della stessa storia restano abbinate.
+
 La [raccolta anonima](../../../tooling/ai-evals/blind_calibration.py) separa l’assegnazione privata dalla coppia mostrata, ricompone le due posizioni della risposta e consegna i giudizi a [`calibrate`](../../../tooling/ai-evals/qualification.py). [Prova offline](registro.md#giudizi-ciechi). La provenienza dei voti umani resta responsabilità del titolare.
 
 L’[indice di esecuzione](registro.md#riscontri-ac26) distingue i cataloghi, vincola le identità delle varianti e ricontrolla tutti i gruppi per revisione. Per [AC06–10 e AC20](registro.md#riscontri-regia) confronta anche le esclusioni con i rinvii approvati, separando la copertura eseguibile dal giudizio sul requisito. Per [AC05 e AC11–19](registro.md#riscontri-decisioni) registra, anche nelle esecuzioni comuni, l’identità del tentativo, l’ordine relativo effettivo e i tempi delle tre fasi. Per [AC21–24](registro.md#riscontri-ac23-ac24) tiene separati i riscontri comuni e quelli dei rami condizionali. La verifica locale richiede rapporti provenienti da un esecutore fidato.
