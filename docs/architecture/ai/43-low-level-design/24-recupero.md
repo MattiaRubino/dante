@@ -103,6 +103,8 @@ Per ogni rappresentazione, il titolare fornisce l’identità esatta di oggetto,
 
 **Ripetizione del lotto personale.** In [K12](../../personal-knowledge/46-personal-knowledge-lld/01-contratti.md) l’ordine vincolante proviene dal segmento chiuso fuori dalla copia. Confrontare il flusso di comandi con gli identificativi attestati anche dopo perdita del riscontro di commit. La generazione ordinaria non rileva da sola una pausa sanitaria. Una sospensione non concede un nuovo uso né autorizza una cancellazione. [Prove del proprietario](../../../workstreams/44-implementation-plan/registro.md#ripresa-restrizioni).
 
+**Rilettura del segmento personale.** Eseguire il [riscontro firmato](riapertura.md#segmento-personale) anche per una copia apparentemente allineata. La prova copre tutti i passaggi tra i due punti. Interrompere se la testa cambia, se rimangono preparazioni o se il permesso scade durante l’attesa. Se manca la risposta dopo il commit, ripartire dalla verifica della sequenza completa sulla copia ancora isolata. La decisione di riapertura rimane separata. [Verifiche locali](../../../workstreams/44-implementation-plan/registro.md#segmento-ritiri-personali).
+
 <a id="c24-05"></a>
 
 ## C24-05 · Uscite e debito economico oltre il punto di recupero

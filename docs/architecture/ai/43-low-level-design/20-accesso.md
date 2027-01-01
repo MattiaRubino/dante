@@ -101,6 +101,8 @@ Il risultato ammesso per quella chiamata indica soltanto se la fascia è libera.
 
 **Derivati delle preferenze.** Nel [riscontro del piano](../../../workstreams/44-implementation-plan/registro.md#motivi-piano) distinguere le posizioni che ereditano una durata e quelle in cui la fascia ha cambiato il confronto. Non esporre l’elenco delle fasce preferite dei giorni esaminati. I vincoli obbligatori restano separati. Escludere titoli, valori e identità dalle misure di verifica.
 
+**Attestazione dei ritiri personali.** Trattare come protetti anche impronta e riferimenti opachi. Il [lettore isolato](../../../../apps/backend/src/dante/modules/memory/recovery_proof.py) richiede una concessione locale corrente. La firma usa il [verificatore comune](../../../../apps/backend/src/dante/auth/jose.py) con chiave pubblica fissata dall’operatore. Formato, destinatario e autorizzazione restano specifici del recupero. Il documento esclude comandi, dati del titolare e motivazioni. Non esporre documento o chiavi nella diagnostica. Perdita della concessione prima del commit rilevata in transazione comporta annullamento. Se rilevata dopo, conservare le restrizioni e mantenere la quarantena.
+
 <a id="c20-04"></a>
 
 ## C20-04 · Ingresso, recupero e strumenti

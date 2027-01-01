@@ -207,6 +207,8 @@ La stabilità della copia durante il riscontro esterno non garantisce la disponi
 
 **Copia personale già aggiornata.** Verificare le ricevute delle restrizioni ordinarie per account, persona e intervallo di generazioni aperto a sinistra e chiuso a destra. Eseguire una lettura ordinata a lotti oltre alla verifica del manifesto intero. Se entrambe le intestazioni corrispondono alla copia, distinguere i due punti con il manifesto completo prima di decidere se applicare i comandi. Non rinnovare la conservazione né ripetere una cancellazione già confermata. [Evidenza](../../../workstreams/44-implementation-plan/registro.md#ripresa-restrizioni).
 
+**Integrità della storia personale.** Alla chiusura del segmento produrre dalla storia indipendente l’[impronta ordinata](../../../../apps/backend/src/dante/modules/memory/recovery.py) dei due punti di controllo e delle singole decisioni. Preservare anche istante, revisione attesa, revisione assegnata e formato storico delle ricevute. La copia può aver già perso le tracce intermedie di una sospensione seguita da cancellazione. Non conservarvi nuovi dati per verificarle. La copertura dichiarata deve durare almeno fino alla scadenza dell’attestazione e dell’ultima copia utilizzabile. [Procedura](riapertura.md#segmento-personale).
+
 <a id="c19-09"></a>
 
 ## C19-09 · Migrazione ed evoluzione

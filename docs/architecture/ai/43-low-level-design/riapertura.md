@@ -46,6 +46,15 @@ Il [runbook esistente](https://github.com/MattiaRubino/dante/blob/d4ccaf6051fa39
 4. **Riscontro.** Associare esito remoto e addebito separatamente allo stesso tentativo. Una ricevuta di consegna non prova la lettura. Una fattura non dimostra l’effetto funzionale. In caso di prova esterna incompleta conservare l’esposizione prudenziale e impedire il reinvio incompatibile. Un fatto tardivo può cambiare il saldo anche quando l’incarico è già terminale.
 5. **Buco non registrato.** Un registro che tace non può provare che il processo primario non abbia operato fuori protocollo. Per la riapertura automatica occorre dimostrare la copertura di tutti i produttori e del tratto finale fino all’esclusione della vecchia autorità. Se si ammettono ritiri locali durante un’interruzione senza barriera indipendente, al ripristino trattare l’intero intervallo come incerto finché un’altra prova completa non lo chiude.
 
+<a id="segmento-personale"></a>
+
+### Riscontro di un segmento personale chiuso
+
+1. Mantenere isolata la copia. Dal responsabile della storia indipendente ottenere chiave pubblica, emittente, destinatario, finestra autorizzata, orizzonte delle copie, posizione attesa e impronta. La posizione comprende copia, storia, epoca, flusso, cursore iniziale, predecessore, sequenza finale e segmento. Per questo flusso contare una posizione per ritiro confermato, incluse le decisioni sanitarie. A cursore fermo conservare il predecessore come testa. Esigere una prova anche a lotto vuoto.
+2. Invocare [reconcile_copy](../../../../apps/backend/src/dante/modules/memory/recovery_proof.py) con un limite positivo del responsabile, l’orologio e una lettura locale immediata della concessione. Se manca continuità del controllo locale restituire assenza di concessione. Il documento firmato `personal-withdrawals-v1` deve attestare copertura completa, zero preparazioni irrisolte, esclusione dei produttori precedenti e protezione sufficiente. Le due letture remote sono esterne alle transazioni SQL. La seconda può avere una nuova firma sullo stesso contenuto.
+3. Confrontare la sequenza con i comandi e i punti di controllo del titolare. L’[impronta v1](../../../../apps/backend/src/dante/modules/memory/recovery.py) usa SHA-256 con prefisso `dante.personal-withdrawals.v1` e righe JSON in ASCII, chiavi ordinate, senza spazi, ciascuna terminata da LF come il prefisso. Due righe di intestazione, numero di operazioni e una riga per posizione da zero. Ogni riga operativa lega famiglia, comando tipizzato, revisione assegnata, istante UTC al microsecondo e formato della ricevuta. Non trasmettere queste righe nel documento firmato.
+4. Dopo il commit verificare la stessa attestazione e ricontrollare la copia in una nuova transazione. Una perdita di risposta o un cambiamento impone quarantena. Non compensare una cancellazione. Il solo successo locale non attesta custodia fuori host, copertura di tutti i produttori o autorizzazione alla riapertura.
+
 <a id="riconciliazione"></a>
 
 ## Algoritmo di ricostruzione
