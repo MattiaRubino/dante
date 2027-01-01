@@ -68,6 +68,8 @@ Il [contratto di idempotenza](https://github.com/MattiaRubino/dante/blob/950384e
 
 ## C26-04 · Evoluzione dei dati e rientro
 
+Per il [riesame locale del passaggio](../../../workstreams/44-implementation-plan/registro.md#riesame-partizioni) usare la [procedura di commutazione](../../../workstreams/44-implementation-plan/transizione.md#controllo-rientro) anche in presenza di inventari incompleti. Il ritiro di un solo lato non dimostra la continuità.
+
 Estendere [C19-09](19-persistenza.md#c19-09). Il destinatario va identificato di nuovo prima di numerare qualunque migrazione. Le versioni osservate su main e sul candidato non sono una sequenza applicata a un database verificato.
 
 1. **Espansione.** Introdurre lo spazio additivo, lettori compatibili e indicatori di coesistenza. Mantenere un solo significato autorevole per fatto. Una nuova colonna inizialmente nulla non autorizza valori per default favorevoli.
@@ -82,6 +84,8 @@ Estendere [C19-09](19-persistenza.md#c19-09). Il destinatario va identificato di
 <a id="c26-05"></a>
 
 ## C26-05 · Proiezioni, memoria e modelli derivati
+
+Nel [laboratorio](../../../workstreams/44-implementation-plan/registro.md#rientro-proiezioni) distinguere il ritiro immediato per modifica del perimetro dalla sostituzione a parità di fonti ammesse. Anche il ritorno alla formulazione precedente richiede una nuova generazione esaminata sui dati correnti.
 
 **Indice.** Ogni generazione indica sorgenti, criterio di segmentazione, embedding, dimensione e metrica, regole di accesso, normalizzazione e copertura degli aggiornamenti. Non confrontare distanze provenienti da spazi diversi come se avessero la stessa scala. Costruire la nuova proiezione da una base nota, recuperare variazioni concorrenti, applicare i ritiri anche alla vecchia e rivalidare ogni fonte al consumo. Un cambio di puntatore è reversibile solo se la proiezione di rientro è rimasta corrente, autorizzata e qualificata.
 

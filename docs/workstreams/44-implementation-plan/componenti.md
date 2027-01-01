@@ -513,6 +513,8 @@ Per la [lettura congiunta](registro.md#letture-perimetro), `integrations/availab
 
 ## 11 · Derivati, ricerca delle prove e indice · NEW
 
+[Proiezioni](registro.md#rientro-proiezioni) · C26-05. Nella ricerca sintetica `advance` interdice subito una popolazione superata. `switch` sostituisce la configurazione sullo stesso insieme autorizzato dopo la verifica della generazione qualificata. In Home rimane attivo il lettore lessicale PostgreSQL.
+
 [Percorsi locali](registro.md#percorsi-locali) · D · Dopo la ricostruzione verificare separatamente il valore e la sua fonte. Un sostegno con radice ritirata non spiega la rettifica.
 
 G11 conserva l’origine delle decisioni obbligate o automatiche anche quando cambia lo stimatore. [Verifica fra versioni](registro.md#continuita-versioni).
@@ -949,6 +951,8 @@ Ticket, Bundle, conferma su ramo e revisione, transazione serializzabile, passi 
 
 ## 24 · Storia PostgreSQL e mappature · KEEP
 
+[Commutazione](registro.md#riesame-partizioni) · Per C26-04 conservare la frontiera e verificare ricevute e assenze con la [lettura per partizione](../../../apps/backend/tooling/receipt_partition.py). Distinguere il recupero del seguito dalla ripetizione del comando.
+
 [Percorsi locali](registro.md#percorsi-locali) · C26-02 · Per il rientro provare ogni formato raggiungibile, inclusa la conservazione dei vincoli alla riscrittura.
 
 [Passaggio di versione](registro.md#passaggio-versione) · Pregresso 217 e passaggio a 253 con effetto nativo, ricevuta V1, ritiro e indice ricostruito.
@@ -1147,6 +1151,8 @@ Trasporto modello e login esterno esistono. Nessuno dei due dimostra sincronizza
 <a id="g30"></a>
 
 ## 30 · Qualificazione e laboratorio · ADAPT
+
+[Catalogo e tentativi](registro.md#catalogo-asserzioni) · Verificare con [acceptance_catalog](../../../tooling/ai-evals/acceptance_catalog.py) l’identità della condizione e delle dipendenze prima di collegare la prova. Mantenere nel rapporto diretto ogni caso selezionato, anche quando il costo impedisce ulteriori invii.
 
 [Riesame G–I e C25](registro.md#percorsi-rimanenti) · Nel [confronto](../../../tooling/ai-evals/evaluation_population.py) conservare inventario, soglie, ripetizioni e giudizi concorrenti. Ricostruire prima le coppie per famiglia e poi i motivi di blocco. Le prove con modelli veri restano limitate alla configurazione effettiva.
 

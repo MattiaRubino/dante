@@ -410,6 +410,8 @@ Per [PK127–133](registro.md#serie-ricostruzione) separare recupero della ricev
 
 ### Come riunire le prove della Tappa 5
 
+Partire dal [catalogo C25](registro.md#catalogo-asserzioni). Verificare gli obblighi della singola variante prima di unire osservazioni. Per il cambio di versione controllare separatamente il [passaggio dei dati](registro.md#riesame-partizioni) con `--cutover` e la [validità di una proiezione](registro.md#rientro-proiezioni). Un rientro sull’algoritmo precedente non riapre una copia dei dati superata.
+
 Per [A, B, G, H e I](registro.md#percorsi-rimanenti) distinguere i riscontri PostgreSQL, le prove del componente e i riscontri esterni. Per A e B resta necessaria la sequenza continua fra schede reali dopo autorizzazione. Per C25-04/08/09 ricostruire i confronti dalle ripetizioni conservate e usare gli istanti UTC per la scadenza. Conservare separatamente tutte le violazioni, anche quando il verdetto principale resta invariato.
 
 Per [C–F](registro.md#percorsi-locali) mantenere separati i riscontri di sviluppo e la ripetizione finale A–I dopo il via del titolare. Per C26-02/03 esigere anche [coppie fra versioni e seguito dei lavori](transizione.md#controllo-rientro) quando sono censiti entrambi i lati. Per C26-07 confrontare prima dell’estensione le coppie per classe, lingua e finestra dichiarate prima della prova. Mantenere inalterata l’assegnazione per lavori collegati. Ripetere la verifica dei divieti alla fine della selezione.
