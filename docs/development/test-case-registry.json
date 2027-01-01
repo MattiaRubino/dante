@@ -6644,7 +6644,7 @@
       "path": "tooling/ai-evals/tests/test_evaluation_population.py",
       "suite": "tooling-prototype",
       "contract_id": "P-AI",
-      "purpose": "Compare repeated, paired synthetic outcomes by story and mandatory stratum, diagnose consumer and reviewer failures, and preserve engineering evidence against composition and time changes. Reject partition leakage and altered paired reports, retain simultaneous trial findings and enforce validity at both occurrences of a repeated local time. Reconstruct individual review outcomes across selected and skipped cases, paired costs, scope, hard violations and simultaneous ideal-control and infrastructure failures.",
+      "purpose": "Compare repeated, paired synthetic outcomes by story and mandatory stratum, diagnose consumer and reviewer failures, and preserve engineering evidence against composition and time changes. Reject partition leakage and altered paired reports, retain simultaneous trial findings and enforce validity at both occurrences of a repeated local time. Reconstruct individual review outcomes across selected and skipped cases, paired costs, scope, hard violations and simultaneous ideal-control and infrastructure failures. Pin the baseline, thresholds, required classes, reviewers and exact observations across replays. Check paired uncertainty only for eligible independent families.",
       "invariant": "A contaminated family, missing pair, critical harm, incomplete admission or expired attestation cannot justify deployment, regardless of better aggregate results.",
       "status": "QUALIFIED"
     }

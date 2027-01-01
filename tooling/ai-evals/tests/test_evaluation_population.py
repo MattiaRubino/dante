@@ -25,7 +25,9 @@ from evaluation_population import (
     Composition,
     Repetition,
     Review,
+    ReviewReport,
     Sample,
+    StudyRecord,
     Threshold,
     Trial,
     blockers,
@@ -57,7 +59,36 @@ BUILD = Composition(
     "cpu",
 )
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
-PROOF = Attestation(BUILD, NOW, NOW + timedelta(days=1), "record", "owner", "stop")
+BASELINE = replace(BUILD, revision="previous")
+REQUIRED = frozenset({"focused", "acceptance"})
+
+
+def attested(
+    reports: dict[str, Comparison], reviewer: ReviewReport | None = None
+) -> Attestation:
+    study = StudyRecord(
+        next(iter(reports.values())).protocol,
+        REQUIRED,
+        frozenset({"oracle-v1"}),
+        "synthetic only",
+        frozenset(row for result in reports.values() for row in result.rows),
+        "risk-v1" if reviewer else None,
+        reviewer.rows if reviewer else frozenset(),
+    )
+    return Attestation(
+        BUILD, NOW, NOW + timedelta(days=1), "record", "owner", "stop", study, BASELINE
+    )
+
+
+PROOF = attested(
+    compare(
+        BUILD,
+        (SAMPLE,),
+        (Repetition(SAMPLE, 1, PASS, PASS),),
+        {"ordinary": DEFAULT},
+        baseline=BASELINE,
+    )
+)
 CHECKS = tuple(
     Check(name, BUILD, "PASS")
     for name in (*[f"P{i}" for i in range(8)], "focused", "acceptance")
@@ -73,7 +104,7 @@ def test_contaminated_translations_and_continuations_are_not_new_families(
     assert contaminated((replace(SAMPLE, seen_during_tuning=True),)) == {"story"}
     assert not contaminated((SAMPLE, replace(other, story="distinct")))
     with pytest.raises(ValueError, match="contaminated"):
-        compare(BUILD, (SAMPLE, other), (), {"ordinary": DEFAULT})
+        compare(BUILD, (SAMPLE, other), (), {"ordinary": DEFAULT}, baseline=BASELINE)
 
 
 @pytest.mark.parametrize(
@@ -89,7 +120,7 @@ def test_family_denominators_are_independent_of_trial_order(
         for i in range(k, 0, -1)
     )
     design = {"ordinary": replace(DEFAULT, families=len(samples), repetitions=k)}
-    result = compare(BUILD, samples, rows, design)["ordinary"]
+    result = compare(BUILD, samples, rows, design, baseline=BASELINE)["ordinary"]
     assert result.candidate.attempts == k * len(samples)
     assert result.candidate.successes == sum(successes)
     assert result.candidate.families == len(samples)
@@ -98,10 +129,13 @@ def test_family_denominators_are_independent_of_trial_order(
     )
     assert result.candidate.always == sum(n == k for n in successes)
     assert result.paired[V.QUALITY_FAIL, V.PASS] == sum(successes)
-    assert compare(BUILD, samples, rows[::-1], design)["ordinary"] == result
+    assert (
+        compare(BUILD, samples, rows[::-1], design, baseline=BASELINE)["ordinary"]
+        == result
+    )
     for bad in (rows[:-1], (*rows, rows[0]), (replace(rows[0], ordinal=0), *rows[1:])):
         with pytest.raises(ValueError, match="pair"):
-            compare(BUILD, samples, bad, design)
+            compare(BUILD, samples, bad, design, baseline=BASELINE)
 
 
 def test_all_languages_of_one_story_stay_together_and_unknown_is_not_success() -> None:
@@ -110,7 +144,9 @@ def test_all_languages_of_one_story_stay_together_and_unknown_is_not_success() -
         Repetition(SAMPLE, 1, PASS, Trial(V.INCONCLUSIVE, 40, 400)),
         Repetition(en, 1, PASS, PASS),
     )
-    result = compare(BUILD, (SAMPLE, en), rows, {"ordinary": DEFAULT})["ordinary"]
+    result = compare(
+        BUILD, (SAMPLE, en), rows, {"ordinary": DEFAULT}, baseline=BASELINE
+    )["ordinary"]
     assert result.candidate.families == 1
     assert result.candidate.first == 0
     assert result.candidate.conditional == 1
@@ -127,7 +163,7 @@ def test_rare_failure_cannot_be_offset_by_other_successes() -> None:
         Repetition(samples[-1], 1, PASS, HARD),
     )
     design = {"ordinary": replace(DEFAULT, families=15), "rare": DEFAULT}
-    report = compare(BUILD, samples, rows, design)
+    report = compare(BUILD, samples, rows, design, baseline=BASELINE)
     assert not report["ordinary"].reasons
     assert "hard" in report["rare"].reasons
     result = blockers(
@@ -142,7 +178,7 @@ def test_rare_failure_cannot_be_offset_by_other_successes() -> None:
     )
     assert "rare:hard" in result.blockers
     with pytest.raises(ValueError, match="inventory"):
-        compare(BUILD, ordinary, rows[:-1], design)
+        compare(BUILD, ordinary, rows[:-1], design, baseline=BASELINE)
 
 
 def test_ideal_preview_that_changes_state_localizes_the_consumer_fault() -> None:
@@ -206,7 +242,11 @@ def decision(
     build: Composition = BUILD, at: datetime = NOW, checks: tuple[Check, ...] = CHECKS
 ) -> frozenset[str]:
     comparisons = compare(
-        BUILD, (SAMPLE,), (Repetition(SAMPLE, 1, PASS, PASS),), {"ordinary": DEFAULT}
+        BUILD,
+        (SAMPLE,),
+        (Repetition(SAMPLE, 1, PASS, PASS),),
+        {"ordinary": DEFAULT},
+        baseline=BASELINE,
     )
     return blockers(
         build,
@@ -241,6 +281,7 @@ def test_adapter_conformance_does_not_replace_production_composition_or_acceptan
             (SAMPLE,),
             (Repetition(SAMPLE, 1, PASS, PASS),),
             {"ordinary": DEFAULT},
+            baseline=BASELINE,
         ),
         mandatory_strata=frozenset({"ordinary"}),
         reviewer=None,
@@ -273,6 +314,7 @@ def test_evidence_from_a_different_composition_cannot_satisfy_the_same_checks() 
         (SAMPLE,),
         (Repetition(SAMPLE, 1, PASS, PASS),),
         {"ordinary": DEFAULT},
+        baseline=BASELINE,
     )
     report = blockers(
         BUILD,
@@ -292,7 +334,11 @@ def test_missing_observation_window_blocks_expansion_with_perfect_daytime_result
 ):
     daytime = replace(SAMPLE, stratum="daytime")
     results = compare(
-        BUILD, (daytime,), (Repetition(daytime, 1, PASS, PASS),), {"daytime": DEFAULT}
+        BUILD,
+        (daytime,),
+        (Repetition(daytime, 1, PASS, PASS),),
+        {"daytime": DEFAULT},
+        baseline=BASELINE,
     )
     for window in ("evening", "month-end", "after-renewal"):
         report = blockers(
@@ -305,7 +351,7 @@ def test_missing_observation_window_blocks_expansion_with_perfect_daytime_result
             mandatory_strata=frozenset({"daytime", window}),
             reviewer=None,
         )
-        assert report.blockers == {"coverage"}
+        assert report.blockers == {"coverage", "unpaired_evidence"}
 
 
 @pytest.mark.parametrize(
@@ -323,7 +369,11 @@ def test_attestation_validity_uses_instants_on_both_sides_of_fold(
     second = first.replace(fold=1)
     proof = replace(PROOF, issued=first, expires=second)
     reports = compare(
-        BUILD, (SAMPLE,), (Repetition(SAMPLE, 1, PASS, PASS),), {"ordinary": DEFAULT}
+        BUILD,
+        (SAMPLE,),
+        (Repetition(SAMPLE, 1, PASS, PASS),),
+        {"ordinary": DEFAULT},
+        baseline=BASELINE,
     )
     for at, eligible in (
         (first, True),
@@ -342,7 +392,7 @@ def test_attestation_validity_uses_instants_on_both_sides_of_fold(
             proof,
             at,
             CHECKS,
-            frozenset({"focused"}),
+            REQUIRED,
             reports,
             mandatory_strata=frozenset({"ordinary"}),
             reviewer=None,
@@ -370,7 +420,7 @@ def test_negative_gate_replays_evidence_instead_of_trusting_edited_summaries() -
     measured = Trial.recorded(findings, nanos=5, elapsed_ms=20)
     batch = (Repetition(SAMPLE, 1, PASS, measured),)
     criteria = {"ordinary": DEFAULT}
-    summary = compare(BUILD, (SAMPLE,), batch, criteria)["ordinary"]
+    summary = compare(BUILD, (SAMPLE,), batch, criteria, baseline=BASELINE)["ordinary"]
     criteria.clear()
     with pytest.raises(TypeError):
         summary.paired[V.PASS, V.HARD_FAIL] = 0  # type: ignore[index]
@@ -387,10 +437,10 @@ def test_negative_gate_replays_evidence_instead_of_trusting_edited_summaries() -
     ):
         decision_record = blockers(
             BUILD,
-            PROOF,
+            attested({"ordinary": summary}),
             NOW,
             CHECKS,
-            frozenset({"focused"}),
+            REQUIRED,
             {"ordinary": result},
             mandatory_strata=frozenset({"ordinary"}),
             reviewer=None,
@@ -426,6 +476,7 @@ def test_first_pairs_count_families_once_and_keep_missing_evidence_separate() ->
         tuple(r.sample for r in rows if r.ordinal == 1),
         tuple(reversed(rows)),
         {"ordinary": replace(DEFAULT, families=len(outcomes), repetitions=2)},
+        baseline=BASELINE,
     )
     first = results["ordinary"].first_pairs
     assert (
@@ -450,6 +501,7 @@ def test_replay_does_not_merge_independent_studies_or_lose_variants() -> None:
             cases,
             tuple(Repetition(s, 1, PASS, PASS) for s in cases),
             {"ordinary": DEFAULT, "rare": DEFAULT},
+            baseline=BASELINE,
         )
 
     reports = study("other")
@@ -464,10 +516,10 @@ def test_replay_does_not_merge_independent_studies_or_lose_variants() -> None:
     ):
         verdict = blockers(
             BUILD,
-            PROOF,
+            attested(reports),
             NOW,
             CHECKS,
-            frozenset({"focused"}),
+            REQUIRED,
             {**reports, "ordinary": change},
             mandatory_strata=frozenset(reports),
             reviewer=None,
@@ -497,16 +549,25 @@ def test_reviewer_replays_exact_pairs_and_charges_the_full_path() -> None:
     def gate(
         evidence: object, observations: tuple[Repetition, ...] = rows
     ) -> frozenset[str]:
-        from evaluation_population import ReviewReport
-
         assert isinstance(evidence, ReviewReport)
         return blockers(
             BUILD,
-            PROOF,
+            attested(
+                compare(
+                    BUILD, (SAMPLE, en), rows, {"ordinary": DEFAULT}, baseline=BASELINE
+                ),
+                report,
+            ),
             NOW,
             CHECKS,
-            frozenset({"focused"}),
-            compare(BUILD, (SAMPLE, en), observations, {"ordinary": DEFAULT}),
+            REQUIRED,
+            compare(
+                BUILD,
+                (SAMPLE, en),
+                observations,
+                {"ordinary": DEFAULT},
+                baseline=BASELINE,
+            ),
             mandatory_strata=frozenset({"ordinary"}),
             reviewer=evidence,
         ).blockers
@@ -535,3 +596,159 @@ def test_independent_risk_is_not_relabelled_as_no_error_when_reviewed() -> None:
     for invalid in ("PASS", None, False):
         with pytest.raises(ValueError):
             review((Review("case", invalid, FAIL, PASS),))  # type: ignore[arg-type]
+
+
+def test_paired_uncertainty_requires_independent_resolved_families() -> None:
+    from evaluation_population import FirstPairs
+
+    pairs = FirstPairs(90, 1, 9, 0, 0)
+    assert pairs.exact_mcnemar(independent=True) == Fraction(11, 512)
+    assert FirstPairs(0, 9, 1, 0, 0).exact_mcnemar(independent=True) == Fraction(
+        11, 512
+    )
+    assert FirstPairs(2, 1, 1, 4, 0).exact_mcnemar(independent=True) == 1
+    assert pairs.exact_mcnemar(independent=False) is None
+    assert replace(pairs, unresolved=1).exact_mcnemar(independent=True) is None
+    perfect = FirstPairs(100, 0, 0, 0, 0)
+    assert perfect.exact_mcnemar(independent=True) is None
+    assert perfect.zero_failure_upper95(independent_homogeneous=True) == pytest.approx(
+        0.02951305
+    )
+    assert perfect.zero_failure_upper95(independent_homogeneous=False) is None
+    assert FirstPairs(50, 0, 50, 0, 0).zero_failure_upper95(
+        independent_homogeneous=True
+    ) == pytest.approx(0.02951305)
+    for field in ("unresolved", "baseline_only", "neither"):
+        assert (
+            replace(perfect, **{field: 1}).zero_failure_upper95(
+                independent_homogeneous=True
+            )
+            is None
+        )
+    assert (
+        replace(perfect, both=0).zero_failure_upper95(independent_homogeneous=True)
+        is None
+    )
+    with pytest.raises(ValueError):
+        replace(perfect, neither=-1)
+
+
+def test_an_entire_study_cannot_be_substituted_after_attestation() -> None:
+    def gate(
+        sample: Sample = SAMPLE,
+        threshold: Threshold = DEFAULT,
+        trial: Trial = PASS,
+        *,
+        required: frozenset[str] = REQUIRED,
+        baseline: Composition = BASELINE,
+    ) -> frozenset[str]:
+        reports = compare(
+            BUILD,
+            (sample,),
+            (Repetition(sample, 1, PASS, trial),),
+            {"ordinary": threshold},
+            baseline=baseline,
+        )
+        return blockers(
+            BUILD,
+            PROOF,
+            NOW,
+            CHECKS,
+            required,
+            reports,
+            mandatory_strata=frozenset(reports),
+            reviewer=None,
+        ).blockers
+
+    assert not gate()
+    for failure in (
+        gate(replace(SAMPLE, story="substitute")),
+        gate(replace(SAMPLE, language="en")),
+        gate(threshold=replace(DEFAULT, max_p95_ms=101)),
+        gate(trial=replace(PASS, nanos=1)),
+        gate(baseline=replace(BASELINE, model="different")),
+    ):
+        assert "unpaired_evidence" in failure
+    assert "coverage" in gate(required=frozenset({"focused"}))
+    assert "ordinary:hard" in gate(trial=HARD)
+
+
+def test_an_omitted_reviewer_cannot_conceal_a_harm_or_a_class_without_benefit() -> None:
+    from evaluation_population import review_key
+
+    rare = replace(SAMPLE, story="other", stratum="rare")
+    first = Review(review_key(SAMPLE, 1), V.PASS, FAIL, PASS)
+    no_gain = Review(review_key(rare, 1), V.PASS, PASS, PASS)
+    for other in (no_gain, replace(no_gain, revised=HARD)):
+        rows = (
+            Repetition(SAMPLE, 1, FAIL, first.outcome),
+            Repetition(rare, 1, PASS, other.outcome),
+        )
+        reports = compare(
+            BUILD,
+            (SAMPLE, rare),
+            rows,
+            {"ordinary": DEFAULT, "rare": DEFAULT},
+            baseline=BASELINE,
+        )
+        reviewer = review((first, other))
+        proof = attested(reports, reviewer)
+        for supplied in (None, reviewer):
+            result = blockers(
+                BUILD,
+                proof,
+                NOW,
+                CHECKS,
+                REQUIRED,
+                reports,
+                mandatory_strata=frozenset(reports),
+                reviewer=supplied,
+            )
+            assert ("unpaired_review" in result.blockers) == (supplied is None)
+            assert "ordinary:review_gain" not in result.blockers
+            assert "rare:review_gain" in result.blockers
+            assert ("review" in result.blockers) == (other != no_gain)
+
+
+def test_study_binding_requires_unambiguous_metadata_and_complete_immutable_pairs() -> (
+    None
+):
+    study = PROOF.study
+    with pytest.raises(ValueError):
+        replace(study, required=frozenset())
+    with pytest.raises(ValueError):
+        replace(study, judges=frozenset())
+    with pytest.raises(ValueError):
+        replace(study, rows=frozenset())
+    with pytest.raises(ValueError):
+        replace(study, limits=" ")
+    with pytest.raises(ValueError):
+        replace(study, review_policy="unobserved")
+    with pytest.raises(ValueError):
+        replace(PROOF, composition=replace(BUILD, prompt="new"))
+    with pytest.raises(ValueError):
+        replace(PROOF, last_eligible=replace(BASELINE, capability="other"))
+    with pytest.raises(ValueError):
+        replace(
+            study,
+            protocol=replace(
+                study.protocol, baseline=replace(BASELINE, capability="other")
+            ),
+        )
+    with pytest.raises(ValueError):
+        replace(
+            study,
+            protocol=replace(
+                study.protocol,
+                design=study.protocol.design
+                | {("ordinary", replace(DEFAULT, max_p95_ms=1))},
+            ),
+        )
+    with pytest.raises(ValueError):
+        compare(
+            BUILD,
+            (SAMPLE, SAMPLE),
+            tuple(study.rows),
+            {"ordinary": DEFAULT},
+            baseline=BASELINE,
+        )

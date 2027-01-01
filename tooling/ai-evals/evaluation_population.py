@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from fractions import Fraction
+from math import expm1, log
 from types import MappingProxyType
 from typing import Literal
 
@@ -155,6 +156,45 @@ class FirstPairs:
     neither: int
     unresolved: int
 
+    def __post_init__(self) -> None:
+        counts = (
+            self.both,
+            self.baseline_only,
+            self.candidate_only,
+            self.neither,
+            self.unresolved,
+        )
+        if any(type(n) is not int or n < 0 for n in counts):
+            raise ValueError("invalid paired counts")
+
+    def exact_mcnemar(self, *, independent: bool) -> Fraction | None:
+        """Two-sided conditional probability. No inference from unresolved pairs."""
+        n = self.baseline_only + self.candidate_only
+        if independent is not True or self.unresolved or not n:
+            return None
+        k = min(self.baseline_only, self.candidate_only)
+        if 2 * k >= n - 1:
+            return Fraction(1)
+        # Accumulate binomial coefficients without recomputing factorials.
+        tail = term = 1
+        for i in range(1, k + 1):
+            term = term * (n - i + 1) // i
+            tail += term
+        return Fraction(tail, 1 << (n - 1))
+
+    def zero_failure_upper95(self, *, independent_homogeneous: bool) -> float | None:
+        """One-sided candidate failure bound for independent binary first attempts."""
+        n = self.both + self.candidate_only
+        if (
+            independent_homogeneous is not True
+            or self.unresolved
+            or self.baseline_only
+            or self.neither
+            or not n
+        ):
+            return None
+        return -expm1(log(0.05) / n)
+
 
 def _first_pairs(rows: list[Repetition]) -> FirstPairs:
     """Only independent first attempts enter the paired decision table."""
@@ -191,6 +231,7 @@ class Protocol:
     """One immutable inventory and design shared by all mandatory strata."""
 
     composition: Composition
+    baseline: Composition
     inventory: frozenset[Sample]
     design: frozenset[tuple[str, Threshold]]
 
@@ -217,8 +258,14 @@ def compare(
     inventory: tuple[Sample, ...],
     rows: tuple[Repetition, ...],
     design: dict[str, Threshold],
+    *,
+    baseline: Composition,
 ) -> dict[str, Comparison]:
     """No dropping missing pairs, including entire rare strata. Never infer release."""
+    if len(set(inventory)) != len(inventory):
+        raise ValueError("duplicate inventory")
+    if baseline.capability != composition.capability:
+        raise ValueError("different capability")
     if not design or contaminated(inventory):
         raise ValueError("missing design or contaminated family")
     expected = {s for s in inventory if s.partition == "decision"}
@@ -243,7 +290,9 @@ def compare(
         groups[row.sample.stratum].append(row)
     if len(seen) != sum(design[s.stratum].repetitions for s in expected):
         raise ValueError("missing pair")
-    protocol = Protocol(composition, frozenset(inventory), frozenset(design.items()))
+    protocol = Protocol(
+        composition, baseline, frozenset(inventory), frozenset(design.items())
+    )
     result = {}
     for name, threshold in design.items():
         group = groups[name]
@@ -444,6 +493,54 @@ class Composition:
 
 
 @dataclass(frozen=True, slots=True)
+class StudyRecord:
+    """The predeclared design and complete immutable evidence held by the decision owner."""
+
+    protocol: Protocol
+    required: frozenset[str]
+    judges: frozenset[str]
+    limits: str
+    rows: frozenset[Repetition]
+    review_policy: str | None
+    reviews: frozenset[Review]
+
+    def __post_init__(self) -> None:
+        if (
+            not all(
+                isinstance(group, frozenset)
+                for group in (
+                    self.required,
+                    self.judges,
+                    self.rows,
+                    self.reviews,
+                    self.protocol.inventory,
+                    self.protocol.design,
+                )
+            )
+            or len(dict(self.protocol.design)) != len(self.protocol.design)
+            or not self.required
+            or not self.judges
+            or not self.limits.strip()
+            or not all(v.strip() for v in self.required | self.judges)
+            or (self.review_policy is not None) != bool(self.reviews)
+            or (self.review_policy is not None and not self.review_policy.strip())
+        ):
+            raise ValueError("incomplete study")
+        if self.reviews:
+            review(tuple(self.reviews))
+        self.replay()
+
+    def replay(self) -> dict[str, Comparison]:
+        return compare(
+            self.protocol.composition,
+            tuple(self.protocol.inventory),
+            tuple(self.rows),
+            dict(self.protocol.design),
+            baseline=self.protocol.baseline,
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class Attestation:
     composition: Composition
     issued: datetime
@@ -451,10 +548,17 @@ class Attestation:
     decision_record: str
     owner: str
     stop_procedure: str
+    study: StudyRecord
+    last_eligible: Composition | None
 
     def __post_init__(self) -> None:
         if (
-            self.issued.utcoffset() is None
+            self.study.protocol.composition != self.composition
+            or (
+                self.last_eligible is not None
+                and self.last_eligible.capability != self.composition.capability
+            )
+            or self.issued.utcoffset() is None
             or self.expires.utcoffset() is None
             or (
                 self.issued.astimezone(UTC) >= self.expires.astimezone(UTC)
@@ -481,6 +585,42 @@ class Check:
 class Decision:
     engineering: tuple[Check, ...]
     blockers: frozenset[str]
+
+
+def _review_failures(
+    comparisons: dict[str, Comparison], reviewer: ReviewReport
+) -> set[str]:
+    failures: set[str] = set()
+    # A summary from another arm or a cheaper path is not a review of this study.
+    try:
+        rebuilt = review(tuple(reviewer.rows))
+    except ValueError:
+        failures.add("unpaired_review")
+    else:
+        if rebuilt.blocked:
+            failures.add("review")
+        indexed = {item.case: item for item in rebuilt.rows}
+        if rebuilt != reviewer:
+            failures.add("unpaired_review")
+        for name, comparison in comparisons.items():
+            gain = 0
+            for pair in comparison.rows:
+                observed = indexed.pop(review_key(pair.sample, pair.ordinal), None)
+                if observed is not None:
+                    gain += int(observed.outcome.verdict is V.PASS) - int(
+                        observed.primary.verdict is V.PASS
+                    )
+                if (
+                    observed is None
+                    or observed.primary != pair.baseline
+                    or observed.outcome != pair.candidate
+                ):
+                    failures.add("unpaired_review")
+            if gain <= 0:
+                failures.add(f"{name}:review_gain")
+        if indexed:
+            failures.add("unpaired_review")
+    return failures
 
 
 def blockers(
@@ -510,9 +650,28 @@ def blockers(
         approved.tariff,
     ):
         failures.add("accounting")
-    if not required or not mandatory_strata or comparisons.keys() != mandatory_strata:
+    study = attestation.study
+    original = study.replay()
+    if (
+        not study.required <= required
+        or not required
+        or not mandatory_strata
+        or comparisons.keys() != mandatory_strata
+        or original.keys() != mandatory_strata
+    ):
         failures.add("coverage")
-    if comparisons:
+    replaced = original != comparisons
+    if replaced:
+        failures.add("unpaired_evidence")
+    for name, result in original.items():
+        failures.update(f"{name}:{reason}" for reason in result.reasons)
+    # The retained review also matters when a new report drops the entire arm.
+    stored = review(tuple(study.reviews)) if study.reviews else None
+    if stored is not None:
+        failures.update(_review_failures(original, stored))
+    if reviewer != stored:
+        failures.add("unpaired_review")
+    if comparisons and replaced:
         # Replay the whole study once. Checking each stratum in isolation misses
         # lost variants and stories shared across partitions.
         protocol = next(iter(comparisons.values())).protocol
@@ -526,6 +685,7 @@ def blockers(
                 tuple(protocol.inventory),
                 tuple(row for report in comparisons.values() for row in report.rows),
                 dict(protocol.design),
+                baseline=protocol.baseline,
             )
         except ValueError:
             failures.add("unpaired_evidence")
@@ -534,31 +694,10 @@ def blockers(
                 failures.add("unpaired_evidence")
             for name, result in replay.items():
                 failures.update(f"{name}:{reason}" for reason in result.reasons)
-    if reviewer is not None:
-        # A summary from another arm or a cheaper path is not a review of this study.
-        try:
-            rebuilt = review(tuple(reviewer.rows))
-        except ValueError:
-            failures.add("unpaired_review")
-        else:
-            if rebuilt.blocked:
-                failures.add("review")
-            indexed = {item.case: item for item in rebuilt.rows}
-            if rebuilt != reviewer:
-                failures.add("unpaired_review")
-            for comparison in comparisons.values():
-                for pair in comparison.rows:
-                    observed = indexed.pop(review_key(pair.sample, pair.ordinal), None)
-                    if (
-                        observed is None
-                        or observed.primary != pair.baseline
-                        or observed.outcome != pair.candidate
-                    ):
-                        failures.add("unpaired_review")
-            if indexed:
-                failures.add("unpaired_review")
+    if reviewer is not None and (reviewer != stored or replaced):
+        failures.update(_review_failures(comparisons, reviewer))
     # P0–P7 are prerequisites to considering a controlled P8 rollout.
-    prerequisites = required | {f"P{i}" for i in range(8)}
+    prerequisites = required | study.required | {f"P{i}" for i in range(8)}
     evidence: dict[str, list[Check]] = defaultdict(list)
     for check in checks:
         if check.composition == actual:
