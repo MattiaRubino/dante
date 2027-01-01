@@ -1,5 +1,6 @@
 """PostgreSQL projections. Traverse only references before loading a bounded page of text."""
 
+from contextlib import nullcontext
 from datetime import UTC, datetime
 from time import perf_counter
 from uuid import UUID, uuid7
@@ -44,7 +45,7 @@ from . import (
     week,
     weekly_goal,
 )
-from .access import private_read
+from .access import private_read, series_slot_read
 from .actions import Ticket, changed, instance_button, verified_action
 from .availability import Historical
 from .change_basis import Bundle
@@ -713,10 +714,13 @@ async def window(
                 and head.parent_ref == head.expected_head
                 and not head.timeline_action
             ):
-                async with (
-                    private_read(db, ctx, idle, head.turn_ref, ReadOperation.HISTORY),
-                    private_read(db, ctx, idle, head.turn_ref, ReadOperation.DAY),
-                    private_read(db, ctx, idle, head.turn_ref, ReadOperation.OBJECTIVES),
+                async with private_read(
+                    db,
+                    ctx,
+                    idle,
+                    head.turn_ref,
+                    ReadOperation.HISTORY,
+                    also=(ReadOperation.DAY, ReadOperation.OBJECTIVES),
                 ):
                     # owned() holds the conversation FOR UPDATE through this
                     # projection. The active tip and archive checks above use
@@ -742,34 +746,42 @@ async def window(
                         )
                     )
                     previous = presentation.stored(state)
-                    if previous.habit_basis:
-                        family = ExplanationFamily.HABIT
-                        brief = await personal.explain(
-                            db,
-                            ctx,
-                            binding.reason_for,
-                            previous.habit_basis,
-                            head.question,
-                            head.request_language == "it",
-                        )
-                    elif previous.slot_proof and series_reason.requested(head.question):
-                        family = ExplanationFamily.SERIES_SLOT
-                        brief = await previous.slot_proof.project(
-                            db,
-                            ctx,
-                            binding.reason_for,
-                            head.request_language == "it",
-                        )
-                    elif previous.preference_proof:
-                        family = ExplanationFamily.PREFERENCE
-                        brief = await previous.preference_proof.project(
-                            db,
-                            ctx,
-                            binding.reason_for,
-                            head.request_language == "it",
-                            head.question,
-                            at=previous.slot_proof.start if previous.slot_proof else None,
-                        )
+                    # Only the authorized parent reveals whether this is
+                    # derived from a slot. Do not require calendar access
+                    # for an independent habit or direct preference.
+                    async with (
+                        series_slot_read(db, ctx, idle, head.turn_ref)
+                        if previous.slot_proof
+                        else nullcontext()
+                    ):
+                        if previous.habit_basis:
+                            family = ExplanationFamily.HABIT
+                            brief = await personal.explain(
+                                db,
+                                ctx,
+                                binding.reason_for,
+                                previous.habit_basis,
+                                head.question,
+                                head.request_language == "it",
+                            )
+                        elif previous.slot_proof and series_reason.requested(head.question):
+                            family = ExplanationFamily.SERIES_SLOT
+                            brief = await previous.slot_proof.project(
+                                db,
+                                ctx,
+                                binding.reason_for,
+                                head.request_language == "it",
+                            )
+                        elif previous.preference_proof:
+                            family = ExplanationFamily.PREFERENCE
+                            brief = await previous.preference_proof.project(
+                                db,
+                                ctx,
+                                binding.reason_for,
+                                head.request_language == "it",
+                                head.question,
+                                at=previous.slot_proof.start if previous.slot_proof else None,
+                            )
                 telemetry = db.info.get(EXPLANATION_TELEMETRY)
                 if family and isinstance(telemetry, ExplanationTelemetry):
                     telemetry.record(

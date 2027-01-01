@@ -7063,7 +7063,13 @@ async def test_plan_explanation_retires_when_an_acknowledged_slot_becomes_occupi
 
     from dante.modules.chat import access, presentation, week
     from dante.modules.chat.contracts import PresentationV1
-    from dante.modules.intelligence.application.private_read import InteractiveAccess, Projection
+    from dante.modules.chat.diagnostics import Signal, record
+    from dante.modules.intelligence.application.private_read import (
+        InteractiveAccess,
+        Projection,
+        ReadOperation,
+        decide_read,
+    )
     from dante.modules.temporal import week_solver
     from dante.modules.temporal.activity import TemporalActivityApplication
     from dante.modules.temporal.schedule import AbsoluteIntervalPlacement
@@ -7150,6 +7156,8 @@ async def test_plan_explanation_retires_when_an_acknowledged_slot_becomes_occupi
         with (
             patch.object(access, "current_access", at_boundary),
             patch.object(access, "datetime", wraps=datetime) as clock,
+            patch.object(access, "record", wraps=record) as recorded,
+            patch.object(access, "decide_read", wraps=decide_read) as decisions,
         ):
             clock.now.side_effect = (now, now, now, delivery)
             async with s.factory.begin() as db:
@@ -7157,6 +7165,18 @@ async def test_plan_explanation_retires_when_an_acknowledged_slot_becomes_occupi
                 with pytest.raises(ProblemError, match=r"^chat\.session$"):
                     await presentation.explain_week(db, viewer, 3600, event)
         assert phases == [False, True, False, True]
+        assert [call.args[0] for call in recorded.call_args_list] == [
+            Signal.READ,
+            Signal.USED,
+            Signal.WITHHELD,
+        ]
+        operations = [
+            ReadOperation.HISTORY,
+            ReadOperation.DAY,
+            ReadOperation.AVAILABILITY,
+            ReadOperation.SESSIONS,
+        ]
+        assert [call.args[0].operation for call in decisions.call_args_list] == operations * 2
         assert signals == [(ExplanationFamily.WEEK_PLAN, True)]
 
         start = datetime(2090, 5, 4, 14, tzinfo=UTC)

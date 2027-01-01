@@ -8904,6 +8904,50 @@ async def test_additional_series_slot_is_private_read_only_and_respects_free_tim
                 assert row.answer == "I cannot verify the entire interval."
                 assert not row.timeline_action
 
+    # A live session with availability alone cannot read a series, and
+    # a series reader without availability cannot look for a free slot.
+    from unittest.mock import AsyncMock
+
+    from dante.modules.chat import access, series_suggestion
+    from dante.modules.intelligence.application.private_read import Projection
+
+    async with s.factory.begin() as db:
+        grant = await access.current_access(db, s.ctx.principal, 3600, publishing=False)
+    assert grant
+
+    def without(denied: Projection) -> AsyncMock:
+        assert grant
+        return AsyncMock(
+            return_value=replace(
+                grant,
+                sources=tuple(replace(src, denied=src.denied | {denied}) for src in grant.sources),
+            )
+        )
+
+    async def verify_withdrawal(chat: UUID) -> None:
+        for missing in (Projection.DETAIL, Projection.OCCUPANCY):
+            with monkeypatch.context() as patch:
+                patch.setattr(access, "current_access", without(missing))
+                async with s.factory.begin() as db:
+                    with pytest.raises(ProblemError, match=r"^chat\.session$"):
+                        await window(
+                            db,
+                            s.ctx.principal.account_ref,
+                            ChatWindow(id=chat),
+                            session=s.ctx.principal.auth_session_ref,
+                            ctx=s.ctx,
+                            idle=3600,
+                        )
+
+    for denied in (Projection.DETAIL, Projection.OCCUPANCY):
+        with monkeypatch.context() as patch:
+            patch.setattr(access, "current_access", without(denied))
+            reader = AsyncMock(wraps=series_suggestion.answer)
+            patch.setattr(series_suggestion, "answer", reader)
+            with pytest.raises(ProblemError, match=r"^chat\.session$"):
+                await _save_time(s, question, uuid7())
+            reader.assert_not_awaited()
+
     incomplete = await _save_time(s, question, uuid7())
     async with s.factory.begin() as db:
         initial = await db.get(Turn, incomplete)
@@ -9038,6 +9082,7 @@ async def test_additional_series_slot_is_private_read_only_and_respects_free_tim
             assert "verif" in stored.answer
             fallback_reason = stored.answer
             assert not stored.timeline_action
+        await verify_withdrawal(q.id)
         async with s.factory.begin() as db:
             assert await admit(db, s.ctx.principal, reason, 3600, identity=s.ctx) == (answer, None)
             current = await window(
@@ -9165,6 +9210,8 @@ async def test_additional_series_slot_is_private_read_only_and_respects_free_tim
                     assert title not in text_now
                     assert "sera" not in text_now
                     assert "evening" not in text_now
+            if not (band or explicit):
+                await verify_withdrawal(new_chat)
     assert await view(s, at=now()) == profile
     await issue(
         s, MemoryChange(request=uuid7(), expected=profile.revision, action="PAUSE", zone=ZONE)

@@ -5572,9 +5572,20 @@ async def test_named_day_total_reading_in_home_requires_a_single_measured_object
                 )
                 assert reply.turn
                 assert job is None
-            assert (await time_window(s, key)).turns[-1].answer == (
+            trace: list[str] = []
+            assert (await time_window(s, key, statements=trace)).turns[-1].answer == (
                 "40 pagine in tutto, di cui 20 pagine nel registro."
             )
+            # One pair for all three chat projections. The observation
+            # owner retains its independent checks inside that pair.
+            checks = [
+                "FOR SHARE" in sql
+                for sql in trace
+                if "FROM dante.auth_session " in " ".join(sql.split())
+                and "preferences_revision" in sql
+                and "memory_revision" in sql
+            ]
+            assert checks == [False, False, True, True]
             # A new report may reuse the objective, never the projected 40.
             async with s.factory.begin() as db:
                 implicit, job = await admit(

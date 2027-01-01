@@ -2,7 +2,7 @@
 
 import logging
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
@@ -114,10 +114,13 @@ async def require_interactive(
     return current
 
 
-def _require(decision: ReadDecision) -> None:
-    record_read(_LOG, decision)
-    publishing = decision.boundary is PolicyBoundary.PUBLICATION
-    if decision.outcome is not PolicyDecisionOutcome.ALLOW:
+def _require(decisions: list[ReadDecision]) -> None:
+    # Each projection has a policy result. Only the complete response can
+    # be released, so no successful phase signal until all decisions agree.
+    for decision in decisions:
+        record_read(_LOG, decision)
+    publishing = decisions[0].boundary is PolicyBoundary.PUBLICATION
+    if any(item.outcome is not PolicyDecisionOutcome.ALLOW for item in decisions):
         record(Signal.WITHHELD if publishing else Signal.REJECTED)
         raise problem("session", 403)
     record(Signal.RELEASE if publishing else Signal.READ)
@@ -147,13 +150,14 @@ async def private_read(
     access = await current_access(db, ctx.principal, idle, publishing=False)
     observed = datetime.now(UTC)
     admissions = [decide_read(request, PolicyBoundary.CONTEXT_EXPOSURE, access, observed)]
-    _require(admissions[0])
-    for extra in also:
-        decision = decide_read(
-            replace(request, operation=extra), PolicyBoundary.CONTEXT_EXPOSURE, access, observed
+    if also:
+        admissions.extend(
+            decide_read(
+                replace(request, operation=extra), PolicyBoundary.CONTEXT_EXPOSURE, access, observed
+            )
+            for extra in also
         )
-        _require(decision)
-        admissions.append(decision)
+    _require(admissions)
     try:
         yield admissions[0]
     except Exception:
@@ -163,8 +167,8 @@ async def private_read(
     # Hold the final owner and session locks through the caller's short commit.
     current = await current_access(db, ctx.principal, idle, publishing=True)
     delivered = datetime.now(UTC)
-    for admission in admissions:
-        _require(
+    _require(
+        [
             decide_read(
                 admission.request,
                 PolicyBoundary.PUBLICATION,
@@ -172,4 +176,13 @@ async def private_read(
                 delivered,
                 admission=admission,
             )
-        )
+            for admission in admissions
+        ]
+    )
+
+
+def series_slot_read(
+    db: AsyncSession, ctx: DanteContext, idle: int, work: UUID
+) -> AbstractAsyncContextManager[ReadDecision]:
+    """The suggestion and its dependent explanations share both grants."""
+    return private_read(db, ctx, idle, work, ReadOperation.AVAILABILITY, also=(ReadOperation.DAY,))

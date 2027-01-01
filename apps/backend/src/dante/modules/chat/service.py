@@ -1,7 +1,6 @@
 """Admission, external work, and publication have separate transaction lifetimes."""
 
 import asyncio
-from contextlib import nullcontext
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from time import monotonic
@@ -102,7 +101,7 @@ from . import (
     weekly_goal,
     weekly_language,
 )
-from .access import private_read, require_interactive
+from .access import private_read, require_interactive, series_slot_read
 from .ask import ask_day, parse_ask
 from .change_basis import Bundle
 from .clarification import ListQuestion
@@ -1105,7 +1104,7 @@ async def admit(
                 ticket = ticket.model_copy(update={"preference_basis": series_stamp})
         elif suggestion:
             summary_excluded = True
-            async with private_read(db, view, idle, turn, ReadOperation.AVAILABILITY) as access:
+            async with series_slot_read(db, view, idle, turn) as access:
                 if not access.valid_until:
                     raise problem("session", 403)
                 reply = await series_suggestion.answer(
@@ -1183,12 +1182,15 @@ async def admit(
                 reply = Reply(message)
         elif intake and route == "objective_total":
             summary_excluded = True
-            async with (
-                private_read(db, view, idle, turn, ReadOperation.HISTORY)
+            async with private_read(
+                db,
+                view,
+                idle,
+                turn,
+                ReadOperation.DAY,
+                also=(ReadOperation.OBJECTIVES, ReadOperation.HISTORY)
                 if total is None
-                else nullcontext(),
-                private_read(db, view, idle, turn, ReadOperation.DAY),
-                private_read(db, view, idle, turn, ReadOperation.OBJECTIVES),
+                else (ReadOperation.OBJECTIVES,),
             ):
                 checked_total = await quantity_reports.clarify_total(
                     db,
@@ -1232,9 +1234,8 @@ async def admit(
                     await timeline_titles.answer(db, view, title_query, q.language == "it")
                 )
         elif course:
-            async with (
-                private_read(db, view, idle, turn, ReadOperation.HISTORY),
-                private_read(db, view, idle, turn, ReadOperation.DAY),
+            async with private_read(
+                db, view, idle, turn, ReadOperation.HISTORY, also=(ReadOperation.DAY,)
             ):
                 message, ticket = await courses.answer(
                     db, view, idle, c, q, parent, surface, course, now
