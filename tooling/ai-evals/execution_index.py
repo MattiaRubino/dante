@@ -655,6 +655,27 @@ def revision() -> tuple[str, bool]:
     return git("rev-parse", "HEAD"), bool(git("status", "--porcelain"))
 
 
+def execute_group(
+    group: str, selectors: dict[str, tuple[str, ...]], probe: Observation, *observers: object
+) -> dict[str, dict[str, Any]]:
+    """Use exactly the reviewed collection and the same call tracer in either runner."""
+    selected = probe.selection
+    if not selected or any(not w.link.path.startswith(GROUPS[group]) for w in selected):
+        raise ValueError("unexpected group selection")
+    targets = sorted(
+        {
+            str(PROJECT / target) + (f"[{label}]" if label else "")
+            for target in {w.link.target for w in selected}
+            for label in selectors.get(target, ("",))
+        }
+    )
+    if group == "observability":
+        # The platform suite imports tooling.observability from the repository root.
+        sys.path.insert(0, str(PROJECT))
+    code = pytest.main(["--no-cov", "-q", "--tb=short", *targets], plugins=[probe, *observers])
+    return probe.reports(code)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("group", choices=[*GROUPS, "review", "inventory"])
@@ -702,23 +723,12 @@ def main() -> int:
     )
     if {w.link.catalog for w in selected} != set(prefixes):
         parser.error("every catalog must have tests in the selected group")
-    targets = sorted(
-        {
-            str(PROJECT / target) + (f"[{label}]" if label else "")
-            for target in {w.link.target for w in selected}
-            for label in selectors.get(target, ("",))
-        }
-    )
-    if args.group == "observability":
-        # The platform suite imports tooling.observability from the repository root.
-        sys.path.insert(0, str(PROJECT))
     probe = Observation(selected)
     if any(path.exists() for path in args.paths):
         parser.error("output already exists")
     with ExitStack() as stack:
         files = [stack.enter_context(path.open("x", encoding="utf-8")) for path in args.paths]
-        code = pytest.main(["--no-cov", "-q", "--tb=short", *targets], plugins=[probe])
-        reports = probe.reports(code)
+        reports = execute_group(args.group, selectors, probe)
         changed = inventories(prefixes) != batches or before != revision()
         for prefix, file in zip(prefixes, files, strict=True):
             report = reports[prefix]

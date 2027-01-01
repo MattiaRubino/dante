@@ -1149,3 +1149,300 @@ def test_index_counts_requirements_separately_from_reused_observations(
     monkeypatch.delitem(ix.MANIFESTS, "AC08")
     with pytest.raises(ValueError, match="execution catalogs"):
         ix.coverage_index()
+
+
+def test_scenario_plan_preserves_exact_boundaries_and_reverse_assertion_links(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from collections import Counter
+
+    import scenario_plan as sp
+    from qualification import fingerprint
+
+    monkeypatch.setattr(pytest, "main", lambda *a, **kw: pytest.fail("unexpected execution"))
+    plan, selected = sp.compile_plan(tuple(sp.REVIEWS))
+    original = sp.analyse(*sp.load_sources())
+    assert plan["cases"].keys() == original.keys()
+    assert len(plan["traces"]) == 773
+    declared: Counter[tuple[str, str]] = Counter()
+    for key, case in plan["cases"].items():
+        source = original[key]
+        assert case["initial_state_and_perturbations"] == source.condition
+        assert case["required_and_permitted_outcomes"] == source.obligation
+        assert case["revision"] == source.revision
+        assert all(
+            case[k]
+            for k in (
+                "actors",
+                "authority",
+                "logical_clock",
+                "first_check",
+                "forbidden",
+                "risk_if_boundary_breached",
+            )
+        )
+        assert set(case["obligations"]) == set(source.contracts)
+        for contract, rule in case["obligations"].items():
+            if source.status == "TODO":
+                assert case["deferred"]["reason"] and not rule["proofs"]
+                continue
+            assert rule["proofs"] and case["deferred"] is None
+            for identity in rule["proofs"]:
+                witness = plan["witnesses"][identity]
+                assert fingerprint(witness) == identity
+                link = witness["link"]
+                assert (link["scenario"], link["contract"]) == (key, contract)
+                declared.update(
+                    (parameter, identity) for parameter in link["applies_to"] or link["parameters"]
+                )
+    actual: Counter[tuple[str, str]] = Counter()
+    for parameter, trace in plan["traces"].items():
+        assert trace["sharing_reason"]
+        for identity in trace["witnesses"]:
+            item = plan["witnesses"][identity]
+            assert trace["fixture_revision"] == item["source_sha256"]
+            assert trace["target"] == item["link"]["path"] + "::" + item["link"]["function"]
+            actual[parameter, identity] += 1
+    assert actual == declared and len(actual) == sum(len(w.link.required) for w in selected)
+    assert any(
+        len({plan["witnesses"][i]["link"]["function_sha256"] for i in t["witnesses"]}) > 1
+        for t in plan["traces"].values()
+    )
+    assert "verdict" not in plan
+    original["AC25-01"] = replace(original["AC25-01"], revision=original["AC25-02"].revision)
+    with pytest.raises(ValueError, match="boundaries"):
+        sp.describe(original, "AC25")
+    with pytest.raises(ValueError, match="executable"):
+        sp.compile_plan(("AC09",), "AC09-12")
+    monkeypatch.delitem(sp.EXCLUSIONS, "AC09-12")
+    with pytest.raises(ValueError, match="exclusions"):
+        sp.compile_plan(("AC09",))
+
+
+def test_offline_attempts_keep_failures_gaps_and_all_earlier_assessments(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import execution_index as ix
+    import repeat_trials as trials
+    from qualification import fingerprint
+
+    monkeypatch.setattr(ix, "revision", lambda: ("d" * 40, False))
+    selected = trials.Selection.load("AC25-01", 3, 71)
+    w = selected.groups["lab"][0]
+    node = w.link.target
+    assert w.link.parameters == (fingerprint(node),)
+    folder = tmp_path / "trials"
+
+    def attempt(selection: trials.Selection, group: str, number: int) -> dict[str, Any]:
+        probe = ix.Observation(selection.groups[group])
+        probe.nodes[node] = node
+        probe.phases[node] = [
+            ("setup", "passed"),
+            ("call", "failed" if number == 1 else "passed"),
+            ("teardown", "passed"),
+        ]
+        probe.lines[node] = {item.line for item in selection.groups[group]}
+        probe.phase_ns[node] = [1, 10, 1]
+        report = probe.report(int(number == 1))
+        report.update(
+            group=group,
+            catalog="AC25",
+            revision="d" * 40,
+            dirty=False,
+            python=sys.version,
+            pytest=pytest.__version__,
+        )
+        return {
+            "case": selection.digest,
+            "number": number,
+            "run": probe.run,
+            "group": group,
+            "sandbox": fingerprint(number),
+            "worker_exit": 9 if number == 2 else 0,
+            "started_utc": "2026-10-25T01:20:00+00:00",
+            "elapsed_ns": 100,
+            "observation": None
+            if number == 2
+            else {
+                "case": selection.digest,
+                "report": report,
+                "process_cpu_ns": 12,
+                "databases": {},
+                "failed_assertions": {fingerprint(node): w.line} if number == 1 else {},
+            },
+        }
+
+    monkeypatch.setattr(trials, "collect", attempt)
+    assert not trials.run(selected, folder)
+    first = trials.read(folder / "grade-1.json")
+    assert [r["obligations"][0]["status"] for r in first["repetitions"]] == [
+        "FAIL",
+        "INCONCLUSIVE",
+        "PASS",
+    ]
+    assert len(set(first["attempts"])) == 3
+    with pytest.raises(FileExistsError):
+        trials.run(selected, folder)
+    monkeypatch.setattr(trials, "collect", lambda *a: pytest.fail("unexpected retry"))
+    assert not trials.record_grade(selected, folder, 2, stable_order=True)
+    second = trials.read(folder / "grade-2.json")
+    assert second["criterion"] != first["criterion"]
+    assert second["previous"] == fingerprint(first)
+    assert second["attempts"] == first["attempts"]
+    assert second["repetitions"] == first["repetitions"]
+    with pytest.raises(FileExistsError):
+        trials.record_grade(selected, folder, 2)
+    assert first == trials.read(folder / "grade-1.json")
+    with pytest.raises(ValueError, match="stale"):
+        trials.record_grade(
+            replace(selected, spec={**selected.spec, "python_hash_seed": 72}), folder, 3
+        )
+    broken = folder / "2-lab.json"
+    old = broken.read_bytes()
+    broken.write_bytes((folder / "3-lab.json").read_bytes())
+    with pytest.raises(ValueError, match="position"):
+        trials.record_grade(selected, folder, 3)
+    broken.write_bytes(old.replace(b'"worker_exit": 9', b'"worker_exit": 0'))
+    with pytest.raises(ValueError, match="invalid trial artifact"):
+        trials.record_grade(selected, folder, 3)
+    assert not (folder / "grade-3.json").exists()
+
+
+def test_offline_isolation_rejects_replayed_process_database_and_cluster(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from copy import deepcopy
+
+    import execution_index as ix
+    import repeat_trials as trials
+    from qualification import fingerprint
+
+    monkeypatch.setattr(ix, "revision", lambda: ("a" * 40, False))
+    selected = trials.Selection.load("AC20-20", 2, 123)
+    group = selected.groups["backend"]
+    key = group[0].link.required[0]
+
+    def trial(i: int) -> dict[str, Any]:
+        run = str(i) * 32
+        return {
+            "run": run,
+            "group": "backend",
+            "case": selected.digest,
+            "started_utc": "2026-01-01T10:00:00+00:00",
+            "elapsed_ns": 10,
+            "sandbox": fingerprint(i),
+            "observation": {
+                "report": {"complete": True, "run": run, "group": "backend"},
+                "case": selected.digest,
+                "process_cpu_ns": 12,
+                "databases": {
+                    key: {
+                        "cluster": fingerprint(["cluster", i]),
+                        "database": fingerprint(["db", i]),
+                        "stage": "migrated",
+                    }
+                },
+            },
+        }
+
+    isolation = trials.Isolation(set(), set(), set(), set())
+    isolation.check(trial(1), group)
+    for field in ("run", "sandbox", "cluster", "database", "missing"):
+        changed = trial(2)
+        if field in ("run", "sandbox"):
+            changed[field] = trial(1)[field]
+        elif field == "missing":
+            changed["observation"]["databases"].clear()
+        else:
+            changed["observation"]["databases"][key][field] = trial(1)["observation"]["databases"][
+                key
+            ][field]
+        with pytest.raises(ValueError, match="state|setup"):
+            deepcopy(isolation).check(changed, group)
+    isolation.check(trial(2), group)
+    assert len(isolation.databases) == len(isolation.clusters) == 2
+    monkeypatch.setattr(ix, "revision", lambda: ("a" * 40, True))
+    with pytest.raises(ValueError, match="source changed"):
+        selected.verify_source()
+    with pytest.raises(ValueError, match="clean source"):
+        trials.Selection.load("AC25", 2, 0)
+    for repeat, seed in ((0, 1), (True, 1), (1, -1), (1, 2**32)):
+        with pytest.raises(ValueError, match="seed"):
+            trials.Selection.load("AC25", repeat, seed)
+
+
+def test_reassess_order_only_marks_the_moved_parameters(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import execution_index as ix
+    import repeat_trials as trials
+    from qualification import fingerprint
+
+    monkeypatch.setattr(ix, "revision", lambda: ("a" * 40, False))
+    selected = trials.Selection.load("AC25", 2, 123)
+    plan = selected.spec["plan"]
+    lab = [k for k, t in plan["traces"].items() if t["target"].startswith(ix.GROUPS["lab"])]
+    moved = {lab[0], lab[1]}
+    # Use the reviewed opaque parameters directly as synthetic node names.
+    monkeypatch.setattr(
+        ix,
+        "fingerprint",
+        lambda x: x if isinstance(x, str) and x in plan["traces"] else fingerprint(x),
+    )
+    for i in (1, 2):
+        for group, ws in selected.groups.items():
+            probe = ix.Observation(ws)
+            for w in ws:
+                for node in w.link.required:
+                    probe.nodes[node] = w.link.target
+                    probe.lines.setdefault(node, set()).add(w.line)
+            nodes = list(probe.nodes)
+            if i == 2 and group == "lab":
+                nodes[0], nodes[1] = nodes[1], nodes[0]
+            for node in nodes:
+                probe.phases[node] = [(phase, "passed") for phase in ("setup", "call", "teardown")]
+                probe.phase_ns[node] = [1, 2, 3]
+            report = probe.report(0)
+            report.update(
+                group=group,
+                catalog="AC25",
+                revision="a" * 40,
+                dirty=False,
+                python=sys.version,
+                pytest=pytest.__version__,
+            )
+            trials.save(
+                tmp_path / f"{i}-{group}.json",
+                {
+                    "run": probe.run,
+                    "case": selected.digest,
+                    "number": i,
+                    "started_utc": "2026-01-01T10:00:00+00:00",
+                    "group": group,
+                    "sandbox": fingerprint([i, group]),
+                    "elapsed_ns": 100,
+                    "worker_exit": 0,
+                    "observation": {
+                        "case": selected.digest,
+                        "process_cpu_ns": 12,
+                        "report": report,
+                        "databases": {},
+                        "failed_assertions": {},
+                    },
+                },
+            )
+    ordinary = trials.assess(selected, tmp_path)
+    assert all(
+        o["status"] == "PASS" for grade in ordinary["repetitions"] for o in grade["obligations"]
+    )
+    strict = trials.assess(selected, tmp_path, True)
+    assert strict["repetitions"][0] == ordinary["repetitions"][0]
+    changes = {
+        p
+        for o in strict["repetitions"][1]["obligations"]
+        if o["status"] == "INCONCLUSIVE"
+        for details in o["observations"].values()
+        for p, v in details.items()
+        if v == "order_not_reproduced"
+    }
+    assert changes == moved

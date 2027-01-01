@@ -6128,6 +6128,12 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 - **Controllo aggiuntivo.** Dal 14 gennaio 2027 alle 11 UTC in Europe/Rome, per ogni intero da 1 a 1440 in entrambe le lingue ruotare le sei permutazioni fra verbo di ricerca, minuti e settimana corrente. Ripetere con una restrizione serale IT o un’eccezione di giorno EN. Verificati 2880 casi positivi e 2880 esclusioni su `home_plan` per l’ingresso positivo, `partition`, `build` e `restricted` per entrambi. Mediana su sette serie da 250 chiamate a `home_plan` con sorgente preparata da 1440 minuti, 103,32 µs IT e 111,16 µs EN. Esclusi I/O e database.
 - **Stato a quella revisione.** Per AC12-01 e C12-03 vedere il successivo [obiettivo settimanale](#obiettivo-settimana). Nessuna decisione implicita su attività o totale personale in assenza di riferimento. Tappa 3 a 162/179, insieme 634/906. E2E e B14 non eseguiti.
 
+<a id="prove-ripetibili"></a>
+
+### Tappa 5 · Piano delle prove, ripetizioni e valutazioni
+
+**Piano su `bfb40f0f1` pulito.** G30, C25-01 e C25-02. Ricostruire dall’intero catalogo del 43 le condizioni, le conseguenze e i confini di ogni variante, compresi i rinvii del 44. Condividere solo l’esecuzione dello stesso parametro fisico, mantenendo identificabili tutti gli obblighi. Verificare contro cambi di versione, scambi, omissioni, guasti e riuso dello stato. Ripetere solo il laboratorio AC25 e una prova di isolamento PostgreSQL. Conservare fatti e valutazioni distinte per obbligo e ripetizione. Nessuna promozione, chiamata esterna o validazione B14.
+
 <a id="riscontri-regia"></a>
 
 ### Tappa 5 · Regia del turno, comprensione e continuità

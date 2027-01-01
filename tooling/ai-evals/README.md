@@ -41,6 +41,23 @@ The reviewed catalogs cover [AC05](ac05_assertions.json), [AC06](ac06_assertions
 
 Run `apps/backend/.venv/bin/python tooling/ai-evals/execution_index.py inventory` from the repository root to inspect all catalogs together without collecting or running tests. Counts distinguish scenario and contract pairs, observer links, parameter bindings and distinct assertion points. The latter count the same parameter, line and expression once across obligations. The index records coverage of declarations. Only a separate run and review can establish which assertions executed.
 
+### Offline scenario plans and repetitions
+
+[scenario_plan.py](scenario_plan.py) emits the full plan as JSON. Read a case with its shared setup, ordered changes, normative outcomes and contract references. Follow `proofs` to an observer, test, helper, expression and applicable parameters. Each entry under `traces` maps a collected node back to every applicable witness. Sharing a trace never merges verdicts. The reviewed impact estimates describe potential harm if the boundary fails. A failed assertion requires diagnosis independently of those estimates. A new ordered revision digest requires a review of the affected chapter.
+
+Run from the root of a clean checkout, using a fresh ignored directory per sample. Choose a single catalog or a scenario whose selection covers every required parameter of the selected functions. Use the complete catalog if a conditional selection would leave unobserved parameters.
+
+```bash
+apps/backend/.venv/bin/python tooling/ai-evals/scenario_plan.py
+apps/backend/.venv/bin/python tooling/ai-evals/repeat_trials.py run AC25 temp/trials-lab --repeat 2 --seed 71
+apps/backend/.venv/bin/python tooling/ai-evals/repeat_trials.py regrade temp/trials-lab 2 --stable-order
+apps/backend/.venv/bin/python tooling/ai-evals/repeat_trials.py run AC20-20 temp/trials-db --repeat 2 --seed 71
+```
+
+[repeat_trials.py](repeat_trials.py) fixes the schedule, source, Python dependencies, time rules and input identities before dispatch. The seed controls Python hashing. Synthetic fixture times and event order remain in the pinned cases. Each group in each repetition gets a new interpreter, temporary directory and cache. Integration fixtures supply disposable PostgreSQL state. Only its opaque identities are retained. The worker records test-process CPU time and parameter timings, the parent records UTC start and elapsed time including startup. No provider work is budgeted here.
+
+Keep the case, every numbered group attempt and all numbered assessments together. The first assessment requires all assigned observations and successful phases. A worker interruption is inconclusive. An identified failing assertion stays visible independently of other missing observations. Regrading reads the same sample on the same clean revision without running pytest. The optional second criterion also checks parameter positions against the first run. Append the next number only. Changed source, missing artifacts, replayed state and a changed sample invalidate comparison. Digests detect drift within a trusted local run. These outcomes concern the local assertions only. The register governs deferrals and external validation.
+
 AC09 excludes temporary chat and AC10 excludes the three deferred document scenarios. Each approved exclusion requires its exact requirement revision, TODO state and decision reference. A change requires a new scope review. For these two catalogs `complete` describes the selected run only. The report must also include `catalog_complete: false` and the versioned `deferred` entries. Scenarios in progress still require all their declared local observers.
 
 An observer normally applies to every parameter of its target. When two branches require different outcomes, `applies_to` names the exact nonempty subset of parameter fingerprints for that assertion. The union must cover the whole target. Unconditional assertions still apply to every branch. For a test that calls a local helper directly, `helper` scopes the expression to that function and the revision binds both sources in order. A unittest method uses `ClassName::test_method` and an explicit assertion call on `self`.
