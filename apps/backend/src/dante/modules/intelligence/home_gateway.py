@@ -50,7 +50,7 @@ def enabled() -> bool:
 
 
 def available() -> bool:
-    if not enabled():
+    if not enabled() or not home.transport_qualified():
         return False
     try:
         home.credential()
@@ -129,7 +129,10 @@ def known_policy(value: object) -> str:
 
 def _current_envelope() -> bool:
     # The tokenizer and maximum cost are qualified for one exact context.
-    return (LIMITS.input_bytes, LIMITS.output_tokens) == (home.INPUT, home.OUTPUT)
+    return home.transport_qualified() and (LIMITS.input_bytes, LIMITS.output_tokens) == (
+        home.INPUT,
+        home.OUTPUT,
+    )
 
 
 def qualified(profile: HomeProfile, language: str) -> Manifest | None:

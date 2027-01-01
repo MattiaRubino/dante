@@ -7259,27 +7259,41 @@ async def test_review_withdrawn_after_claim_cannot_consume_a_second_call(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("remaining", [0, 1])
+@pytest.mark.parametrize("change", ["empty", "partial", "expiry", "retry", "library"])
 async def test_retired_composition_before_dispatch_preserves_native_access(
     migrated_database: Any,
     monkeypatch: pytest.MonkeyPatch,
-    remaining: int,
+    change: str,
 ) -> None:
     from tests.integration.database.chat_delivery_support import clients
     from tests.integration.database.watch_support import owner_scene
 
     from dante.modules.chat.ledger import Ledger
     from dante.modules.intelligence import home_gateway as gateway
+    from dante.modules.intelligence.adapters.outbound.model import provider_http
 
     original = Ledger._claim
     catalogue = gateway.catalogue()
-    retired = catalogue[-remaining:] if remaining else ()
+    retired = catalogue[-1:] if change == "partial" else ()
+    if change == "expiry":
+        monkeypatch.setenv(
+            "DANTE_UAT_CHAT_TRANSPORT_REVIEW", "home-http-v1:" + "e" * 64 + ":100:200"
+        )
+        monkeypatch.setattr(provider_http, "_WINDOW", provider_http.ReviewWindow.load())
+        monkeypatch.setattr(provider_http, "time", lambda: 199.999)
     claims = []
 
     async def retire(worker: Ledger, request: Any) -> bool:
         assert await original(worker, request)
         claims.append(request)
-        monkeypatch.setattr(gateway, "catalogue", lambda: retired)
+        if change == "expiry":
+            monkeypatch.setattr(provider_http, "time", lambda: 200)
+        elif change == "library":
+            monkeypatch.setattr(provider_http, "_CORE", "unreviewed")
+        elif change == "retry":
+            monkeypatch.setattr(provider_http, "_RETRIES", 1)
+        else:
+            monkeypatch.setattr(gateway, "catalogue", lambda: retired)
         return True
 
     async def forbidden(_: ChatRequest) -> ChatResponse:
@@ -7300,6 +7314,11 @@ async def test_retired_composition_before_dispatch_preserves_native_access(
             assert (row.status, entry.outcome) == ("stopped", "not_sent")
             assert entry.charge == row.charge == 0
             assert row.answer is None
+            archived = gateway.historical_profile(
+                entry.policy, entry.route, entry.model, entry.tariff
+            )
+            assert archived
+            assert archived.maximum == entry.reserved
         next_turn = ChatSend(
             id=uuid7(), request=uuid7(), question="Why does ice float?", language="en"
         )

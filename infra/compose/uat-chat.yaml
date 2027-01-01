@@ -3,6 +3,7 @@ services:
   api:
     environment:
       DANTE_UAT_CHAT_ENABLED: "1"
+      DANTE_UAT_CHAT_TRANSPORT_REVIEW: "${DANTE_UAT_CHAT_TRANSPORT_REVIEW:-}"
       DANTE_UAT_CHAT_KEY_FILE: /run/secrets/openai-chat
     networks: [chat-egress]
     secrets: [openai-chat]

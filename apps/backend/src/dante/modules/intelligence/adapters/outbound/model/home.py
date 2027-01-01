@@ -215,6 +215,10 @@ def snapshot(
     return parse_route_config(json.dumps(doc, sort_keys=True).encode(), revision)
 
 
+def transport_qualified() -> bool:
+    return provider_http.home_qualified()
+
+
 def enabled() -> bool:
     return os.getenv("DANTE_UAT_CHAT_ENABLED") == "1" and os.getenv("DANTE_ENV", "local") in {
         "local",
@@ -501,12 +505,17 @@ async def exchange(request: ChatRequest) -> ChatResponse:
     try:
         body = payload(request)
         encoded = _verify_final_body(request, body)
+        if not transport_qualified():
+            raise ValueError("unqualified transport")
         key = credential()
     except (KeyError, ValueError, OSError) as exc:
         raise ChatPreflightError("local preflight failed") from exc
-    status, content = await provider_http.post_home(
-        ENDPOINT, seconds=45, authorization="Bearer " + key, content=encoded, limit=CEILING.size
-    )
+    try:
+        status, content = await provider_http.post_home(
+            ENDPOINT, seconds=45, authorization="Bearer " + key, content=encoded, limit=CEILING.size
+        )
+    except provider_http.UnqualifiedTransportError as exc:
+        raise ChatPreflightError("local preflight failed") from exc
     if status in {400, 401, 403, 404, 413, 422, 429}:
         raise ChatPreflightError("provider rejected request")
     if not 200 <= status < 300:

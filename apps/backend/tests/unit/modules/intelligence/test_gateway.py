@@ -1355,3 +1355,119 @@ def test_parallel_review_rechecks_its_own_budget_authority_and_obligation_set() 
     assert uncertain.stopped is Interruption.EVIDENCE
     assert uncertain.needs_reconciliation
     assert uncertain.evaluation is None
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+@pytest.mark.parametrize("change", ["http", "core", "retry", "expired", "missing", "replaced"])
+def test_transport_review_blocks_new_work_but_preserves_original_accounts(
+    language: str,
+    change: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dante.modules.intelligence.adapters.outbound.model.chat import ChatPreflightError
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "1")
+    monkeypatch.setenv("DANTE_ENV", "local")
+    monkeypatch.setattr(home, "credential", lambda: "unused")
+    setting = "DANTE_UAT_CHAT_TRANSPORT_REVIEW"
+    record = "home-http-v1:" + "a" * 64 + ":100:200"
+    monkeypatch.setenv(setting, record)
+    monkeypatch.setattr(provider_http, "_WINDOW", provider_http.ReviewWindow.load())
+    monkeypatch.setattr(provider_http, "time", lambda: 100)
+    assert gw.available()
+    profiles = tuple((kind, gw.interpretation(kind, language)) for kind in HOME_PROFILES)
+    monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", ",".join(p.digest for _, p in profiles))
+    scope = gw.mandate(uuid7(), language, datetime.now(UTC) + timedelta(minutes=1))
+    policy = gw.policy_for("?", language, False)
+    plan = gw.select(scope, policy, Task.DIALOGUE, "?", ())
+    assert plan
+    assert plan.resolve(plan.first)
+    assert all(gw.qualified(kind, language) == p for kind, p in profiles)
+    if change == "http":
+        monkeypatch.setattr(http, "__version__", "different")
+    elif change == "core":
+        monkeypatch.setattr(provider_http, "_CORE", None)
+    elif change == "retry":
+        monkeypatch.setattr(provider_http, "_RETRIES", 1)
+    elif change == "expired":
+        monkeypatch.setattr(provider_http, "time", lambda: 200)
+    elif change == "missing":
+        monkeypatch.delenv(setting)
+    else:
+        monkeypatch.setenv(setting, record.replace(":200", ":300"))
+    monkeypatch.setattr(home, "credential", lambda: pytest.fail("unqualified credential access"))
+    monkeypatch.setattr(provider_http, "_new_client", lambda: pytest.fail("unqualified transport"))
+    assert not gw.available()
+    assert not gw.select(scope, policy, Task.DIALOGUE, "?", ())
+    assert not plan.resolve(plan.first)
+    assert all(gw.qualified(kind, language) is None for kind, _ in profiles)
+    for route in (*gw.catalogue(), *(p for _, p in profiles)):
+        ref = (route.policy, route.digest, route.model, route.tariff.version)
+        receipt = gw.historical_profile(*ref)
+        assert receipt
+        assert receipt.tariff == route.tariff
+        assert gw.reads_reservation(gw.recovery_reference(*ref), receipt.maximum)
+        packet = ChatRequest(
+            route.model,
+            (Message("system", route.instructions), Message("user", "?")),
+            home.OUTPUT,
+            route.digest if route.purpose != "dialogue" else None,
+        )
+        with pytest.raises(ChatPreflightError):
+            asyncio.run(home.exchange(packet))
+
+
+def test_transport_review_denies_bad_records_and_only_renews_on_deployment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    setting = "DANTE_UAT_CHAT_TRANSPORT_REVIEW"
+    stamp = "home-http-v1:" + "1" * 64
+    monkeypatch.setattr(provider_http, "time", lambda: 200)
+    for record in (
+        " ",
+        "other",
+        stamp + ":1:2:3",
+        stamp + ":201:300",
+        stamp + ":200:200",
+        stamp + ":199:200",
+        stamp + ":210:205",
+    ):
+        monkeypatch.setenv(setting, record)
+        monkeypatch.setattr(provider_http, "_WINDOW", provider_http.ReviewWindow.load())
+        assert not home.transport_qualified()
+    monkeypatch.setenv(setting, stamp + ":200:300")
+    assert not home.transport_qualified()
+    monkeypatch.setattr(provider_http, "_WINDOW", provider_http.ReviewWindow.load())
+    assert home.transport_qualified()
+    monkeypatch.setattr(provider_http, "_RETRIES", False)
+    assert not home.transport_qualified()
+
+
+def test_transport_review_expires_during_client_open_before_any_post(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dante.modules.intelligence.adapters.outbound.model.chat import ChatPreflightError
+
+    monkeypatch.setenv("DANTE_UAT_CHAT_TRANSPORT_REVIEW", "home-http-v1:" + "2" * 64 + ":100:200")
+    monkeypatch.setattr(provider_http, "_WINDOW", provider_http.ReviewWindow.load())
+    monkeypatch.setattr(provider_http, "time", lambda: 199.999)
+    monkeypatch.setattr(home, "credential", lambda: "unused")
+    opened = []
+
+    def factory(**settings: Any) -> http.MockTransport:
+        assert settings == {"retries": 0, "trust_env": False}
+        opened.append(True)
+        monkeypatch.setattr(provider_http, "time", lambda: 200)
+        return http.MockTransport(lambda _: pytest.fail("late request"))
+
+    monkeypatch.setattr(http, "AsyncHTTPTransport", factory)
+    route = gw.catalogue()[0]
+    packet = ChatRequest(
+        route.model,
+        (Message("system", route.instructions), Message("user", "?")),
+        home.OUTPUT,
+        None,
+    )
+    with pytest.raises(ChatPreflightError):
+        asyncio.run(home.exchange(packet))
+    assert opened == [True]
