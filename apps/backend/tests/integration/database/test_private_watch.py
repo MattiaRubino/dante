@@ -2,6 +2,7 @@
 
 import asyncio
 import secrets
+from collections.abc import Awaitable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta, tzinfo
 from fractions import Fraction
@@ -13,7 +14,14 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from tests.integration.database.watch_support import BASE, MIN, SPEC, Scenario, retire_stopped_watch
+from tests.integration.database.watch_support import (
+    BASE,
+    MIN,
+    SPEC,
+    Scenario,
+    expire_after_sql,
+    retire_stopped_watch,
+)
 from tests.integration.database.watch_support import scene as scene
 from tests.integration.temporal.support.life_area import ensure_test_life_area
 
@@ -3519,3 +3527,66 @@ async def test_confirmation_and_stop_release_waiters_without_spending_the_key(
         assert conn.execute(
             "select kind,count(*) from dante.watch_command group by kind order by kind"
         ).fetchall() == [("CREATE", 1), ("STOP", 1)]
+
+
+@pytest.mark.parametrize("operation", ["badge", "read", "history", "open"])
+async def test_notification_rechecks_database_time_after_sql(
+    home: Scenario, operation: str
+) -> None:
+    access = Access(home)
+    receipt = await home.submit(await home.envelope())
+    home.at += 15 * MIN
+    claim = await home.acquire()
+    assert claim
+    assert await finish(home.factory, access, claim, home.window(), home) == "PUBLISHED"
+    card = (await access.panel.read(receipt.watch)).card
+    assert card
+    statement = {
+        "open": "UPDATE dante.private_watch SET opened_at",
+        "badge": "JOIN dante.watch_publication",
+    }.get(operation, "FROM dante.watch_publication")
+    with expire_after_sql(home, access.panel, statement) as panel:
+        if operation == "badge":
+            pending: Awaitable[object] = panel.unread()
+        elif operation == "read":
+            pending = panel.read(receipt.watch)
+        elif operation == "history":
+            pending = panel.inventory(section="history")
+        else:
+            pending = panel.opened(receipt.watch, card.ref)
+        with pytest.raises(WorkError, match="unproven_history"):
+            await pending
+    assert await access.panel.unread() == 1
+    assert (await access.panel.read(receipt.watch)).card == card
+    opened = await access.panel.opened(receipt.watch, card.ref)
+    assert await access.panel.opened(receipt.watch, card.ref) == opened
+    assert await access.panel.unread() == 0
+
+
+async def test_cadence_rechecks_database_time_after_epoch_read(home: Scenario) -> None:
+    access = Access(home)
+    assert await access.panel.cadence() == 15
+    with expire_after_sql(home, access.panel, "FROM dante.watch_epoch", occurrence=3) as panel:
+        assert await panel.cadence() is None
+
+
+async def test_offers_use_remaining_time_after_reading_the_heads(home: Scenario) -> None:
+    from sqlalchemy import event
+
+    panel = Access(home).panel
+    await prepare(home)
+    await offer(home)
+    (visible,), _ = await panel.offers()
+    engine = home.factory.kw["bind"].sync_engine
+
+    def advance(_conn: object, _cursor: object, sql: str, *args: object) -> None:
+        if "FROM dante.chat_turn" in " ".join(sql.split()):
+            home.at = visible.terms.deadline - visible.terms.cadence * MIN
+
+    event.listen(engine, "after_cursor_execute", advance)
+    try:
+        assert await panel.offers() == ([], None)
+    finally:
+        event.remove(engine, "after_cursor_execute", advance)
+    assert home.at == visible.terms.deadline - visible.terms.cadence * MIN
+    assert await counts(home) == (0, 0, 0)

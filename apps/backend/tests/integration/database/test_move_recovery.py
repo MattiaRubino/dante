@@ -777,3 +777,69 @@ async def test_publication_health_uses_one_owner_snapshot_without_certifying_vis
         assert isolated
         assert not isolated.inventory.complete
         assert not isolated.inventory.outstanding
+
+
+@pytest.mark.parametrize("stage", ["publication", "badge", "opening"])
+async def test_move_notice_session_must_survive_the_last_statement(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, stage: str
+) -> None:
+    from dante.modules.chat import access
+    from dante.platform.http.problem import ProblemError
+
+    s = scene
+    await _move(s)
+    async with s.factory.begin() as db:
+        operation = (await db.execute(select(Row.operation_id))).scalar_one()
+    if stage != "publication":
+        (evidence,) = await receipt.recover(s.factory, s.ctx, 3600)
+        assert evidence.card
+
+    instant = datetime.now(UTC)
+    expired = False
+
+    class Clock:
+        @staticmethod
+        def now(tz: Any) -> datetime:
+            return (instant + timedelta(hours=int(expired))).astimezone(tz)
+
+    def advance(_conn: object, _cursor: object, statement: str, *args: object) -> None:
+        nonlocal expired
+        sql = " ".join(statement.lower().split())
+        expected = (
+            "from dante.plan_move_receipt" if stage == "badge" else "update dante.plan_move_receipt"
+        )
+        if expected in sql:
+            expired = True
+
+    async def perform() -> None:
+        async with s.factory.begin() as db:
+            if stage == "publication":
+                await receipt.settle(db, s.ctx, 3600, operation)
+            elif stage == "badge":
+                await receipt.unread(db, s.ctx, 3600)
+            else:
+                await receipt.cards(db, s.ctx, 3600, open_ref=evidence.card)
+
+    engine = s.factory.kw["bind"].sync_engine
+    with monkeypatch.context() as patch:
+        patch.setattr(access, "datetime", Clock)
+        sql_event.listen(engine, "after_cursor_execute", advance)
+        try:
+            with pytest.raises(ProblemError) as error:
+                await perform()
+            assert error.value.status == 403
+            assert expired
+        finally:
+            sql_event.remove(engine, "after_cursor_execute", advance)
+    async with s.factory.begin() as db:
+        (state, opened) = (await db.execute(select(Row.notice_state, Row.opened_at))).one()
+        assert state == ("PENDING" if stage == "publication" else "PUBLISHED")
+        assert opened is None
+        published = await receipt.settle(db, s.ctx, 3600, operation)
+        assert published.card
+        assert await receipt.unread(db, s.ctx, 3600) == 1
+        (card,) = await receipt.cards(db, s.ctx, 3600, open_ref=published.card)
+        assert card.opened is not None
+    async with s.factory.begin() as db:
+        assert await receipt.unread(db, s.ctx, 3600) == 0
+        assert await receipt.cards(db, s.ctx, 3600) == (card,)

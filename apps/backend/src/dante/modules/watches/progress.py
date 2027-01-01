@@ -198,7 +198,7 @@ async def observe(panel: Panel, stream: Stream, read: Reader) -> Observed:
             profile = panel.policy.profile(fence, None)
             if (
                 not at <= now < until
-                or panel.policy.current(owner, fence.epoch) != fence
+                or not authority.permits_at(panel.policy, fence, now)
                 or profile.controls is not True
                 or profile.check is not True
                 or profile.expose is not True
@@ -213,7 +213,7 @@ async def observe(panel: Panel, stream: Stream, read: Reader) -> Observed:
             end = await authority.now(db)
             if (
                 not now <= end < min(until, absolute_time(grant.expires))
-                or panel.policy.current(owner, fence.epoch) != fence
+                or not authority.permits_at(panel.policy, fence, end)
                 or panel.policy.profile(fence, None) != profile
                 or any(c.deadline <= end for c in cut.result.candidates)
             ):
@@ -278,8 +278,7 @@ async def reserve_period(
             or profile.controls is not True
             or profile.source != "AVAILABLE"
             or profile.revoked is not False
-            or panel.policy.current(fence.owner, fence.epoch) != fence
-            or at >= fence.valid_until
+            or not authority.permits_at(panel.policy, fence, at)
         ):
             return False
         stored = await db.get(
@@ -289,7 +288,7 @@ async def reserve_period(
         now = await authority.now(db)
         if (
             not at <= now < min(until, item.deadline)
-            or panel.policy.current(fence.owner, fence.epoch) != fence
+            or not authority.permits_at(panel.policy, fence, now)
             or panel.policy.profile(fence, None) != profile
             or stored is None
             or stored.topic_ref != stream.topic
@@ -304,15 +303,14 @@ async def reserve_period(
             cut = _check(grant, now)
         except ValueError, KeyError, OverflowError:
             return False
+        end = await authority.now(db)
         return (
             cut.batch == stored.batch_ref
             and cut.after == stored.boundary_ref
             and cut.result.through == stored.through_position
             and item in cut.result.candidates
-            and now
-            <= await authority.now(db)
-            < min(until, item.deadline, absolute_time(grant.expires))
-            and panel.policy.current(fence.owner, fence.epoch) == fence
+            and now <= end < min(until, item.deadline, absolute_time(grant.expires))
+            and authority.permits_at(panel.policy, fence, end)
             and panel.policy.profile(fence, None) == profile
         )
 

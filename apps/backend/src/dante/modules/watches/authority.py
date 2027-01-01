@@ -101,6 +101,11 @@ def current_at(authority: Authority, owner: Owner, epoch: int, at: datetime) -> 
     return authority.current(owner, epoch)
 
 
+def permits_at(authority: Authority, fence: Fence, at: datetime) -> bool:
+    """Check the database sample too, even if the host still grants the same epoch."""
+    return current_at(authority, fence.owner, fence.epoch, at) == fence and at < fence.valid_until
+
+
 @dataclass(frozen=True, slots=True)
 class Profile:
     """Independent switches. No authority is recovered from the application database."""
@@ -203,8 +208,7 @@ async def authorized(
 ) -> datetime:
     at = await now(db)
     if (
-        current_at(authority, f.owner, f.epoch, at) != f
-        or at >= f.valid_until
+        not permits_at(authority, f, at)
         or at < epoch.opens_at
         or (not control and at >= epoch.ends_at)
     ):

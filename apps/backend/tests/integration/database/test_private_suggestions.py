@@ -1,6 +1,7 @@
 """Private panel, disposable PostgreSQL and real Temporal locks. Only catalog and clock are synthetic."""
 
 import asyncio
+from collections.abc import Awaitable
 from dataclasses import dataclass, replace
 from datetime import timedelta
 from typing import Any
@@ -11,7 +12,7 @@ import pytest
 import pytest_asyncio
 from pydantic import ValidationError
 from tests.integration.database.method_support import adopted_method
-from tests.integration.database.watch_support import BASE, MIN, Scenario
+from tests.integration.database.watch_support import BASE, MIN, Scenario, expire_after_sql
 from tests.integration.database.watch_support import scene as scene
 from tests.integration.temporal.support.life_area import ensure_test_life_area
 
@@ -472,6 +473,16 @@ async def test_paused_source_survives_restart_and_accepts_one_harmless_probe(
     source.pages[k] = Snapshot(k, (source.course,))
     peer = source.service()
     assert not (await peer.visit(source.panel)).cards
+    with (
+        expire_after_sql(s, source.panel, "UPDATE dante.attention_entry") as timed,
+        pytest.raises(WorkError, match="unproven_history"),
+    ):
+        await peer.probe(s.factory, timed.policy, s.fence, k, revision)
+    async with s.factory.begin() as db:
+        blocked = await get(db, owner, "TOPIC", uuid5(k, "attention-source:v1"))
+        assert blocked
+        assert blocked.state == "OFF"
+        assert blocked.version_ref == revision
     replies = await asyncio.gather(
         *(worker.probe(s.factory, source, s.fence, k, revision) for worker in (svc, peer))
     )
@@ -694,11 +705,13 @@ async def test_last_source_change_excludes_namesake_and_keeps_template_inert(
             await svc.review(s.factory, panel.policy, f, next(iter(source.pages)))
             assert len(svc._ready[f.owner].results) == 2
         ticks = 0
+        # Each read phase checks the source gate, cause identity and panel receipts.
+        final_tick = 6 if advance else 10
 
         async def change_at_final_clock(db: AsyncSession) -> datetime:
             nonlocal ticks
             ticks += 1
-            if ticks == (3 if advance else 4):
+            if ticks == final_tick:
                 publish_page(foreign, retained)
             return await s.clock(db)
 
@@ -711,7 +724,7 @@ async def test_last_source_change_excludes_namesake_and_keeps_template_inert(
                 assert tuple(row for row, _ in prepared.results) == (retained,)
             else:
                 assert await api.suggestion_visit(panel, "interests") == control
-        assert ticks == (3 if advance else 4)
+        assert ticks == final_tick
         assert len(inputs) == 3
         assert set(inputs[-1]) == {retained, withdrawn}
         assert await api.suggestion_visit(panel, "interests") == control
@@ -1534,6 +1547,11 @@ async def test_transition_progress_recovers_only_a_contiguous_authorized_prefix(
     ):
         with pytest.raises(WorkError):
             await p.observe(panel, stream, lambda *_, data=other: data)
+    with (
+        expire_after_sql(s, panel, "INSERT INTO dante.attention_progress") as timed,
+        pytest.raises(WorkError, match="not_permitted"),
+    ):
+        await p.observe(timed, stream, lambda *_: batch)
     results = await asyncio.gather(
         *(p.observe(source.panel, stream, lambda *_: batch) for _ in range(3))
     )
@@ -2513,3 +2531,211 @@ async def test_explanation_rechecks_the_shown_material_without_republishing_or_l
     assert not writes
     assert not peer.source.counts[Signal.PUBLISHED]
     assert await panel.unread() == 0
+
+
+@pytest.mark.parametrize("operation", ["enable", "later", "publish", "reserve", "settings"])
+async def test_suggestion_rechecks_database_time_after_sql(source: Source, operation: str) -> None:
+    svc = source.service()
+    s, original = source.scene, source.panel
+    topic = svc.source.topic
+    if operation != "enable":
+        await svc.switch(original, None, frozenset(Origin), source.policy.revision)
+    prior = await svc.preferences(original)
+    if operation == "later":
+        (card,) = (await svc.visit(original)).cards
+    statement = {
+        "settings": "FROM dante.attention_entry",
+        "later": "UPDATE dante.attention_entry",
+    }.get(operation, "INSERT INTO dante.attention_entry")
+    item = source.course.opportunity
+    with expire_after_sql(s, original, statement) as panel:
+        if operation == "reserve":
+            assert prior.version
+            grant = Permission(
+                Limits(uuid7(), topic, 60 * MIN, MIN, 2, 1), prior.version, item, True
+            )
+            assert (await reserve(panel, item, lambda: grant)).route is Route.DROP
+        elif operation == "publish":
+            assert not (await svc.visit(panel)).cards
+            assert svc.source.counts[Signal.PUBLISHED] == 0
+        else:
+            if operation == "enable":
+                pending: Awaitable[object] = svc.switch(
+                    panel, None, frozenset(Origin), source.policy.revision
+                )
+            elif operation == "later":
+                pending = svc.respond(panel, card.ref, card.version, "later", "2027-01-14T12:15")
+            else:
+                pending = svc.preferences(panel)
+            with pytest.raises(WorkError, match="unavailable"):
+                await pending
+    assert await svc.preferences(original) == prior
+    async with s.factory.begin() as db:
+        assert await get(db, original.owner, "SLOT", item.key) is None
+        row = await get(db, original.owner, "PANEL", item.key)
+        if operation == "later":
+            assert row
+            assert row.state == "SHOWN"
+            assert row.version_ref == card.version
+        else:
+            assert row is None
+
+
+async def test_preparation_rechecks_authority_after_registering_personal_copy(
+    source: Source,
+) -> None:
+    svc, s = source.service(), source.scene
+    source.policy = replace(source.policy, memory_generation=1)
+    await svc.switch(source.panel, None, frozenset(Origin), source.policy.revision)
+    key = next(iter(source.pages))
+    with (
+        expire_after_sql(s, source.panel, "INSERT INTO dante.memory_copy") as panel,
+        pytest.raises(WorkError, match="unproven_history"),
+    ):
+        await svc.review(s.factory, panel.policy, s.fence, key)
+    assert panel.owner not in svc._ready
+    with s.admin() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM dante.memory_copy").fetchone() == (0,)
+    await svc.review(s.factory, source, s.fence, key)
+    assert panel.owner in svc._ready
+
+
+@pytest.mark.parametrize("action", ["visit", "review", "explain", "rank", "solve"])
+async def test_timed_loss_prevents_the_next_dependent_read(
+    source: Source, action: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    svc, s = source.service(), source.scene
+    original = source.panel
+    await svc.switch(original, None, frozenset(Origin), source.policy.revision)
+    if action == "explain":
+        (card,) = (await svc.visit(original)).cards
+    snapshot = svc.source.read
+    reads = 0
+
+    def track(f: Fence, key: UUID, origins: frozenset[Origin]) -> Snapshot | None:
+        nonlocal reads
+        reads += 1
+        return snapshot(f, key, origins)
+
+    async def forbidden(*args: object) -> None:
+        pytest.fail("No computation after losing the time-bound authorization")
+
+    monkeypatch.setattr(Coordinator, "compute", forbidden)
+    svc.source.read = track
+    sql = "FROM dante.attention_entry"
+    # The third read checks derived sources. The fourth checks suppression.
+    if action == "rank":
+        monkeypatch.setattr(Coordinator, "candidates", lambda *_: pytest.fail("late ranking"))
+    occurrence = {"rank": 3, "solve": 4}.get(action, 1)
+    with expire_after_sql(s, original, sql, occurrence=occurrence) as panel:
+        if action == "explain":
+            assert await svc.explain(panel, card) is None
+        elif action == "review":
+            key = next(iter(source.pages))
+            with pytest.raises(WorkError, match="unavailable"):
+                await svc.review(s.factory, panel.policy, s.fence, key)
+            assert panel.owner not in svc._ready
+        else:
+            with pytest.raises(WorkError, match="unavailable"):
+                await svc.visit(panel)
+    assert reads == (len(source.pages) if action in {"solve", "rank"} else 0)
+    assert svc.source.counts[Signal.PUBLISHED] == int(action == "explain")
+
+
+@pytest.mark.parametrize("topic", [COURSES, INTERESTS])
+async def test_topic_and_origin_permissions_share_one_owner_read(
+    source: Source, topic: UUID
+) -> None:
+    from sqlalchemy import event
+
+    svc, panel = source.service(), source.panel
+    svc.source.topic = topic
+    engine = source.scene.factory.kw["bind"].sync_engine
+    reads = 0
+
+    def track(_connection: object, _cursor: object, sql: str, *args: object) -> None:
+        nonlocal reads
+        if sql.lstrip().startswith("SELECT") and "FROM dante.attention_entry" in " ".join(
+            sql.split()
+        ):
+            reads += 1
+
+    page = await svc.preferences(panel)
+    assert page.version is None
+    for requested in (frozenset(Origin), *(frozenset({one}) for one in Origin), frozenset()):
+        before: UUID | None = page.version
+        reads = 0
+        event.listen(engine, "before_cursor_execute", track)
+        try:
+            await svc.switch(panel, before, requested, source.policy.revision)
+        finally:
+            event.remove(engine, "before_cursor_execute", track)
+        assert reads == 1
+        page = await svc.preferences(panel)
+        assert page.version
+        assert page.version != before
+        assert page.origins == tuple(sorted(requested))
+        with pytest.raises(WorkError, match="revision_conflict"):
+            await svc.switch(panel, before, frozenset(Origin), source.policy.revision)
+        assert await svc.preferences(panel) == page
+
+
+@pytest.mark.parametrize("stage", ["inactive", "publication"])
+async def test_failed_grant_never_returns_private_settings_on_empty_visit(
+    source: Source, stage: str
+) -> None:
+    svc, panel = source.service(), source.panel
+    await svc.switch(panel, None, frozenset(Origin), source.policy.revision)
+    page = await svc.preferences(panel)
+    statement = "INSERT INTO dante.attention_entry"
+    if stage == "inactive":
+        await svc.switch(panel, page.version, frozenset(), None)
+        statement = "FROM dante.attention_entry"
+    with expire_after_sql(source.scene, panel, statement) as expired:
+        hidden = await svc.visit(expired)
+    assert hidden.version is None
+    assert hidden.policy_ref is None
+    assert not hidden.available
+    assert not hidden.origins
+    assert not hidden.cards
+    assert (await svc.preferences(panel)).version
+
+
+async def test_shared_pool_keeps_topic_changes_and_card_controls_with_the_owner(
+    source: Source, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.integration.database.watch_support import owner_scene
+
+    s = source.scene
+    svc = source.service()
+    first = source.panel
+    await svc.switch(first, None, frozenset(Origin), source.policy.revision)
+    page = await svc.visit(first)
+    (card,) = page.cards
+    async with owner_scene(s.db, monkeypatch) as other:
+        with s.admin() as conn:
+            conn.execute(
+                "UPDATE dante.auth_session SET expires_at=%s WHERE auth_session_ref=%s",
+                (BASE + 500 * 1440 * MIN, other.ctx.principal.auth_session_ref),
+            )
+        peer = replace(source, scene=other)
+        second = replace(peer.panel, factory=first.factory)
+        other_svc = peer.service()
+        assert (await other_svc.preferences(second)).version is None
+        await other_svc.switch(second, None, frozenset({Origin.VISIT}), source.policy.revision)
+        before = await other_svc.preferences(second)
+        assert before.origins == (Origin.VISIT,)
+        for service, panel, wrong in (
+            (svc, first, before.version),
+            (other_svc, second, page.version),
+        ):
+            with pytest.raises(WorkError, match="revision_conflict"):
+                await service.switch(panel, wrong, frozenset(), None)
+        for ref in (card.ref, uuid7()):
+            with pytest.raises(WorkError, match="missing"):
+                await other_svc.respond(second, ref, card.version, "dismiss")
+        assert await other_svc.explain(second, card) is None
+        assert await svc.visit(first) == page
+        await svc.respond(first, card.ref, card.version, "dismiss")
+        assert not (await svc.visit(first)).cards
+        assert await other_svc.preferences(second) == before

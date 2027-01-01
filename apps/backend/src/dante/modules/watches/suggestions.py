@@ -141,6 +141,39 @@ def allowed(policy: Policy, source: Coordinator, f: Fence, now: datetime) -> Cat
     return catalog if catalog and now < catalog.until else None
 
 
+@dataclass(slots=True)
+class _SourceAccess:
+    """One locked owner and one authorized catalog, never reused across transactions."""
+
+    policy: Policy
+    fence: Fence
+    base: Catalog | None
+    last: datetime
+    until: datetime
+
+    def permits(self, source: Coordinator, at: datetime) -> bool:
+        return (
+            self.last <= at < self.until
+            and authority.permits_at(self.policy, self.fence, at)
+            and allowed(self.policy, source, self.fence, at) == self.base
+        )
+
+    async def check(self, db: AsyncSession, source: Coordinator) -> datetime:
+        at = await authority.now(db)
+        if self.base is None or not self.permits(source, at):
+            raise WorkError("unavailable")
+        self.last = at
+        return at
+
+    async def empty_visit(
+        self, db: AsyncSession, source: Coordinator, settings: SuggestionPage
+    ) -> SuggestionPage:
+        # Even without cards the version and enabled origins belong to the owner.
+        if self.permits(source, await authority.now(db)):
+            return settings
+        return SuggestionPage(None, None, (), ())
+
+
 async def panel_outputs(
     db: AsyncSession,
     owner: Owner,
@@ -316,9 +349,16 @@ class Suggestions:
         return rows
 
     async def _inputs(
-        self, db: AsyncSession, f: Fence, catalog: Catalog, *, reader: Coordinator | None = None
+        self,
+        db: AsyncSession,
+        access: _SourceAccess,
+        catalog: Catalog,
+        *,
+        reader: Coordinator | None = None,
     ) -> tuple[dict[UUID, Entry | None], tuple[Snapshot, ...], set[UUID], frozenset[UUID]]:
+        f = access.fence
         active = await self._active_sources(db, f, catalog)
+        await access.check(db, self.source)
         isolated: set[UUID] = set()
         pages = (reader or self.source).snapshots(
             f, replace(catalog, sources=frozenset(active)), isolated
@@ -329,10 +369,13 @@ class Suggestions:
         return active, pages, isolated, outputs
 
     async def _snapshot(
-        self, db: AsyncSession, f: Fence, catalog: Catalog, now: datetime
+        self, db: AsyncSession, access: _SourceAccess, catalog: Catalog
     ) -> tuple[tuple[Candidate, ...], frozenset[UUID]]:
-        active, pages, isolated, outputs = await self._inputs(db, f, catalog)
-        return self._collect(db, f, catalog, now, active, outputs, (pages, isolated)), outputs
+        active, pages, isolated, outputs = await self._inputs(db, access, catalog)
+        at = await access.check(db, self.source)
+        return self._collect(
+            db, access.fence, catalog, at, active, outputs, (pages, isolated)
+        ), outputs
 
     async def probe(
         self,
@@ -351,11 +394,12 @@ class Suggestions:
             if not gate or gate.version_ref != expected or gate.state != "OFF":
                 return False
             now = await authorized(db, policy, f, root)
-            _, catalog = await effective(
-                self.source.topic, db, f.owner, allowed(policy, self.source, f, now)
-            )
+            base = allowed(policy, self.source, f, now)
+            _, catalog = await effective(self.source.topic, db, f.owner, base)
             if not catalog or source not in catalog.sources or now >= root.ends_at:
                 return False
+            access = _SourceAccess(policy, f, base, now, root.ends_at)
+            now = await access.check(db, self.source)
             isolated: set[UUID] = set()
             pages = self.source.snapshots(
                 f, replace(catalog, sources=frozenset({source})), isolated
@@ -363,20 +407,37 @@ class Suggestions:
             outputs = await panel_outputs(
                 db, f.owner, self.source.topic, (r for page in pages for r in page.records), catalog
             )
+            now = await access.check(db, self.source)
             self.source.candidates(f, catalog, now, isolated, pages, outputs)
             gate.version_ref, gate.changed_at = uuid7(), now
             if isolated:
                 return False
             gate.state, gate.basis_ref = "ON", catalog.revision
+            await db.flush()
+            checked = await authorized(db, policy, f, root)
+            changed: set[UUID] = set()
+            if (
+                checked < now
+                or allowed(policy, self.source, f, checked) != base
+                or self.source.snapshots(f, replace(catalog, sources=frozenset({source})), changed)
+                != pages
+                or changed
+            ):
+                raise WorkError("unavailable")
             return True
 
     async def _unsuppressed(
-        self, db: AsyncSession, f: Fence, catalog: Catalog, now: datetime, *, advance: bool
+        self, db: AsyncSession, access: _SourceAccess, catalog: Catalog, *, advance: bool
     ) -> tuple[tuple[Candidate, ...], frozenset[UUID]]:
-        candidates, outputs = await self._snapshot(db, f, catalog, now)
+        candidates, outputs = await self._snapshot(db, access, catalog)
         rows = tuple(r for r in candidates if not advance or r.origin is not Origin.VISIT)
-        prior = await _entries(db, f.owner, "PANEL", (r.opportunity.key for r in rows))
-        return tuple(r for r in rows if not _suppressed(prior.get(r.opportunity.key), now)), outputs
+        prior = await _entries(db, access.fence.owner, "PANEL", (r.opportunity.key for r in rows))
+        now = await access.check(db, self.source)
+        return tuple(
+            r
+            for r in rows
+            if now < _limit(r, catalog) and not _suppressed(prior.get(r.opportunity.key), now)
+        ), outputs
 
     @asynccontextmanager
     async def _preparation(self, owner: Owner) -> AsyncIterator[None]:
@@ -415,9 +476,8 @@ class Suggestions:
             root = await guard(db, f)
             await lock_owner(db, f.owner)
             now = await authorized(db, policy, f, root)
-            settings, catalog = await effective(
-                self.source.topic, db, f.owner, allowed(policy, self.source, f, now)
-            )
+            base = allowed(policy, self.source, f, now)
+            settings, catalog = await effective(self.source.topic, db, f.owner, base)
             if (
                 not catalog
                 or source not in catalog.sources
@@ -433,7 +493,8 @@ class Suggestions:
             # A replacement may be cancelled, denied or yield no proof. Retire
             # its predecessor before touching the source, not on successful return.
             saved = await self._take(db, f.owner, catalog, now)
-            rows, outputs = await self._unsuppressed(db, f, catalog, now, advance=True)
+            access = _SourceAccess(policy, f, base, now, root.ends_at)
+            rows, outputs = await self._unsuppressed(db, access, catalog, advance=True)
             if (
                 saved
                 and (saved.fence, saved.policy, saved.version) == (f, catalog, version)
@@ -490,6 +551,17 @@ class Suggestions:
                         until,
                         at,
                     )
+                    # Registration may wait behind a writer. Do not retain an
+                    # invalid proof or leave a cleanup obligation for it.
+                    checked = await authorized(db, policy, f, root)
+                    if (
+                        not at <= checked < until
+                        or allowed(policy, self.source, f, checked) != allowed_at_start
+                        or not {row for row, _ in valid}.issubset(
+                            self._collect(db, f, catalog, checked, gates, outputs)
+                        )
+                    ):
+                        raise WorkError("unavailable")
                 stage(Prepared(f, version, catalog, valid, handle))
 
     async def switch(
@@ -502,7 +574,11 @@ class Suggestions:
         """CAS all origin permissions together. Re-enabling requires a fresh policy."""
         async with panel.factory.begin() as db:
             f, now, until = await panel._scope(db, stop=not requested)
-            old = await get(db, panel.owner, "TOPIC", self.source.topic)
+            # Read the topic and every existing origin before staging mutations.
+            # The account lock serializes changes, including origins being disabled.
+            keys = {origin: origin_permission(self.source.topic, origin) for origin in Origin}
+            grants = await _entries(db, panel.owner, "TOPIC", (self.source.topic, *keys.values()))
+            old = grants.get(self.source.topic)
             if (old.version_ref if old else None) != version:
                 raise WorkError("revision_conflict")
             catalog = (
@@ -538,9 +614,8 @@ class Suggestions:
                 )
                 if catalog:
                     old.basis_ref = catalog.revision
-            for origin in Origin:
-                key = origin_permission(self.source.topic, origin)
-                grant = await get(db, panel.owner, "TOPIC", key)
+            for origin, key in keys.items():
+                grant = grants.get(key)
                 if grant:
                     grant.basis_ref, grant.version_ref, grant.changed_at = (
                         old.version_ref,
@@ -551,13 +626,13 @@ class Suggestions:
                 elif origin in requested:
                     db.add(entry(panel.owner, "TOPIC", key, key, old.version_ref, "ON", now))
             if requested:
-                # The last origin can still be dirty after the final lookup.
+                # Check the grant after all writes, including the last origin.
                 await db.flush()
                 at = await authority.now(db)
                 if (
                     at < now
                     or at >= until
-                    or panel.policy.current(f.owner, f.epoch) != f
+                    or not authority.permits_at(panel.policy, f, at)
                     or allowed(panel.policy, self.source, f, at) != catalog
                 ):
                     raise WorkError("unavailable")
@@ -604,7 +679,7 @@ class Suggestions:
                 if not now <= checked < min(until, resume):
                     raise WorkError("invalid_deadline")
                 if (
-                    panel.policy.current(fence.owner, fence.epoch) != fence
+                    not authority.permits_at(panel.policy, fence, checked)
                     or allowed(panel.policy, self.source, fence, checked) != initial
                 ):
                     raise WorkError("unavailable")
@@ -632,7 +707,14 @@ class Suggestions:
                 return None
             # A diagnostic reread must not increment discovery counters.
             reader = replace(self.source)
-            active, pages, isolated, outputs = await self._inputs(db, f, catalog, reader=reader)
+            access = _SourceAccess(panel.policy, f, base, now, min(until, card.deadline))
+            try:
+                active, pages, isolated, outputs = await self._inputs(
+                    db, access, catalog, reader=reader
+                )
+                now = await access.check(db, self.source)
+            except WorkError:
+                return None
             if isolated:
                 return None
             candidates = reader.candidates(f, catalog, now, isolated, pages, outputs)
@@ -680,7 +762,7 @@ class Suggestions:
             at = await authority.now(db)
             if (
                 not checked <= at < min(bound, until, card.deadline)
-                or panel.policy.current(f.owner, f.epoch) != f
+                or not authority.permits_at(panel.policy, f, at)
                 or allowed(panel.policy, self.source, f, at) != base
                 or reader.snapshots(f, replace(catalog, sources=frozenset(active)), isolated)
                 != pages
@@ -703,12 +785,18 @@ class Suggestions:
         """Settings never read the catalog contents or authorize publication."""
         async with self._preparation(panel.owner), panel.factory.begin() as db:
             f, now, until = await panel._scope(db, stop=True)
-            page, catalog = await effective(
-                self.source.topic, db, panel.owner, allowed(panel.policy, self.source, f, now)
-            )
+            base = allowed(panel.policy, self.source, f, now)
+            page, catalog = await effective(self.source.topic, db, panel.owner, base)
+            checked = await authority.now(db)
+            if (
+                checked < now
+                or not authority.permits_at(panel.policy, f, checked)
+                or allowed(panel.policy, self.source, f, checked) != base
+            ):
+                raise WorkError("unavailable")
             ready = self._ready.get(panel.owner)
             if ready and (
-                now >= until
+                checked >= until
                 or (ready.fence, ready.version, ready.policy) != (f, page.version, catalog)
             ):
                 self._ready.pop(panel.owner, None)
@@ -717,15 +805,15 @@ class Suggestions:
     async def visit(self, panel: Panel) -> SuggestionPage:
         async with self._preparation(panel.owner), panel.factory.begin() as db:
             f, now, until = await panel._scope(db)
-            initial, catalog = await effective(
-                self.source.topic, db, panel.owner, allowed(panel.policy, self.source, f, now)
-            )
+            base = allowed(panel.policy, self.source, f, now)
+            initial, catalog = await effective(self.source.topic, db, panel.owner, base)
+            access = _SourceAccess(panel.policy, f, base, now, until)
             if not catalog or not initial.version or now >= until:
                 self._ready.pop(panel.owner, None)
-                return initial
-            rows, _ = await self._unsuppressed(db, f, catalog, now, advance=False)
+                return await access.empty_visit(db, self.source, initial)
             version = initial.version
             ready = await self._take(db, panel.owner, catalog, now)
+            rows, _ = await self._unsuppressed(db, access, catalog, advance=False)
         cached = (
             dict(ready.results)
             if ready and (ready.fence, ready.version, ready.policy) == (f, version, catalog)
@@ -739,13 +827,13 @@ class Suggestions:
         proofs.update(cached)
         async with panel.factory.begin() as db:
             active, now, until = await panel._scope(db)
-            settings, live = await effective(
-                self.source.topic, db, panel.owner, allowed(panel.policy, self.source, active, now)
-            )
+            base = allowed(panel.policy, self.source, active, now)
+            settings, live = await effective(self.source.topic, db, panel.owner, base)
+            access = _SourceAccess(panel.policy, active, base, now, until)
             if active != f or settings.version != version or live != catalog or now >= until:
-                return settings
+                return await access.empty_visit(db, self.source, settings)
             pending: dict[Candidate, tuple[Entry | None, tuple[Window, ...], datetime]] = {}
-            candidates, outputs = await self._snapshot(db, f, catalog, now)
+            candidates, outputs = await self._snapshot(db, access, catalog)
             still_current = set(candidates)
             prior = await _entries(
                 db,
@@ -753,6 +841,7 @@ class Suggestions:
                 "PANEL",
                 (r.opportunity.key for r in rows if r in still_current and r in proofs),
             )
+            now = await access.check(db, self.source)
             for row in rows:
                 if row not in still_current:
                     continue
@@ -787,16 +876,11 @@ class Suggestions:
             active, now, until = await panel._scope(db)
             base = allowed(panel.policy, self.source, active, now)
             settings, live = await effective(self.source.topic, db, panel.owner, base)
+            access = _SourceAccess(panel.policy, active, base, now, until)
             if active != f or settings.version != version or live != catalog or now >= until:
-                return settings
+                return await access.empty_visit(db, self.source, settings)
             gates = await self._active_sources(db, f, catalog)
-            now = await authority.now(db)
-            if (
-                now >= until
-                or panel.policy.current(f.owner, f.epoch) != f
-                or allowed(panel.policy, self.source, f, now) != base
-            ):
-                raise WorkError("unavailable")
+            now = await access.check(db, self.source)
             cards = []
             created = 0
             publishing: set[Candidate] = set()
@@ -856,17 +940,15 @@ class Suggestions:
             if cards and (db.new or db.dirty):
                 await db.flush()
                 at = await authority.now(db)
+                visible = access.permits(self.source, at)
                 if (
-                    at < now
-                    or at >= until
+                    not visible
                     or any(at >= card.deadline for card in cards)
-                    or panel.policy.current(f.owner, f.epoch) != f
-                    or allowed(panel.policy, self.source, f, at) != base
                     or not publishing.issubset(self._collect(db, f, catalog, at, gates, outputs))
                 ):
                     await db.rollback()
                     self.source.counts[Signal.RECHECK] += len(cards)
-                    return settings
+                    return settings if visible else SuggestionPage(None, None, (), ())
         self.source.counts[Signal.RECHECK] += len(pending)
         self.source.counts[Signal.ELIGIBLE] += len(cards)
         self.source.counts[Signal.PUBLISHED] += created

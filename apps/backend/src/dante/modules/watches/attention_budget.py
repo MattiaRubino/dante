@@ -88,8 +88,8 @@ class Selection:
 type Verification = Callable[[AsyncSession, Fence, datetime], Awaitable[bool]]
 
 
-def _allowed(panel: Panel, fence: Fence) -> bool:
-    if panel.policy.current(fence.owner, fence.epoch) != fence:
+def _allowed(panel: Panel, fence: Fence, at: datetime) -> bool:
+    if not authority.permits_at(panel.policy, fence, at):
         return False
     profile = panel.policy.profile(fence, None)
     return (
@@ -296,7 +296,12 @@ async def _reserve(
     denied = Selection(Decision(Route.DROP, "not_permitted"))
     async with panel.factory.begin() as db:
         fence, start, until = await panel._scope(db)
-        if start >= until or not _allowed(panel, fence) or type(limit) is not int or limit < 1:
+        if (
+            start >= until
+            or not _allowed(panel, fence, start)
+            or type(limit) is not int
+            or limit < 1
+        ):
             return denied
         grants = current()
         if not isinstance(grants, tuple) or not 0 < len(grants) <= limit:
@@ -311,7 +316,11 @@ async def _reserve(
 
         async def review(previous: datetime) -> tuple[Selection, datetime]:
             now = await authority.now(db)
-            if not previous <= now < until or not _allowed(panel, fence) or current() != grants:
+            if (
+                not previous <= now < until
+                or not _allowed(panel, fence, now)
+                or current() != grants
+            ):
                 return denied, now
             choice = _choose(owner.person, eligible, now, history, last_topic)
             if choice.key is not None and verify_source:
@@ -319,7 +328,11 @@ async def _reserve(
                 if end is None or not await verify_source(db, fence, min(until, end)):
                     return denied, now
                 checked = await authority.now(db)
-                if not now <= checked < until or not _allowed(panel, fence) or current() != grants:
+                if (
+                    not now <= checked < until
+                    or not _allowed(panel, fence, checked)
+                    or current() != grants
+                ):
                     return denied, checked
                 return _choose(owner.person, eligible, checked, history, last_topic), checked
             return choice, now

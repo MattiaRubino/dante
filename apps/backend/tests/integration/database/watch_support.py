@@ -1,16 +1,18 @@
 """Owner fixture for private work and projection checks."""
 
 import secrets
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, replace
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
+from time import monotonic
 from typing import Any
 from uuid import UUID, uuid4, uuid7
 
 import psycopg
 import pytest
 import pytest_asyncio
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
     async_sessionmaker,
@@ -19,6 +21,7 @@ from sqlalchemy.ext.asyncio import (
 from dante.auth.contracts import Principal
 from dante.context.contracts import DanteContext
 from dante.context.service import DanteContextService
+from dante.modules.chat import access
 from dante.modules.chat.contracts import ChatSend
 from dante.modules.chat.service import admit
 from dante.modules.temporal import availability
@@ -171,8 +174,20 @@ async def owner_scene(
                     (turn, chat),
                 )
         else:
+            # Bootstrap a positive chat receipt inside this session. Keep the
+            # scenario's own clocks and all revocation tests independent.
+            anchor = datetime.now(UTC)
+            started = monotonic()
+
+            class BootstrapClock:
+                @staticmethod
+                def now(tz: tzinfo | None = None) -> datetime:
+                    return (anchor + timedelta(seconds=monotonic() - started)).astimezone(tz)
+
             async with factory.begin() as db:
-                receipt, job = await admit(db, actor, q, 3600, identity=ctx)
+                with monkeypatch.context() as clock:
+                    clock.setattr(access, "datetime", BootstrapClock)
+                    receipt, job = await admit(db, actor, q, 3600, identity=ctx)
                 assert job is None
                 assert receipt.turn
                 turn = receipt.turn
@@ -359,3 +374,38 @@ def plan_source(scene: Scenario, monkeypatch: pytest.MonkeyPatch) -> PlanSource:
         )
     monkeypatch.setattr(availability, "_now", scene.clock)
     return PlanSource(scene, plan_request(scene, 2, 60, 10))
+
+
+@contextmanager
+def expire_after_sql(
+    scene: Scenario, panel: Panel, statement: str, *, occurrence: int = 1
+) -> Iterator[Panel]:
+    """Only the database-time grant expires. The untimed host grant stays valid."""
+    boundary = scene.at + timedelta.resolution
+    engine = scene.factory.kw["bind"].sync_engine
+    expired = False
+
+    class TimedPolicy:
+        def current(self, owner: Owner, epoch: int) -> Fence | None:
+            return panel.policy.current(owner, epoch)
+
+        def current_at(self, owner: Owner, epoch: int, database_at: datetime) -> Fence | None:
+            return self.current(owner, epoch) if database_at < boundary else None
+
+        def profile(self, fence: Fence, watch: UUID | None) -> Profile:
+            return panel.policy.profile(fence, watch)
+
+    def advance(_conn: object, _cursor: object, sql: str, *args: object) -> None:
+        nonlocal expired, occurrence
+        if not expired and statement in " ".join(sql.split()):
+            occurrence -= 1
+            if not occurrence:
+                expired = True
+                scene.at = boundary
+
+    event.listen(engine, "after_cursor_execute", advance)
+    try:
+        yield replace(panel, policy=TimedPolicy())
+        assert expired, statement
+    finally:
+        event.remove(engine, "after_cursor_execute", advance)

@@ -362,6 +362,7 @@ async def settle(
     if row.notice_state == "PENDING":
         _settle_locked(row, await now(db), withdraw=withdraw)
         await db.flush()
+        await require_interactive(db, ctx, idle, lock=True)
     return _evidence(row)
 
 
@@ -486,6 +487,7 @@ async def cards(
                     .returning(Row.opened_at)
                 )
             ).scalar_one()
+            await require_interactive(db, ctx, idle, lock=True)
         result.append(MoveCard(ref, starts, ends, zone, opened))
     return tuple(result)
 
@@ -494,7 +496,7 @@ async def unread(db: AsyncSession, ctx: DanteContext, idle: int) -> int:
     if isinstance(db, HistoricalPlacementSession):
         return 0
     await require_interactive(db, ctx, idle, lock=True)
-    return (
+    count = (
         await db.execute(
             select(func.count())
             .select_from(Row)
@@ -506,3 +508,5 @@ async def unread(db: AsyncSession, ctx: DanteContext, idle: int) -> int:
             )
         )
     ).scalar_one()
+    await require_interactive(db, ctx, idle, lock=True)
+    return count

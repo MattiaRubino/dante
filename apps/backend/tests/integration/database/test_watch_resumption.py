@@ -1153,3 +1153,68 @@ async def test_local_reader_budget_limits_two_owners_without_occupying_a_waiting
         async with a.factory.begin() as db:
             assert await db.scalar(select(ExecutionSlotRow.permit)) is None
             assert len((await db.scalars(select(WatchPublicationRow.card_ref))).all()) == 2
+
+
+@pytest.mark.parametrize("late", [False, True])
+async def test_restored_panel_checks_both_clocks_before_marking_read(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch, late: bool
+) -> None:
+    from typing import Any
+
+    from sqlalchemy import event
+
+    from dante.modules.watches.panel import Panel
+    from dante.modules.watches.runtime import WatchRuntime
+
+    s = scene
+    watch = await s.submit(await s.envelope())
+    host = provision(s)
+    s.at += 15 * MIN
+    with s.admin() as conn:
+        conn.execute(
+            "UPDATE dante.auth_session SET expires_at=%s WHERE auth_session_ref=%s",
+            (BASE + timedelta(days=500), s.ctx.principal.auth_session_ref),
+        )
+    fixed = host.read()
+    assert fixed
+    fresh_read = host.read
+    monkeypatch.setattr(host, "read", lambda: fixed)
+    restored = await host.restart()
+    worker = restored.worker
+    assert await worker.run_once(MIN, host) == "PUBLISHED"
+    assert isinstance(worker.authority, Policy)
+    runtime = WatchRuntime(worker.authority, (s.fence,), execution_boundary=host.boundary)
+    panel = Panel(s.factory, runtime, s.ctx, 100_000_000)
+    card = (await panel.read(watch.watch)).card
+    assert card
+    assert await panel.unread() == 1
+    engine = s.factory.kw["bind"].sync_engine
+    elapsed = MARGIN + (timedelta.resolution if late else timedelta())
+
+    def delay(_conn: object, _cursor: object, sql: str, *args: Any) -> None:
+        if "UPDATE dante.private_watch SET opened_at" in sql:
+            s.at = fixed.at + elapsed
+
+    event.listen(engine, "after_cursor_execute", delay)
+    try:
+        if late:
+            with pytest.raises(WorkError, match="invalid_recovery_clock"):
+                await panel.opened(watch.watch, card.ref)
+        else:
+            assert await panel.opened(watch.watch, card.ref) == fixed.at
+    finally:
+        event.remove(engine, "after_cursor_execute", delay)
+    assert s.at == fixed.at + elapsed
+    async with s.factory.begin() as db:
+        assert await db.scalar(select(PrivateWatchRow.opened_at)) == (None if late else fixed.at)
+    assert host.observations == 1
+    if late:
+        assert runtime.current(s.fence.owner, s.fence.epoch) is None
+        monkeypatch.setattr(host, "read", fresh_read)
+        reviewed = await host.restart()
+        assert isinstance(reviewed.worker.authority, Policy)
+        recovered = replace(panel, policy=reviewed.worker.authority)
+        assert await recovered.unread() == 1
+        assert await recovered.opened(watch.watch, card.ref) == s.at
+        assert await recovered.unread() == 0
+        assert runtime.current(s.fence.owner, s.fence.epoch) is None

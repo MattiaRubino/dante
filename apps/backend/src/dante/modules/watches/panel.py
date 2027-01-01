@@ -1,5 +1,6 @@
 """Private owner inventory. Commands commit independently of the original conversation."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -172,12 +173,22 @@ class Panel:
                 raise WorkError("unavailable")
             if w.opened_at is None:
                 w.opened_at = now
+                await db.flush()
+            # A blocked UPDATE must not turn a withdrawn card into a read receipt.
+            await self._validate_delivery(db, (fence,), since=now, stop=False)
+            if not self.policy.profile(fence, ref).can_show_card:
+                raise WorkError("missing")
             return w.opened_at
 
-    def _visible(self, fence: Fence, ref: UUID, at: datetime) -> bool:
-        if at >= fence.valid_until or self.policy.current(self.owner, fence.epoch) != fence:
+    async def _validate_delivery(
+        self, db: AsyncSession, fences: Iterable[Fence], *, since: datetime, stop: bool
+    ) -> None:
+        live = await require_interactive(db, self.ctx, self.idle, lock=True, stop=stop)
+        at = await authority.now(db)
+        if not since <= at < live.valid_until or not all(
+            authority.permits_at(self.policy, fence, at) for fence in fences
+        ):
             raise WorkError("unproven_history")
-        return self.policy.profile(fence, ref).can_show_card
 
     async def unread(self) -> int:
         async with self.factory.begin() as db:
@@ -193,10 +204,11 @@ class Panel:
                 select(Watch.epoch).where(*pending).distinct().order_by(Watch.epoch)
             )
             fences: dict[int, Fence] = {}
+            since = None
             for epoch in epochs:
-                fences[epoch], _, _ = await self._scope(db, epoch)
-            await require_interactive(db, self.ctx, self.idle, lock=True)
-            if not fences:
+                fences[epoch], since, _ = await self._scope(db, epoch)
+            if since is None:
+                await require_interactive(db, self.ctx, self.idle, lock=True)
                 return 0
             pairs = await db.execute(
                 select(Watch.watch_ref, Watch.epoch)
@@ -217,20 +229,23 @@ class Panel:
                     Publication.decided_at < Watch.deadline,
                 )
             )
-            at = await authority.now(db)
+            await self._validate_delivery(db, fences.values(), since=since, stop=False)
             total = 0
             for ref, epoch in pairs:
                 if epoch not in fences:
                     raise WorkError("unproven_history")
-                total += self._visible(fences[epoch], ref, at)
+                total += self.policy.profile(fences[epoch], ref).can_show_card
             return total
 
     async def cadence(self) -> int | None:
         """Advertise a profile only when the server can also accept and run it."""
         async with self.factory.begin() as db:
             try:
-                f, at, _ = await self._scope(db)
+                f, start, until = await self._scope(db)
                 epoch = await guard(db, f)
+                at = await authorized(db, self.policy, f, epoch)
+                if not start <= at < until:
+                    return None
                 profile = self.policy.profile(f, None)
                 boundary = capacity.configured(self.policy)
                 required = boundary.timing.required if boundary else timedelta()
@@ -251,7 +266,7 @@ class Panel:
         """Only live, unconfirmed conversation heads may propose a mandate."""
         async with self.factory.begin() as db:
             try:
-                f, now, _ = await self._scope(db)
+                f, now, until = await self._scope(db)
                 epoch = await guard(db, f)
             except WorkError:
                 return [], None
@@ -299,6 +314,12 @@ class Panel:
             if before is not None:
                 query = query.where(Turn.turn_ref < before)
             rows = (await db.execute(query.order_by(Turn.turn_ref.desc()).limit(21))).all()
+            # Recompute the useful grid after the last SQL wait. A delayed
+            # read can lose its final check even though the mandate is still live.
+            checked = await authorized(db, self.policy, f, epoch)
+            if not now <= checked < until or self.policy.profile(f, None) != profile:
+                return [], None
+            now = checked
             result = []
             for chat, branch, turn, request, raw in rows[:20]:
                 if not raw:
@@ -340,7 +361,6 @@ class Panel:
                     )
                 ):
                     result.append(Offer(chat, request, part.clause, terms))
-            await authorized(db, self.policy, f, epoch)
             return result, rows[19][2] if len(rows) > 20 else None
 
     async def confirm(self, q: ChatOutcomeQuery, clause: UUID) -> Receipt:
@@ -568,17 +588,13 @@ class Panel:
                 continue
             items.append((item, fence))
         # Earlier items may lose exposure while another item is materialized.
-        await require_interactive(
-            db, self.ctx, self.idle, lock=True, stop=not any(i.card for i, _ in items)
+        await self._validate_delivery(
+            db, fences.values(), since=at, stop=not any(i.card for i, _ in items)
         )
-        at = await authority.now(db)
-        for fence in fences.values():
-            if at >= fence.valid_until or self.policy.current(self.owner, fence.epoch) != fence:
-                raise WorkError("unproven_history")
         return tuple(
             (
                 replace(item, card=None)
-                if item.card and not self._visible(fence, item.ref, at)
+                if item.card and not self.policy.profile(fence, item.ref).can_show_card
                 else item,
                 fence,
             )
