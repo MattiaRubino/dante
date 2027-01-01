@@ -601,6 +601,8 @@ Home opt-in con DANTE_UAT_CHAT_ENABLED e percorso di chiave. Responses, ruoli lu
 
 ## 15 · Autorità contabile per turno · REPLACE
 
+[Ultimo controllo di uscita](registro.md#riesame-trasversale) · G12/G15/G16. La [quota](../../../apps/backend/src/dante/modules/chat/quota.py) acquisisce anche la generazione di recupero. Il [registro dei tentativi](../../../apps/backend/src/dante/modules/chat/ledger.py) rivalida la presa confermata prima del trasporto. Il controllo esige la stessa revisione e lo stesso tentativo, compresa la seconda chiamata. Nessuna seconda prenotazione.
+
 [H16](../../architecture/ai/43-low-level-design/profili-operativi.md#h16) · [H18](../../architecture/ai/43-low-level-design/profili-operativi.md#h18) · [H21](../../architecture/ai/43-low-level-design/profili-operativi.md#h21) · [H22](../../architecture/ai/43-low-level-design/profili-operativi.md#h22) · [B04](blocchi.md#b04) · [B05](blocchi.md#b05)
 
 **Perimetro** — `C/ledger.py lock_budget, affordable, claim, settle, aggregate, I/application/attempts.py, pricing.py`

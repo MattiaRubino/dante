@@ -29,6 +29,7 @@ class Allocation:
     ceiling: int
     tokens: int
     tariff: str
+    generation: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -149,10 +150,12 @@ async def allocate(
                 func.statement_timestamp(),
                 _total(),
                 case((Policy.account_nano.is_not(None), personal), else_=0),
+                Control.generation,
             )
+            .join(Control, Control.scope == "HOME")
             .where(
                 versions,
-                _open_project(),
+                Control.isolated.is_(False),
                 func.current_setting("transaction_isolation") == "read committed",
             )
             .order_by(Policy.revision.desc())
@@ -161,7 +164,7 @@ async def allocate(
     ).all()
     if not rows:
         return None
-    current, at, total, _ = rows[0]
+    current, at, total, _, generation = rows[0]
     transfer = None
     ceiling = gateway.allowance()
     if not valid_nano_usd(ceiling):
@@ -190,7 +193,7 @@ async def allocate(
             transfer = turn.turn_ref
             extra = 0
     windows: dict[int, Usage] = {}
-    for rule, _, _, account_total in rows:
+    for rule, _, _, account_total, _ in rows:
         if rule.project_nano is not None:
             ceiling = min(ceiling, rule.project_nano)
         if int(total) + extra > ceiling or (
@@ -205,4 +208,4 @@ async def allocate(
                 )
             if not windows[seconds].permits(rule, tokens):
                 return None
-    return Allocation(current.revision, at, ceiling, tokens, profile.tariff.version)
+    return Allocation(current.revision, at, ceiling, tokens, profile.tariff.version, generation)

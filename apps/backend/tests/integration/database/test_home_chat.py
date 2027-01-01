@@ -7889,3 +7889,98 @@ async def test_joint_private_read_rechecks_time_at_publication(
             await read()
         assert used
         assert clock.now.call_count == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("ordinal", [1, 2])
+@pytest.mark.parametrize(
+    "withdrawal", ["logout", "isolation", "quota", "new_generation", "read_failure"]
+)
+async def test_committed_reservation_cannot_outlive_dispatch_authority(
+    migrated_database: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    ordinal: int,
+    withdrawal: str,
+) -> None:
+    actor = _principal(migrated_database, monkeypatch)
+    runtime = create_database_runtime(migrated_database.runtime_settings())
+    factory = runtime.session_factory
+    original = ledger.Ledger._claim
+    crossed: list[int] = []
+    calls: list[str] = []
+
+    async def exchange(packet: ChatRequest) -> ChatResponse:
+        calls.append(packet.model)
+        return ChatResponse(
+            "22:98",
+            "stop",
+            ProviderUsageEvidence(
+                ProviderUsageState.KNOWN, 20, 5, 25, reasoning_tokens=2, cached_input_tokens=0
+            ),
+        )
+
+    async def interrupt(worker: ledger.Ledger, request: Any) -> bool:
+        accepted = await original(worker, request)
+        if not accepted or len(worker.claimed) != ordinal:
+            return accepted
+        crossed.append(ordinal)
+        db = migrated_database
+        if withdrawal == "read_failure":
+            from sqlalchemy.exc import SQLAlchemyError
+
+            async def fail_read(*args: Any) -> bool:
+                raise SQLAlchemyError("unavailable after commit")
+
+            monkeypatch.setattr(ledger.Ledger, "_handoff_current", fail_read)
+        elif withdrawal == "quota":
+            _set_limits(db, 2, window=60, project_calls=0)
+        else:
+            with psycopg.connect(
+                **db.connection_kwargs(db.cluster.admin_user, db.cluster.admin_password)
+            ) as conn:
+                if withdrawal == "logout":
+                    changed = conn.execute(
+                        "UPDATE dante.auth_session SET revoked_at=now(),revocation_reason_code='logout' WHERE auth_session_ref=%s",
+                        (actor.auth_session_ref,),
+                    )
+                else:
+                    conn.execute("SELECT pg_advisory_xact_lock(126581,203)")
+                    isolated = withdrawal == "isolation"
+                    changed = conn.execute(
+                        "UPDATE dante.chat_budget_control SET generation=generation+1, isolated=%s,recovery_ref=%s,verified=%s WHERE scope='HOME'",
+                        (isolated, uuid7(), None if isolated else "a" * 64),
+                    )
+                assert changed.rowcount == 1
+        return True
+
+    monkeypatch.setattr(ledger.Ledger, "_claim", interrupt)
+    monkeypatch.setattr(home, "exchange", exchange)
+    try:
+        async with factory.begin() as db:
+            _, job = await admit(
+                db, actor, ChatSend(id=uuid4(), request=uuid4(), question="Solo HH:MM"), 3600
+            )
+            assert job
+        await complete(factory, job)
+        assert crossed == [ordinal]
+        assert len(calls) == ordinal - 1
+        async with factory.begin() as db:
+            turn = await db.get(Turn, job.turn)
+            assert turn
+            entries = await attempts(db, turn)
+            assert len(entries) == ordinal
+            assert entries[-1].outcome == "not_sent"
+            assert entries[-1].charge == 0
+            assert turn.answer is None
+            assert turn.status == "stopped"
+            if ordinal == 1:
+                assert turn.charge == 0
+            else:
+                assert entries[0].outcome == "completed"
+                assert turn.charge == entries[0].charge > 0
+            n = ordinal - 1
+            assert await quota._usage(
+                db, actor.account_ref, entries[0].created_at - timedelta.resolution, None
+            ) == quota.Usage(n, n, 25 * n, 25 * n)
+    finally:
+        await runtime.dispose()

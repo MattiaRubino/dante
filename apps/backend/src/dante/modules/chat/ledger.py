@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import load_only, undefer
@@ -35,7 +35,9 @@ from dante.modules.intelligence.contracts.model_access import (
 )
 from dante.modules.temporal.placement_read import HistoricalPlacementSession
 from dante.platform.database.mappings.auth import AccountRow, AuthSessionRow
+from dante.platform.database.mappings.billing import ChatBudgetControlRow as Control
 from dante.platform.database.mappings.billing import ChatChargeProofRow as Movement
+from dante.platform.database.mappings.billing import ChatQuotaPolicyRow as Policy
 from dante.platform.database.mappings.chat import ChatAttemptRow as Attempt
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
@@ -244,6 +246,7 @@ class Ledger:
         self.job = job
         self.claimed: list[UUID] = []
         self.stale = False
+        self._allocation: quota.Allocation | None = None
         self._completed: UUID | None = None
         telemetry = (factory.kw.get("info") or {}).get(AI_STAGE_TELEMETRY)
         self.telemetry = telemetry if isinstance(telemetry, AIStageTelemetry) else None
@@ -321,25 +324,34 @@ class Ledger:
             timedelta(),
             timedelta(),
         )
-        remaining = timing.wait_seconds(datetime.now(UTC))
+        started = datetime.now(UTC)
+        remaining = timing.wait_seconds(started)
         if remaining <= 0:
             return False
         phase_signal(Axis.AUTHORITY, "waiting")
         # The same remaining time bounds pool, monetary lock and row acquisition.
+        accepted = current = False
         try:
             with measure(AIStage.ACQUIRE, self.telemetry):
                 async with asyncio.timeout(remaining):
                     accepted = await self._claim(request)
+                    if accepted:
+                        current = await self._handoff_current(request)
         except TimeoutError:
             phase_signal(Axis.CAPACITY, "timeout")
-            accepted = False
+        except SQLAlchemyError:
+            if not accepted:
+                raise
+            # The reservation committed, but no bytes reached the transport.
+            current = False
         if accepted:
             # Commit and pool release can suspend. Revalidate the exact grant
             # after that last await, without redirecting the old payload.
             admission = self.job.plan.admission
             if (
-                gateway.enabled()
-                and datetime.now(UTC) < min(request.deadline, self.job.dispatch.expires)
+                current
+                and gateway.enabled()
+                and started <= datetime.now(UTC) < min(request.deadline, self.job.dispatch.expires)
                 and admission.resolve(
                     request.route_config_identity.content_sha256,
                     previous=admission.first if len(self.claimed) == 2 else None,
@@ -365,6 +377,62 @@ class Ledger:
             record(Signal.STALE)
         record(Signal.UNDISPATCHED)
         return False
+
+    async def _current_turn(
+        self, db: AsyncSession, c: Conversation, row: Turn, deadline: datetime
+    ) -> bool:
+        job = self.job
+        return (
+            job.matches(row)
+            and row.status == "running"
+            and not c.deleted
+            and c.head_ref == job.turn
+            and deadline > datetime.now(UTC)
+            and await authorized(db, job)
+            and (
+                job.interpretation is None
+                or await job.interpretation.current(db, c, row, publish=False) is not None
+            )
+            and await unchanged(db, c.chat_ref, job.plan.stamps, job.plan.cut)
+        )
+
+    async def _handoff_current(self, request: ProviderInvocationRequest) -> bool:
+        """Recheck the committed attempt without reserving twice or holding SQL over I/O."""
+        grant = self._allocation
+        if not grant or not self.claimed or self.claimed[-1] != request.provider_attempt_id:
+            return False
+        async with self.factory.begin() as db:
+            c, row = await locked_turn(db, self.job)
+            if not await self._current_turn(db, c, row, request.deadline):
+                return False
+            # The attempt is already charged. Only re-read its binding and the
+            # two control versions, never scan or increment the usage window.
+            return (
+                await db.scalar(
+                    select(Attempt.attempt_ref)
+                    .join(Control, Control.scope == "HOME")
+                    .where(
+                        Attempt.attempt_ref == request.provider_attempt_id,
+                        Attempt.turn_ref == row.turn_ref,
+                        Attempt.invocation_ref == request.model_invocation_id,
+                        Attempt.ordinal == len(self.claimed),
+                        Attempt.route == request.route_config_identity.content_sha256,
+                        Attempt.model == request.provider_model,
+                        Attempt.outcome == "dispatching",
+                        Attempt.quota_revision == grant.revision,
+                        Attempt.quota_at == grant.at,
+                        Attempt.tariff == grant.tariff,
+                        Attempt.quota_tokens == grant.tokens,
+                        Attempt.quota_ceiling == grant.ceiling,
+                        func.current_setting("transaction_isolation") == "read committed",
+                        Control.generation == grant.generation,
+                        Control.isolated.is_(False),
+                        select(func.max(Policy.revision)).scalar_subquery() == grant.revision,
+                        func.statement_timestamp() >= grant.at,
+                    )
+                )
+                is not None
+            )
 
     async def _claim(self, request: ProviderInvocationRequest) -> bool:
         job = self.job
@@ -400,19 +468,7 @@ class Ledger:
         async with self.factory.begin() as db:
             await lock_budget(db)
             c, row = await locked_turn(db, job)
-            if (
-                not job.matches(row)
-                or row.status != "running"
-                or c.deleted
-                or c.head_ref != job.turn
-                or request.deadline <= datetime.now(UTC)
-                or not await authorized(db, job)
-                or (
-                    job.interpretation is not None
-                    and not await job.interpretation.current(db, c, row, publish=False)
-                )
-                or not await unchanged(db, c.chat_ref, job.plan.stamps, job.plan.cut)
-            ):
+            if not await self._current_turn(db, c, row, request.deadline):
                 self.stale = True
                 record(Signal.STALE)
                 return False
@@ -503,6 +559,7 @@ class Ledger:
         self.manifests[attempt] = projection.receipt(
             attempt, ExposureState.POSSIBLE, datetime.now(UTC)
         )
+        self._allocation = allocation
         self.claimed.append(attempt)
         return True
 
