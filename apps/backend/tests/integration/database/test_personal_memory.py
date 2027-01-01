@@ -45,6 +45,7 @@ from dante.modules.memory.owner import (
     selected_rules,
 )
 from dante.modules.memory.period_choices import PeriodSuggestion
+from dante.modules.memory.recovery import segment_digest
 from dante.modules.memory.rules import FieldChange, MemoryChange, expiry, resolve
 from dante.platform.config.receipts import ReceiptKeys
 from dante.platform.database.mappings.chat import (
@@ -10253,22 +10254,20 @@ async def test_quarantined_copy_replays_only_attested_withdrawals_or_rolls_back(
         first = Withdrawal(
             erase, receipt.applied, BASE, "mem:hmac:3:000000001:" if rotate else None
         )
+        second = Withdrawal(suspend, revoked.revision, BASE)
+        trusted = Recovery(
+            base,
+            latest,
+            (first, second),
+            committed=(erase.request, suspend.request),
+            commitment=segment_digest(base, latest, (first, second)),
+        )
         if rotate:
             async with replica.session_factory.begin() as db:
                 db.info[RECEIPT_KEYS] = _ring(2)
-                missing_key = Recovery(
-                    base,
-                    latest,
-                    (first, Withdrawal(suspend, revoked.revision, BASE)),
-                    committed=(erase.request, suspend.request),
-                )
                 with pytest.raises(MemoryConflictError):
-                    await reconcile(db, s.ctx, authority=lambda: missing_key, now=BASE, limit=2)
+                    await reconcile(db, s.ctx, authority=lambda: trusted, now=BASE, limit=2)
                 assert await manifest(db, s.ctx) == base.manifest
-        second = Withdrawal(suspend, revoked.revision, BASE)
-        trusted = Recovery(
-            base, latest, (first, second), committed=(erase.request, suspend.request)
-        )
         with pytest.raises(MemoryConflictError):
             Withdrawal(erase.model_copy(update={"confirm_erasure": False}), uuid7(), BASE)
         with pytest.raises(MemoryConflictError):
@@ -11527,7 +11526,13 @@ async def test_recovery_replays_only_confirmed_personal_preference_erasure(
                     now,
                 )
             withdrawal = Withdrawal(cmd, removed.applied, now)
-            proof = Recovery(before, latest, (withdrawal,), committed=(cmd.request,))
+            proof = Recovery(
+                before,
+                latest,
+                (withdrawal,),
+                committed=(cmd.request,),
+                commitment=segment_digest(before, latest, (withdrawal,)),
+            )
             async with replica.session_factory.begin() as db:
                 invalid = replace(proof, latest=replace(latest, manifest=before.manifest))
                 with pytest.raises(MemoryConflictError):
@@ -14792,7 +14797,13 @@ async def test_aligned_copy_requires_the_entire_ordered_withdrawal_history(scene
         committed.append(command.request)
         withdrawals.append(Withdrawal(command, previous, at))
     latest = await _original_checkpoint(s)
-    proof = Recovery(base, latest, tuple(withdrawals), committed=tuple(committed))
+    proof = Recovery(
+        base,
+        latest,
+        tuple(withdrawals),
+        committed=tuple(committed),
+        commitment=segment_digest(base, latest, tuple(withdrawals)),
+    )
     first, middle, last = withdrawals
     assert isinstance(middle.command, MemoryChange)
     async with _physical_copy(s) as replica:
@@ -14803,6 +14814,8 @@ async def test_aligned_copy_requires_the_entire_ordered_withdrawal_history(scene
             replace(proof, withdrawals=(first, last)),
             replace(proof, withdrawals=(middle, first, last)),
             replace(proof, committed=()),
+            replace(proof, commitment=None),
+            replace(proof, commitment="a" * 64),
             replace(proof, withdrawals=(first, last), committed=(committed[0], committed[2])),
             replace(proof, committed=tuple(reversed(committed))),
             replace(proof, base=replace(base, generation=True)),
@@ -14810,7 +14823,11 @@ async def test_aligned_copy_requires_the_entire_ordered_withdrawal_history(scene
             replace(proof, base=replace(base, manifest="z" * 64)),
             replace(proof, base=replace(base, revision=uuid7())),
             *(
-                replace(proof, withdrawals=(first, changed, last))
+                replace(
+                    proof,
+                    withdrawals=(first, changed, last),
+                    commitment=segment_digest(base, latest, (first, changed, last)),
+                )
                 for changed in (
                     replace(middle, recorded=middle.recorded + timedelta(microseconds=1)),
                     replace(middle, receipt_format="legacy"),
@@ -14880,7 +14897,13 @@ async def test_health_pause_and_revocation_recover_without_restoring_use(scene: 
             latest = await _original_checkpoint(s)
             assert latest.generation == base.generation
             event = Withdrawal(command, result.revision, BASE)
-            proof = Recovery(base, latest, (event,), committed=(command.request,))
+            proof = Recovery(
+                base,
+                latest,
+                (event,),
+                committed=(command.request,),
+                commitment=segment_digest(base, latest, (event,)),
+            )
             for _ in range(2):
                 async with replica.session_factory.begin() as db:
                     await reconcile(
@@ -15006,7 +15029,13 @@ async def test_settings_restrictions_recover_as_one_ordered_batch(
                 )
             )
         latest = await _original_checkpoint(s)
-        proof = Recovery(original, latest, tuple(events), committed=tuple(committed))
+        proof = Recovery(
+            original,
+            latest,
+            tuple(events),
+            committed=tuple(committed),
+            commitment=segment_digest(original, latest, tuple(events)),
+        )
         limit = len(events)
 
         async with replica.session_factory.begin() as db:
@@ -15105,3 +15134,303 @@ async def test_recovery_never_promotes_settings_edits_or_relaxations_to_withdraw
                 uuid7(),
                 BASE,
             )
+
+
+async def test_superseded_pause_must_match_the_closed_segment_on_both_recovery_paths(
+    scene: Scenario,
+) -> None:
+    from dante.modules.memory.recovery import Recovery, Withdrawal, reconcile
+
+    s = scene
+    grant = await _health_choice(s, "grant", None)
+    base = await _original_checkpoint(s)
+    async with _physical_copy(s) as replica:
+        events = []
+        previous = grant
+        for decision in ("pause", "revoke"):
+            choice = permissions.HealthPermissionChoice.model_validate(
+                {
+                    "purpose": "health_proposals",
+                    "notice_version": 1,
+                    "decision": decision,
+                    "confirm_erasure": decision == "revoke",
+                    "request": uuid7(),
+                    "expected": previous,
+                }
+            )
+            async with s.factory.begin() as db:
+                result = await permissions.decide(db, s.ctx, choice, BASE)
+            assert result.revision
+            previous = result.revision
+            events.append(Withdrawal(choice, previous, BASE))
+        latest = await _original_checkpoint(s)
+        pause, revoke = events
+        requests = tuple(event.command.request for event in events)
+        proof = Recovery(
+            base,
+            latest,
+            tuple(events),
+            committed=requests,
+            commitment=segment_digest(base, latest, tuple(events)),
+        )
+        for expected in (base, latest):
+            for wrong in (
+                replace(pause, recorded=BASE - timedelta.resolution),
+                replace(pause, command=pause.command.model_copy(update={"expected": uuid7()})),
+            ):
+                damaged = replace(proof, withdrawals=(wrong, revoke))
+                async with replica.session_factory.begin() as db:
+                    with pytest.raises(MemoryConflictError):
+                        await reconcile(
+                            db,
+                            s.ctx,
+                            authority=iter((damaged, damaged)).__next__,
+                            now=BASE,
+                            limit=2,
+                        )
+                async with replica.session_factory.begin() as db:
+                    assert await manifest(db, s.ctx) == expected.manifest
+            async with replica.session_factory.begin() as db:
+                await reconcile(db, s.ctx, authority=lambda: proof, now=BASE, limit=2)
+            async with replica.session_factory.begin() as db:
+                assert await manifest(db, s.ctx) == latest.manifest
+                assert (await permissions.state(db, s.ctx)).revision == revoke.revision
+
+
+async def test_signed_withdrawal_segment_requires_live_coverage_across_commit(
+    scene: Scenario,
+) -> None:
+    from joserfc import jwt
+    from joserfc.jwk import ECKey
+    from sqlalchemy.pool import QueuePool
+
+    from dante.modules.memory.recovery import Recovery, Withdrawal
+    from dante.modules.memory.recovery_proof import Grant, Position, reconcile_copy
+
+    s = scene
+    target = activity(s, "Restauro")
+    saved = await issue(s, edit(target, None, duration(47)))
+    base = await _original_checkpoint(s)
+    async with _physical_copy(s) as replica:
+        command = MemoryChange(
+            request=uuid7(),
+            expected=saved.applied,
+            zone=ZONE,
+            action="FORGET",
+            target=target,
+            confirm_erasure=True,
+        )
+        removed = await issue(s, command)
+        withdrawals = (Withdrawal(command, removed.applied, BASE),)
+        latest = await _original_checkpoint(s)
+        digest = segment_digest(base, latest, withdrawals)
+        proof = Recovery(base, latest, withdrawals, committed=(command.request,), commitment=digest)
+        key = ECKey.generate_key()
+        public = key.as_dict(private=False)
+        x, y = public["x"], public["y"]
+        assert isinstance(x, str)
+        assert isinstance(y, str)
+        position = Position(
+            backup=uuid7(),
+            history=uuid7(),
+            epoch=3,
+            stream=uuid7(),
+            cursor=17,
+            previous=uuid7(),
+            sequence=18,
+            segment=uuid7(),
+        )
+        grant = Grant(
+            uuid7(),
+            uuid7(),
+            uuid7(),
+            x,
+            y,
+            position,
+            digest,
+            BASE - DAY,
+            BASE + DAY,
+            BASE + 2 * DAY,
+        )
+        issued = int(BASE.timestamp())
+        fields = position.model_dump(mode="json")
+        horizon = int(grant.recoverable_until.timestamp())
+        body = {
+            "schema_id": "personal-withdrawals-v1",
+            "iss": str(grant.issuer),
+            "aud": str(grant.audience),
+            "iat": issued - 60,
+            "exp": issued + 3600,
+            "position": fields,
+            "digest": digest,
+            "pending": 0,
+            "protected_until": horizon,
+            "exhaustive": True,
+            "prior_workers_fenced": True,
+        }
+        for private in (target, base.account, base.person, command.request, "Restauro"):
+            assert str(private) not in str(body)
+
+        def sign(**changes: object) -> bytes:
+            return jwt.encode(
+                {"alg": "ES256", "kid": str(grant.kid)},
+                {**body, **changes},
+                key,
+                algorithms=["ES256"],
+            ).encode()
+
+        pool = replica.engine.sync_engine.pool
+        assert isinstance(pool, QueuePool)
+        live: Grant | None = grant
+        now = BASE
+        valid = sign()
+
+        def current() -> Grant | None:
+            return live
+
+        async def run(*responses: bytes | OSError, witness: Recovery = proof) -> None:
+            available = iter(responses)
+
+            async def fetch() -> bytes:
+                assert pool.checkedout() == 0
+                response = next(available)
+                if isinstance(response, OSError):
+                    raise response
+                return response
+
+            await reconcile_copy(
+                replica.session_factory,
+                s.ctx,
+                witness,
+                current=current,
+                fetch=fetch,
+                clock=lambda: now,
+                limit=1,
+            )
+            assert next(available, None) is None
+
+        unrelated = jwt.encode(
+            {"alg": "ES256", "kid": str(grant.kid)},
+            body,
+            ECKey.generate_key(),
+            algorithms=["ES256"],
+        ).encode()
+        invalid: tuple[bytes | OSError, ...] = (
+            unrelated,
+            b"invalid",
+            b"x" * 8193,
+            OSError(),
+            sign(schema_id="home-accounting-v1"),
+            sign(iss=str(uuid7())),
+            sign(aud=str(uuid7())),
+            sign(exhaustive=False),
+            sign(prior_workers_fenced=False),
+            sign(pending=1),
+            sign(pending=False),
+            sign(protected_until=horizon - 1),
+            sign(iat=issued + 1),
+            sign(exp=issued),
+            sign(extra=True),
+            sign(digest="0" * 64),
+            *(
+                sign(position={**fields, name: str(uuid7())})
+                for name in ("backup", "history", "stream", "previous", "segment")
+            ),
+            sign(position={**fields, "epoch": 2}),
+            sign(position={**fields, "sequence": 19}),
+        )
+        for wrong in invalid:
+            with pytest.raises(MemoryConflictError):
+                await run(wrong)
+        for pin in (
+            None,
+            replace(grant, digest="0" * 64),
+            replace(grant, kid=uuid7()),
+            replace(grant, position=position.model_copy(update={"sequence": 19})),
+        ):
+            live = pin
+            with pytest.raises(MemoryConflictError):
+                await run(valid)
+        live = grant
+        with pytest.raises(MemoryConflictError):
+            await run(valid, witness=replace(proof, commitment=None))
+
+        def withdraw(_conn: object, _cursor: object, sql: str, *args: object) -> None:
+            nonlocal live
+            if "INSERT INTO dante.memory_receipt" in sql:
+                live = None
+
+        engine = replica.engine.sync_engine
+        orm_event.listen(engine, "after_cursor_execute", withdraw)
+        try:
+            with pytest.raises(MemoryConflictError):
+                await run(valid)
+            assert current() is None
+        finally:
+            orm_event.remove(engine, "after_cursor_execute", withdraw)
+        async with replica.session_factory.begin() as db:
+            assert await manifest(db, s.ctx) == base.manifest
+
+        live = grant
+        # The response is lost only after commit. Never compensate by restoring the preference.
+        with pytest.raises(MemoryConflictError):
+            await run(valid, OSError())
+        async with replica.session_factory.begin() as db:
+            assert await manifest(db, s.ctx) == latest.manifest
+        for second in (sign(pending=1), sign(iat=issued - 1), sign(protected_until=horizon - 1)):
+            with pytest.raises(MemoryConflictError):
+                await run(valid, second)
+        await run(valid, sign())
+
+        # No movement still needs proof of coverage at the same independent cursor.
+        empty_digest = segment_digest(latest, latest, ())
+        empty = Recovery(latest, latest, (), commitment=empty_digest)
+        current_position = position.model_copy(
+            update={"cursor": position.sequence, "previous": position.segment}
+        )
+        live = replace(grant, position=current_position, digest=empty_digest)
+        unchanged = sign(position=current_position.model_dump(mode="json"), digest=empty_digest)
+        with pytest.raises(MemoryConflictError):
+            await run(valid, witness=empty)
+        await run(unchanged, unchanged, witness=empty)
+        live = grant
+
+        async def expire() -> bytes:
+            nonlocal now
+            now = BASE + timedelta(hours=1)
+            return valid
+
+        with pytest.raises(MemoryConflictError):
+            await reconcile_copy(
+                replica.session_factory,
+                s.ctx,
+                proof,
+                current=current,
+                fetch=expire,
+                clock=lambda: now,
+                limit=1,
+            )
+
+        now = BASE
+        reads = 0
+
+        async def break_isolation() -> bytes:
+            nonlocal reads
+            reads += 1
+            if reads == 2:
+                async with replica.session_factory.begin() as db:
+                    owner = await locked(db, s.ctx)
+                    owner.memory_revision = uuid7()
+            return valid
+
+        with pytest.raises(MemoryConflictError):
+            await reconcile_copy(
+                replica.session_factory,
+                s.ctx,
+                proof,
+                current=current,
+                fetch=break_isolation,
+                clock=lambda: now,
+                limit=1,
+            )
+        assert reads == 2

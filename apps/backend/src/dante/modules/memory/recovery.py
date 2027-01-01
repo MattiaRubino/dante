@@ -5,10 +5,12 @@ checkpoints and intervening withdrawals. Historical receipt keys are supplied
 by the isolated writer, never included with chat text or old values in the feed. Unsupported changes keep the restored family in quarantine.
 """
 
+import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from hashlib import sha256
 from uuid import UUID
 
 from sqlalchemy import select
@@ -78,6 +80,48 @@ class Recovery:
     # Ordered request IDs from the independently closed segment. Never
     # reconstruct this coverage index from the imported commands or DB.
     committed: tuple[UUID, ...] = ()
+    # Issued from the authoritative history, never defaulted from the copy.
+    commitment: str | None = None
+
+
+def segment_digest(
+    base: Checkpoint, latest: Checkpoint, withdrawals: tuple[Withdrawal, ...]
+) -> str:
+    """Bind the complete ordered segment, including superseded decisions.
+
+    Produce this on the source side when closing the segment. Only the digest
+    crosses the attestation boundary. A digest alone does not establish trust.
+    """
+    digest = sha256(b"dante.personal-withdrawals.v1\n")
+
+    def feed(*fields: object) -> None:
+        digest.update(
+            json.dumps(fields, sort_keys=True, separators=(",", ":"), allow_nan=False).encode(
+                "ascii"
+            )
+        )
+        digest.update(b"\n")
+
+    for cut in (base, latest):
+        feed(
+            str(cut.account),
+            str(cut.person),
+            cut.generation,
+            str(cut.revision) if cut.revision else None,
+            cut.status,
+            cut.manifest,
+        )
+    feed(len(withdrawals))
+    for index, event in enumerate(withdrawals):
+        feed(
+            index,
+            "memory" if isinstance(event.command, MemoryChange) else "permission",
+            event.command.model_dump(mode="json"),
+            str(event.revision),
+            event.recorded.astimezone(UTC).isoformat(timespec="microseconds"),
+            event.receipt_format,
+        )
+    return digest.hexdigest()
 
 
 def _validated(proof: Recovery | None, current: Owner, limit: int) -> Recovery:
@@ -89,6 +133,14 @@ def _validated(proof: Recovery | None, current: Owner, limit: int) -> Recovery:
         or not isinstance(proof.committed, tuple)
         or len(proof.withdrawals) > limit
         or len(proof.committed) != len(proof.withdrawals)
+        or (bool(proof.withdrawals) and proof.commitment is None)
+        or (
+            proof.commitment is not None
+            and (
+                not isinstance(proof.commitment, str)
+                or re.fullmatch(r"[a-f0-9]{64}", proof.commitment) is None
+            )
+        )
         or any(
             not isinstance(c, Checkpoint)
             or c.status != "COMMITTED"
@@ -138,6 +190,10 @@ def _validated(proof: Recovery | None, current: Owner, limit: int) -> Recovery:
                 raise MemoryConflictError
             health = event
     if (generation, revision) != (proof.latest.generation, proof.latest.revision):
+        raise MemoryConflictError
+    if proof.commitment is not None and proof.commitment != segment_digest(
+        proof.base, proof.latest, proof.withdrawals
+    ):
         raise MemoryConflictError
     return proof
 

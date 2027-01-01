@@ -1,7 +1,5 @@
 """Isolated Home accounting ingress. No signing material, dispatch or publication."""
 
-import json
-from base64 import urlsafe_b64decode
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -13,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from dante.auth.jose import verify_compact_jwt
+from dante.auth.jose import verify_attestation
 from dante.modules.intelligence.application.attempts import valid_nano_usd
 from dante.modules.intelligence.application.exposure import Kind, Proof
 
@@ -168,15 +166,6 @@ class _Coverage(_Envelope):
     release_approved: bool
 
 
-def _unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
-    values: dict[str, object] = {}
-    for key, value in pairs:
-        if key in values:
-            raise ValueError("ambiguous_claim")
-        values[key] = value
-    return values
-
-
 @dataclass(frozen=True, slots=True, repr=False)
 class AccountingAuthority:
     """The host supplies a current, immutable grant via a local, nonblocking lookup."""
@@ -187,39 +176,9 @@ class AccountingAuthority:
         self, payload: bytes, purpose: Purpose, schema: type[T]
     ) -> tuple[T, DeliveryWindow]:
         grant = self.current()
-        if (
-            grant is None
-            or grant.purpose is not purpose
-            or type(payload) is not bytes
-            or not 0 < len(payload) <= 8192
-        ):
+        if grant is None or grant.purpose is not purpose:
             raise ValueError("unverified_delivery")
-        kid = str(grant.kid)
-        verified = verify_compact_jwt(
-            payload.decode("ascii"),
-            trusted_jwks={
-                "keys": [
-                    {
-                        "kty": "EC",
-                        "crv": "P-256",
-                        "x": grant.x,
-                        "y": grant.y,
-                        "kid": kid,
-                        "alg": "ES256",
-                        "use": "sig",
-                    }
-                ]
-            },
-            allowed_algorithms=("ES256",),
-            max_token_bytes=8192,
-            max_header_bytes=256,
-        )
-        if verified.header != {"alg": "ES256", "typ": "JWT", "kid": kid}:
-            raise ValueError("unverified_delivery")
-        segment = payload.split(b".")[1]
-        raw = urlsafe_b64decode(segment + b"=" * (-len(segment) % 4))
-        if json.loads(raw, object_pairs_hook=_unique) != verified.claims:
-            raise ValueError("ambiguous_claim")
+        raw = verify_attestation(payload, kid=str(grant.kid), x=grant.x, y=grant.y)
         body = schema.model_validate_json(raw)
         start = datetime.fromtimestamp(body.iat, UTC)
         end = datetime.fromtimestamp(body.exp, UTC)

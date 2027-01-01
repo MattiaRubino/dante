@@ -153,3 +153,41 @@ def verify_compact_jwt(
     header = dict(decoded.header)
     claims = dict(decoded.claims)
     return VerifiedCompactJwt(header=header, claims=claims)
+
+
+def verify_attestation(payload: bytes, *, kid: str, x: str, y: str) -> bytes:
+    """Verify one bounded ES256 document with a locally pinned public key.
+
+    Callers own the closed purpose-specific schema and authority lifetime.
+    Return the original verified bytes for strict JSON-mode validation.
+    """
+    if type(payload) is not bytes or not 0 < len(payload) <= 8192:
+        raise JoseBoundaryError("invalid_attestation")
+    verified = verify_compact_jwt(
+        payload.decode("ascii"),
+        trusted_jwks={
+            "keys": [
+                {
+                    "kty": "EC",
+                    "crv": "P-256",
+                    "x": x,
+                    "y": y,
+                    "kid": kid,
+                    "alg": "ES256",
+                    "use": "sig",
+                }
+            ]
+        },
+        allowed_algorithms=("ES256",),
+        max_token_bytes=8192,
+        max_header_bytes=256,
+    )
+    if verified.header != {"alg": "ES256", "typ": "JWT", "kid": kid}:
+        raise JoseBoundaryError("unverified_delivery")
+    segment = payload.split(b".")[1]
+    raw = _decode_canonical_segment(
+        segment.decode("ascii"), maximum_bytes=8192, label="attestation"
+    )
+    if json.loads(raw, object_pairs_hook=_json_no_duplicates) != verified.claims:
+        raise JoseBoundaryError("ambiguous_claim")
+    return raw
