@@ -412,6 +412,8 @@ Per [PK127–133](registro.md#serie-ricostruzione) separare recupero della ricev
 
 ### Come riunire le prove della Tappa 4
 
+**Decisione del titolare.** Server destinatario e seconda macchina sono rinviati. Consultare il [perimetro locale](registro.md#tappa-quattro-locale) prima di riprendere una riga. Passare alla revisione integrata dei percorsi raggiungibili, registrando anche l'ID della Tappa 4 toccato. Le simulazioni non attestano un secondo sito. Il [funzionamento ridotto](../../architecture/ai/43-low-level-design/riapertura.md) resta vincolante in caso di dubbio. Nessuna autorizzazione a pubblicare, attivare nuovi servizi o avviare B14.
+
 Usare le [righe correnti](registro.md#profili) e i [contratti personali](registro.md#contratti-k) per lo stato. La stessa prova può servire più righe se conserva un esito distinto per ogni asserzione. Prima di ripetere una prova locale individuare quale condizione ancora scoperta può cambiare l’esito.
 
 | Gruppo | Righe da leggere insieme | Evidenza da raccogliere sullo stesso candidato |
@@ -423,6 +425,8 @@ Usare le [righe correnti](registro.md#profili) e i [contratti personali](registr
 | [Carico del servizio](../../architecture/ai/43-low-level-design/21-capacita.md#c21-08) | C19-06, C21-08 | Confrontare sul server destinatario lo stesso carico nativo da solo e insieme alle richieste AI. Registrare piani di lettura, utilizzo del pool, attese, distribuzione dei tempi e scarti. Mantenere separati i conteggi SQL locali e le misure del solo modello. |
 
 Dopo i [riscontri locali sui cinque gruppi](registro.md#riscontro-congiunto) preparare una sola raccolta per candidato. Associare ogni prova a versione, ambiente, perimetro e istante, senza riportare contenuti personali. Per il cambio di autorità conservare il manifesto atteso separatamente dalla copia e abbinare le approvazioni dei titolari allo stesso rapporto. Per il costo richiedere un periodo chiuso e le attribuzioni di fatturazione indipendenti dall'orario della quota. Per il servizio conservare le transizioni per richiesta e il tempo di occupazione simultanea oltre alle distribuzioni. Riutilizzare i risultati locali a parità di artefatto e condizioni. Un altro processo sulla stessa macchina non dimostra l'indipendenza del sito.
+
+**Costo per progetto.** In un processo dell'operatore separato da Home, da `apps/backend` eseguire `.venv/bin/python -m tooling.openai_costs --start AAAA-MM-GG --end AAAA-MM-GG` per giorni UTC interi conclusi, con termine escluso. Configurare solo nel processo `OPENAI_ADMIN_KEY` e `DANTE_OPENAI_COSTS_PROJECT_ID`, senza valori nel repository, nei comandi o nei log. La chiave applicativa è estranea al controllo. In assenza della configurazione il processo termina prima della rete. Il risultato aggregato è riservato. L'emittente deve vincolare il riferimento e gli importi alla prova [C22-06](../../architecture/ai/43-low-level-design/22-risorse.md#c22-06) con inventario e attribuzioni indipendenti. Confrontare con `ProjectCosts.compare` senza connessioni SQL aperte né autorizzazione a inviare. Nessuna firma automatica dal solo riepilogo.
 
 Per il [segmento personale](registro.md#segmento-ritiri-personali) seguire la [procedura di recupero](../../architecture/ai/43-low-level-design/riapertura.md#segmento-personale). Verificare anche la storia superata, il caso senza nuovi ritiri e la perdita del riscontro dopo il commit. Sul sito operativo acquisire dall’autorità separata le prove di preparazione, chiusura, continuità della testa, esclusione dei produttori e protezione per tutta la durata delle copie. Il documento firmato dal banco locale qualifica solo il ricevente.
 
@@ -537,6 +541,13 @@ contracts = Counter(key for f in ai.glob("*.md") for key in
 assert contracts == Counter(q for q,(k,_,_) in by_id.items() if k in ("C","AC"))
 assert {q for q in by_id if q.startswith("V")} == {f"V{i:02}" for i in range(1,51)}
 assert set("ABCDEFGHI") <= by_id.keys()
+
+# Each stage-four residual has one entry condition, including partial deferrals.
+scope = text.split('<a id="tappa-quattro-locale"></a>', 1)[1].split('\n<a id="', 1)[0]
+residual = [key for line in scope.splitlines() if line.startswith("| ")
+            for key in line.split("|")[2].split() if re.fullmatch(r"(?:A?C\d{2}-\d{2}|V\d{2}|P?K\d{2,3})", key)]
+assert sorted(residual) == sorted(key for key, (_, n, state) in by_id.items()
+                                  if n == 4 and state != "VERIFIED")
 
 # Each remaining first-stage obligation has a single next verification.
 review = text.split('<a id="riesame-tappa-uno"></a>', 1)[1].split('\n<a id="', 1)[0]
