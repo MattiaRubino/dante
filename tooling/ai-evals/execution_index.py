@@ -37,6 +37,7 @@ MANIFESTS = {
     "AC17": Path(__file__).with_name("ac17_assertions.json"),
     "AC18": Path(__file__).with_name("ac18_assertions.json"),
     "AC19": Path(__file__).with_name("ac19_assertions.json"),
+    "AC20": Path(__file__).with_name("ac20_assertions.json"),
     "AC21": Path(__file__).with_name("ac21_assertions.json"),
     "AC22": Path(__file__).with_name("ac22_assertions.json"),
     "AC23": Path(__file__).with_name("ac23_assertions.json"),

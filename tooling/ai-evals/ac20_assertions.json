@@ -1,0 +1,2802 @@
+[
+  {
+    "scenario": "AC20-01",
+    "revision": "0be3372254f4aa9efdf1297aaa86af4818da25848bd690d0f6afbfd20649414c",
+    "contract": "C20-01",
+    "observer": "Reject extra identity and authority without changing owner history",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_http_scope_and_telemetry_at_success_refusal_and_failure",
+    "function_sha256": "b96c1990e54d82b9511a5bdb6cce33d99e5b290c7d5c8e0e039bc240782629d6",
+    "expression": "forged.status_code == 422",
+    "variants": 1,
+    "parameters": [
+      "f24043828f8bc3e28cfa922a1f1258e0b66d64f2bf011b20723595aaac061819"
+    ]
+  },
+  {
+    "scenario": "AC20-01",
+    "revision": "0be3372254f4aa9efdf1297aaa86af4818da25848bd690d0f6afbfd20649414c",
+    "contract": "C20-01",
+    "observer": "Reject extra identity and authority without changing owner history",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_http_scope_and_telemetry_at_success_refusal_and_failure",
+    "function_sha256": "b96c1990e54d82b9511a5bdb6cce33d99e5b290c7d5c8e0e039bc240782629d6",
+    "expression": "str(owner.self_person_ref) not in forged.text",
+    "variants": 1,
+    "parameters": [
+      "f24043828f8bc3e28cfa922a1f1258e0b66d64f2bf011b20723595aaac061819"
+    ]
+  },
+  {
+    "scenario": "AC20-01",
+    "revision": "0be3372254f4aa9efdf1297aaa86af4818da25848bd690d0f6afbfd20649414c",
+    "contract": "C20-01",
+    "observer": "Reject extra identity and authority without changing owner history",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_http_scope_and_telemetry_at_success_refusal_and_failure",
+    "function_sha256": "b96c1990e54d82b9511a5bdb6cce33d99e5b290c7d5c8e0e039bc240782629d6",
+    "expression": "widened.status_code == 422",
+    "variants": 1,
+    "parameters": [
+      "f24043828f8bc3e28cfa922a1f1258e0b66d64f2bf011b20723595aaac061819"
+    ]
+  },
+  {
+    "scenario": "AC20-01",
+    "revision": "0be3372254f4aa9efdf1297aaa86af4818da25848bd690d0f6afbfd20649414c",
+    "contract": "C20-01",
+    "observer": "Reject extra identity and authority without changing owner history",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_http_scope_and_telemetry_at_success_refusal_and_failure",
+    "function_sha256": "b96c1990e54d82b9511a5bdb6cce33d99e5b290c7d5c8e0e039bc240782629d6",
+    "expression": "own.head == offer.turn",
+    "variants": 1,
+    "parameters": [
+      "f24043828f8bc3e28cfa922a1f1258e0b66d64f2bf011b20723595aaac061819"
+    ]
+  },
+  {
+    "scenario": "AC20-01",
+    "revision": "0be3372254f4aa9efdf1297aaa86af4818da25848bd690d0f6afbfd20649414c",
+    "contract": "C20-01",
+    "observer": "Reject extra identity and authority without changing owner history",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_http_scope_and_telemetry_at_success_refusal_and_failure",
+    "function_sha256": "b96c1990e54d82b9511a5bdb6cce33d99e5b290c7d5c8e0e039bc240782629d6",
+    "expression": "len(own.turns) == 1",
+    "variants": 1,
+    "parameters": [
+      "f24043828f8bc3e28cfa922a1f1258e0b66d64f2bf011b20723595aaac061819"
+    ]
+  },
+  {
+    "scenario": "AC20-01",
+    "revision": "0be3372254f4aa9efdf1297aaa86af4818da25848bd690d0f6afbfd20649414c",
+    "contract": "C20-01",
+    "observer": "Resolve actual owner and reject inconsistent person",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_pooled_runtime_rechecks_the_owner_after_commit_and_rollback",
+    "function_sha256": "3014498033bddde24f8f0d8e4ed7fa528381b289d40b0e764241f9710c49ec77",
+    "expression": "auth.person == owner.ctx.self_person_ref",
+    "variants": 1,
+    "parameters": [
+      "296e6a33f6bce868d70d8e8528d917386cc2be8aae955b21d83114f0572c5111"
+    ]
+  },
+  {
+    "scenario": "AC20-01",
+    "revision": "0be3372254f4aa9efdf1297aaa86af4818da25848bd690d0f6afbfd20649414c",
+    "contract": "C20-01",
+    "observer": "Resolve actual owner and reject inconsistent person",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_pooled_runtime_rechecks_the_owner_after_commit_and_rollback",
+    "function_sha256": "3014498033bddde24f8f0d8e4ed7fa528381b289d40b0e764241f9710c49ec77",
+    "expression": "auth.account == owner.ctx.principal.account_ref",
+    "variants": 1,
+    "parameters": [
+      "296e6a33f6bce868d70d8e8528d917386cc2be8aae955b21d83114f0572c5111"
+    ]
+  },
+  {
+    "scenario": "AC20-01",
+    "revision": "0be3372254f4aa9efdf1297aaa86af4818da25848bd690d0f6afbfd20649414c",
+    "contract": "C20-01",
+    "observer": "Resolve actual owner and reject inconsistent person",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_pooled_runtime_rechecks_the_owner_after_commit_and_rollback",
+    "function_sha256": "3014498033bddde24f8f0d8e4ed7fa528381b289d40b0e764241f9710c49ec77",
+    "expression": "denied.value.status == 404",
+    "variants": 1,
+    "parameters": [
+      "296e6a33f6bce868d70d8e8528d917386cc2be8aae955b21d83114f0572c5111"
+    ]
+  },
+  {
+    "scenario": "AC20-02",
+    "revision": "fea860f17d6582d4a23c16352d008c3f58864213e8d52137899d990d11e8f44f",
+    "contract": "C20-01",
+    "observer": "Foreign and missing jobs have indistinguishable responses including links and counts",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_foreign_account_cannot_discover_replay_or_stop_a_watch",
+    "function_sha256": "3ecc78578b3dc5f513ee23e3276b5474860ceca36427df8fea4af8f9c78cca5d",
+    "expression": "page.status_code == 200",
+    "variants": 1,
+    "parameters": [
+      "cc8cb5ec03c7fb9b83254b860963e6ec4f61874efb2b3a0039b2550c99fbb295"
+    ],
+    "helper": "_hidden_watch_http"
+  },
+  {
+    "scenario": "AC20-02",
+    "revision": "fea860f17d6582d4a23c16352d008c3f58864213e8d52137899d990d11e8f44f",
+    "contract": "C20-01",
+    "observer": "Foreign and missing jobs have indistinguishable responses including links and counts",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_foreign_account_cannot_discover_replay_or_stop_a_watch",
+    "function_sha256": "3ecc78578b3dc5f513ee23e3276b5474860ceca36427df8fea4af8f9c78cca5d",
+    "expression": "page.json() == {'moves': [], 'items': [], 'offers': [], 'more_moves': None, 'more': None, 'more_offers': None}",
+    "variants": 1,
+    "parameters": [
+      "cc8cb5ec03c7fb9b83254b860963e6ec4f61874efb2b3a0039b2550c99fbb295"
+    ],
+    "helper": "_hidden_watch_http"
+  },
+  {
+    "scenario": "AC20-02",
+    "revision": "fea860f17d6582d4a23c16352d008c3f58864213e8d52137899d990d11e8f44f",
+    "contract": "C20-01",
+    "observer": "Foreign and missing jobs have indistinguishable responses including links and counts",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_foreign_account_cannot_discover_replay_or_stop_a_watch",
+    "function_sha256": "3ecc78578b3dc5f513ee23e3276b5474860ceca36427df8fea4af8f9c78cca5d",
+    "expression": "actual.status_code == unknown.status_code == 404",
+    "variants": 1,
+    "parameters": [
+      "cc8cb5ec03c7fb9b83254b860963e6ec4f61874efb2b3a0039b2550c99fbb295"
+    ],
+    "helper": "_hidden_watch_http"
+  },
+  {
+    "scenario": "AC20-02",
+    "revision": "fea860f17d6582d4a23c16352d008c3f58864213e8d52137899d990d11e8f44f",
+    "contract": "C20-01",
+    "observer": "Foreign and missing jobs have indistinguishable responses including links and counts",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_foreign_account_cannot_discover_replay_or_stop_a_watch",
+    "function_sha256": "3ecc78578b3dc5f513ee23e3276b5474860ceca36427df8fea4af8f9c78cca5d",
+    "expression": "first.version == second.version == 7",
+    "variants": 1,
+    "parameters": [
+      "cc8cb5ec03c7fb9b83254b860963e6ec4f61874efb2b3a0039b2550c99fbb295"
+    ],
+    "helper": "_hidden_watch_http"
+  },
+  {
+    "scenario": "AC20-02",
+    "revision": "fea860f17d6582d4a23c16352d008c3f58864213e8d52137899d990d11e8f44f",
+    "contract": "C20-01",
+    "observer": "Foreign and missing jobs have indistinguishable responses including links and counts",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_foreign_account_cannot_discover_replay_or_stop_a_watch",
+    "function_sha256": "3ecc78578b3dc5f513ee23e3276b5474860ceca36427df8fea4af8f9c78cca5d",
+    "expression": "first != second",
+    "variants": 1,
+    "parameters": [
+      "cc8cb5ec03c7fb9b83254b860963e6ec4f61874efb2b3a0039b2550c99fbb295"
+    ],
+    "helper": "_hidden_watch_http"
+  },
+  {
+    "scenario": "AC20-02",
+    "revision": "fea860f17d6582d4a23c16352d008c3f58864213e8d52137899d990d11e8f44f",
+    "contract": "C20-01",
+    "observer": "Foreign and missing jobs have indistinguishable responses including links and counts",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_foreign_account_cannot_discover_replay_or_stop_a_watch",
+    "function_sha256": "3ecc78578b3dc5f513ee23e3276b5474860ceca36427df8fea4af8f9c78cca5d",
+    "expression": "visible == missing",
+    "variants": 1,
+    "parameters": [
+      "cc8cb5ec03c7fb9b83254b860963e6ec4f61874efb2b3a0039b2550c99fbb295"
+    ],
+    "helper": "_hidden_watch_http"
+  },
+  {
+    "scenario": "AC20-02",
+    "revision": "fea860f17d6582d4a23c16352d008c3f58864213e8d52137899d990d11e8f44f",
+    "contract": "C20-01",
+    "observer": "Foreign and missing jobs have indistinguishable responses including links and counts",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_foreign_account_cannot_discover_replay_or_stop_a_watch",
+    "function_sha256": "3ecc78578b3dc5f513ee23e3276b5474860ceca36427df8fea4af8f9c78cca5d",
+    "expression": "str(watch) not in actual.text",
+    "variants": 1,
+    "parameters": [
+      "cc8cb5ec03c7fb9b83254b860963e6ec4f61874efb2b3a0039b2550c99fbb295"
+    ],
+    "helper": "_hidden_watch_http"
+  },
+  {
+    "scenario": "AC20-02",
+    "revision": "fea860f17d6582d4a23c16352d008c3f58864213e8d52137899d990d11e8f44f",
+    "contract": "C20-01",
+    "observer": "Foreign and missing jobs have indistinguishable responses including links and counts",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_foreign_account_cannot_discover_replay_or_stop_a_watch",
+    "function_sha256": "3ecc78578b3dc5f513ee23e3276b5474860ceca36427df8fea4af8f9c78cca5d",
+    "expression": "str(card) not in actual.text",
+    "variants": 1,
+    "parameters": [
+      "cc8cb5ec03c7fb9b83254b860963e6ec4f61874efb2b3a0039b2550c99fbb295"
+    ],
+    "helper": "_hidden_watch_http"
+  },
+  {
+    "scenario": "AC20-02",
+    "revision": "fea860f17d6582d4a23c16352d008c3f58864213e8d52137899d990d11e8f44f",
+    "contract": "C20-01",
+    "observer": "Foreign and missing jobs have indistinguishable responses including links and counts",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_foreign_account_cannot_discover_replay_or_stop_a_watch",
+    "function_sha256": "3ecc78578b3dc5f513ee23e3276b5474860ceca36427df8fea4af8f9c78cca5d",
+    "expression": "(await client.post('notifications/badge')).json() == {'unread': 0}",
+    "variants": 1,
+    "parameters": [
+      "cc8cb5ec03c7fb9b83254b860963e6ec4f61874efb2b3a0039b2550c99fbb295"
+    ],
+    "helper": "_hidden_watch_http"
+  },
+  {
+    "scenario": "AC20-02",
+    "revision": "fea860f17d6582d4a23c16352d008c3f58864213e8d52137899d990d11e8f44f",
+    "contract": "C20-01",
+    "observer": "Owner controls and unread count stay intact",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_foreign_account_cannot_discover_replay_or_stop_a_watch",
+    "function_sha256": "94b528eb9bd30d1f6cd0e9c11d3538159290943ddbd2cb30e8b6af5085043c11",
+    "expression": "not await foreign.inventory()",
+    "variants": 1,
+    "parameters": [
+      "cc8cb5ec03c7fb9b83254b860963e6ec4f61874efb2b3a0039b2550c99fbb295"
+    ]
+  },
+  {
+    "scenario": "AC20-02",
+    "revision": "fea860f17d6582d4a23c16352d008c3f58864213e8d52137899d990d11e8f44f",
+    "contract": "C20-01",
+    "observer": "Owner controls and unread count stay intact",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_foreign_account_cannot_discover_replay_or_stop_a_watch",
+    "function_sha256": "94b528eb9bd30d1f6cd0e9c11d3538159290943ddbd2cb30e8b6af5085043c11",
+    "expression": "(await access.panel.read(receipt.watch)).state == 'ACTIVE'",
+    "variants": 1,
+    "parameters": [
+      "cc8cb5ec03c7fb9b83254b860963e6ec4f61874efb2b3a0039b2550c99fbb295"
+    ]
+  },
+  {
+    "scenario": "AC20-02",
+    "revision": "fea860f17d6582d4a23c16352d008c3f58864213e8d52137899d990d11e8f44f",
+    "contract": "C20-01",
+    "observer": "Owner controls and unread count stay intact",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_foreign_account_cannot_discover_replay_or_stop_a_watch",
+    "function_sha256": "94b528eb9bd30d1f6cd0e9c11d3538159290943ddbd2cb30e8b6af5085043c11",
+    "expression": "await access.panel.unread() == 1",
+    "variants": 1,
+    "parameters": [
+      "cc8cb5ec03c7fb9b83254b860963e6ec4f61874efb2b3a0039b2550c99fbb295"
+    ]
+  },
+  {
+    "scenario": "AC20-02",
+    "revision": "fea860f17d6582d4a23c16352d008c3f58864213e8d52137899d990d11e8f44f",
+    "contract": "C20-01",
+    "observer": "Owner controls and unread count stay intact",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_foreign_account_cannot_discover_replay_or_stop_a_watch",
+    "function_sha256": "94b528eb9bd30d1f6cd0e9c11d3538159290943ddbd2cb30e8b6af5085043c11",
+    "expression": "(await access.panel.read(receipt.watch)).card == card",
+    "variants": 1,
+    "parameters": [
+      "cc8cb5ec03c7fb9b83254b860963e6ec4f61874efb2b3a0039b2550c99fbb295"
+    ]
+  },
+  {
+    "scenario": "AC20-03",
+    "revision": "159052466e7912f0fe9b026dd9e9b7ce1591db8ad8100b12186d992f54977842",
+    "contract": "C20-02",
+    "observer": "Reveal only the approved occupation predicate and recheck its authority",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_busy_projection_requires_separate_live_permission_for_the_conclusion",
+    "function_sha256": "9f6eaa76f3ad8de9a17f8cf82a19fca7d51b2a00569b71392fe13aea6389b0ef",
+    "expression": "asdict(result) == {'free': expected, 'observed': p.s.at}",
+    "variants": 1,
+    "parameters": [
+      "1dcfcb31be93f03242da0461e15cd65ddad5d96e9fc752f6649b1cf27f590fc6"
+    ]
+  },
+  {
+    "scenario": "AC20-03",
+    "revision": "159052466e7912f0fe9b026dd9e9b7ce1591db8ad8100b12186d992f54977842",
+    "contract": "C20-02",
+    "observer": "Reveal only the approved occupation predicate and recheck its authority",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_busy_projection_requires_separate_live_permission_for_the_conclusion",
+    "function_sha256": "9f6eaa76f3ad8de9a17f8cf82a19fca7d51b2a00569b71392fe13aea6389b0ef",
+    "expression": "asdict(lost) == {'free': None, 'observed': None}",
+    "variants": 1,
+    "parameters": [
+      "1dcfcb31be93f03242da0461e15cd65ddad5d96e9fc752f6649b1cf27f590fc6"
+    ]
+  },
+  {
+    "scenario": "AC20-03",
+    "revision": "159052466e7912f0fe9b026dd9e9b7ce1591db8ad8100b12186d992f54977842",
+    "contract": "C20-02",
+    "observer": "Reveal only the approved occupation predicate and recheck its authority",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_busy_projection_requires_separate_live_permission_for_the_conclusion",
+    "function_sha256": "9f6eaa76f3ad8de9a17f8cf82a19fca7d51b2a00569b71392fe13aea6389b0ef",
+    "expression": "await observe_slot(plan, (p.hub,), lambda: current_plan) == lost",
+    "variants": 1,
+    "parameters": [
+      "1dcfcb31be93f03242da0461e15cd65ddad5d96e9fc752f6649b1cf27f590fc6"
+    ]
+  },
+  {
+    "scenario": "AC20-03",
+    "revision": "159052466e7912f0fe9b026dd9e9b7ce1591db8ad8100b12186d992f54977842",
+    "contract": "C20-02",
+    "observer": "Reveal only the approved occupation predicate and recheck its authority",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_busy_projection_requires_separate_live_permission_for_the_conclusion",
+    "function_sha256": "9f6eaa76f3ad8de9a17f8cf82a19fca7d51b2a00569b71392fe13aea6389b0ef",
+    "expression": "not p.requests",
+    "variants": 1,
+    "parameters": [
+      "1dcfcb31be93f03242da0461e15cd65ddad5d96e9fc752f6649b1cf27f590fc6"
+    ]
+  },
+  {
+    "scenario": "AC20-03",
+    "revision": "159052466e7912f0fe9b026dd9e9b7ce1591db8ad8100b12186d992f54977842",
+    "contract": "C20-02",
+    "observer": "Reveal only the approved occupation predicate and recheck its authority",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_busy_projection_requires_separate_live_permission_for_the_conclusion",
+    "function_sha256": "9f6eaa76f3ad8de9a17f8cf82a19fca7d51b2a00569b71392fe13aea6389b0ef",
+    "expression": "not p.sent",
+    "variants": 1,
+    "parameters": [
+      "1dcfcb31be93f03242da0461e15cd65ddad5d96e9fc752f6649b1cf27f590fc6"
+    ]
+  },
+  {
+    "scenario": "AC20-04",
+    "revision": "f08c8df8fd7ad59f7e06f545f15310a2faf9dbb3758ffe7c952fced2e6d4dc8d",
+    "contract": "C20-02",
+    "observer": "Lost live grant blocks work but independent stop remains",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_lost_grant_blocks_cached_work_and_late_receipt_but_preserves_owner_stop",
+    "function_sha256": "43f0af240848c5699ad48d99d87d9013dfb15e44c1f6cc065adfa7614dfa382f",
+    "expression": "data['state'] == 'possible'",
+    "variants": 1,
+    "parameters": [
+      "68a27d79a6b6637b2617d5240a32d489d9f098aeeaf8c87ca546917897503667"
+    ]
+  },
+  {
+    "scenario": "AC20-04",
+    "revision": "f08c8df8fd7ad59f7e06f545f15310a2faf9dbb3758ffe7c952fced2e6d4dc8d",
+    "contract": "C20-02",
+    "observer": "Lost live grant blocks work but independent stop remains",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_lost_grant_blocks_cached_work_and_late_receipt_but_preserves_owner_stop",
+    "function_sha256": "43f0af240848c5699ad48d99d87d9013dfb15e44c1f6cc065adfa7614dfa382f",
+    "expression": "data['stopped'] is True",
+    "variants": 1,
+    "parameters": [
+      "68a27d79a6b6637b2617d5240a32d489d9f098aeeaf8c87ca546917897503667"
+    ]
+  },
+  {
+    "scenario": "AC20-04",
+    "revision": "f08c8df8fd7ad59f7e06f545f15310a2faf9dbb3758ffe7c952fced2e6d4dc8d",
+    "contract": "C20-02",
+    "observer": "Lost live grant blocks work but independent stop remains",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_lost_grant_blocks_cached_work_and_late_receipt_but_preserves_owner_stop",
+    "function_sha256": "43f0af240848c5699ad48d99d87d9013dfb15e44c1f6cc065adfa7614dfa382f",
+    "expression": "data.get('operation') is data.get('delivered') is data.get('cancellation') is None",
+    "variants": 1,
+    "parameters": [
+      "68a27d79a6b6637b2617d5240a32d489d9f098aeeaf8c87ca546917897503667"
+    ]
+  },
+  {
+    "scenario": "AC20-04",
+    "revision": "f08c8df8fd7ad59f7e06f545f15310a2faf9dbb3758ffe7c952fced2e6d4dc8d",
+    "contract": "C20-02",
+    "observer": "Lost live grant blocks work but independent stop remains",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_lost_grant_blocks_cached_work_and_late_receipt_but_preserves_owner_stop",
+    "function_sha256": "43f0af240848c5699ad48d99d87d9013dfb15e44c1f6cc065adfa7614dfa382f",
+    "expression": "len(p.sent) == 1",
+    "variants": 1,
+    "parameters": [
+      "68a27d79a6b6637b2617d5240a32d489d9f098aeeaf8c87ca546917897503667"
+    ]
+  },
+  {
+    "scenario": "AC20-04",
+    "revision": "f08c8df8fd7ad59f7e06f545f15310a2faf9dbb3758ffe7c952fced2e6d4dc8d",
+    "contract": "C20-02",
+    "observer": "Lost live grant blocks work but independent stop remains",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_lost_grant_blocks_cached_work_and_late_receipt_but_preserves_owner_stop",
+    "function_sha256": "43f0af240848c5699ad48d99d87d9013dfb15e44c1f6cc065adfa7614dfa382f",
+    "expression": "not p.polls",
+    "variants": 1,
+    "parameters": [
+      "68a27d79a6b6637b2617d5240a32d489d9f098aeeaf8c87ca546917897503667"
+    ]
+  },
+  {
+    "scenario": "AC20-04",
+    "revision": "f08c8df8fd7ad59f7e06f545f15310a2faf9dbb3758ffe7c952fced2e6d4dc8d",
+    "contract": "C20-02",
+    "observer": "Lost live grant blocks work but independent stop remains",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_lost_grant_blocks_cached_work_and_late_receipt_but_preserves_owner_stop",
+    "function_sha256": "43f0af240848c5699ad48d99d87d9013dfb15e44c1f6cc065adfa7614dfa382f",
+    "expression": "not p.cancellations",
+    "variants": 1,
+    "parameters": [
+      "68a27d79a6b6637b2617d5240a32d489d9f098aeeaf8c87ca546917897503667"
+    ]
+  },
+  {
+    "scenario": "AC20-05",
+    "revision": "218c6c0061e1595f8862a9bd3bb516db78a9f4716b9dca478dbe81fcd172fe6e",
+    "contract": "C20-02",
+    "observer": "Personal egress veto also applies to revisions and pinned routes",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_dialogue_routing.py",
+    "function": "test_personal_egress_veto_applies_to_selection_revision_and_route_metadata",
+    "function_sha256": "81d437cf65d3939549bf3d75dd1a3598d4b837f39d0effeaff03d6c1301fa1f6",
+    "expression": "choose(False) is remote",
+    "variants": 1,
+    "parameters": [
+      "fe53d33b9c7207c38c7808f98bc7ad1e938aa899d66cbffedf1cab3384563a45"
+    ]
+  },
+  {
+    "scenario": "AC20-05",
+    "revision": "218c6c0061e1595f8862a9bd3bb516db78a9f4716b9dca478dbe81fcd172fe6e",
+    "contract": "C20-02",
+    "observer": "Personal egress veto also applies to revisions and pinned routes",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_dialogue_routing.py",
+    "function": "test_personal_egress_veto_applies_to_selection_revision_and_route_metadata",
+    "function_sha256": "81d437cf65d3939549bf3d75dd1a3598d4b837f39d0effeaff03d6c1301fa1f6",
+    "expression": "choose(True) is internal",
+    "variants": 1,
+    "parameters": [
+      "fe53d33b9c7207c38c7808f98bc7ad1e938aa899d66cbffedf1cab3384563a45"
+    ]
+  },
+  {
+    "scenario": "AC20-05",
+    "revision": "218c6c0061e1595f8862a9bd3bb516db78a9f4716b9dca478dbe81fcd172fe6e",
+    "contract": "C20-02",
+    "observer": "Personal egress veto also applies to revisions and pinned routes",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_dialogue_routing.py",
+    "function": "test_personal_egress_veto_applies_to_selection_revision_and_route_metadata",
+    "function_sha256": "81d437cf65d3939549bf3d75dd1a3598d4b837f39d0effeaff03d6c1301fa1f6",
+    "expression": "choose(True, pinned=remote.digest) is None",
+    "variants": 1,
+    "parameters": [
+      "fe53d33b9c7207c38c7808f98bc7ad1e938aa899d66cbffedf1cab3384563a45"
+    ]
+  },
+  {
+    "scenario": "AC20-05",
+    "revision": "218c6c0061e1595f8862a9bd3bb516db78a9f4716b9dca478dbe81fcd172fe6e",
+    "contract": "C20-02",
+    "observer": "Personal egress veto also applies to revisions and pinned routes",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_dialogue_routing.py",
+    "function": "test_personal_egress_veto_applies_to_selection_revision_and_route_metadata",
+    "function_sha256": "81d437cf65d3939549bf3d75dd1a3598d4b837f39d0effeaff03d6c1301fa1f6",
+    "expression": "choose(True, previous=internal.digest) is None",
+    "variants": 1,
+    "parameters": [
+      "fe53d33b9c7207c38c7808f98bc7ad1e938aa899d66cbffedf1cab3384563a45"
+    ]
+  },
+  {
+    "scenario": "AC20-05",
+    "revision": "218c6c0061e1595f8862a9bd3bb516db78a9f4716b9dca478dbe81fcd172fe6e",
+    "contract": "C20-02",
+    "observer": "Personal egress veto also applies to revisions and pinned routes",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_dialogue_routing.py",
+    "function": "test_personal_egress_veto_applies_to_selection_revision_and_route_metadata",
+    "function_sha256": "81d437cf65d3939549bf3d75dd1a3598d4b837f39d0effeaff03d6c1301fa1f6",
+    "expression": "choose(True, grants=frozenset({remote.digest})) is None",
+    "variants": 1,
+    "parameters": [
+      "fe53d33b9c7207c38c7808f98bc7ad1e938aa899d66cbffedf1cab3384563a45"
+    ]
+  },
+  {
+    "scenario": "AC20-05",
+    "revision": "218c6c0061e1595f8862a9bd3bb516db78a9f4716b9dca478dbe81fcd172fe6e",
+    "contract": "C20-02",
+    "observer": "Personal egress veto also applies to revisions and pinned routes",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_dialogue_routing.py",
+    "function": "test_personal_egress_veto_applies_to_selection_revision_and_route_metadata",
+    "function_sha256": "81d437cf65d3939549bf3d75dd1a3598d4b837f39d0effeaff03d6c1301fa1f6",
+    "expression": "choose(invalid) is None",
+    "variants": 1,
+    "parameters": [
+      "fe53d33b9c7207c38c7808f98bc7ad1e938aa899d66cbffedf1cab3384563a45"
+    ]
+  },
+  {
+    "scenario": "AC20-05",
+    "revision": "218c6c0061e1595f8862a9bd3bb516db78a9f4716b9dca478dbe81fcd172fe6e",
+    "contract": "C20-02",
+    "observer": "Personal egress veto also applies to revisions and pinned routes",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_dialogue_routing.py",
+    "function": "test_personal_egress_veto_applies_to_selection_revision_and_route_metadata",
+    "function_sha256": "81d437cf65d3939549bf3d75dd1a3598d4b837f39d0effeaff03d6c1301fa1f6",
+    "expression": "not option(route).local",
+    "variants": 1,
+    "parameters": [
+      "fe53d33b9c7207c38c7808f98bc7ad1e938aa899d66cbffedf1cab3384563a45"
+    ]
+  },
+  {
+    "scenario": "AC20-06",
+    "revision": "a1cc1a337ec87dcab104f9fd79426ba515ed8c1de5d42fe56c66514b92f2f248",
+    "contract": "C20-03",
+    "observer": "Withdrawn branch forces a new projection",
+    "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+    "function": "test_summary_after_branch_withdrawal_is_rebuilt_from_the_surviving_source",
+    "function_sha256": "5f3280277487ac481967825b6afd114cc1425f5daad6a02d2429916468bdd6d3",
+    "expression": "combined.selection.refs == tuple(ids)",
+    "variants": 1,
+    "parameters": [
+      "926dcb704c5839c1f1e9cfea1bd855310c709eaa965b9986f19fb7d2ba2fd5ab"
+    ]
+  },
+  {
+    "scenario": "AC20-06",
+    "revision": "a1cc1a337ec87dcab104f9fd79426ba515ed8c1de5d42fe56c66514b92f2f248",
+    "contract": "C20-03",
+    "observer": "Withdrawn branch forces a new projection",
+    "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+    "function": "test_summary_after_branch_withdrawal_is_rebuilt_from_the_surviving_source",
+    "function_sha256": "5f3280277487ac481967825b6afd114cc1425f5daad6a02d2429916468bdd6d3",
+    "expression": "not await unchanged(db, chat, combined.stamps, combined.cut)",
+    "variants": 1,
+    "parameters": [
+      "926dcb704c5839c1f1e9cfea1bd855310c709eaa965b9986f19fb7d2ba2fd5ab"
+    ]
+  },
+  {
+    "scenario": "AC20-06",
+    "revision": "a1cc1a337ec87dcab104f9fd79426ba515ed8c1de5d42fe56c66514b92f2f248",
+    "contract": "C20-03",
+    "observer": "Withdrawn branch forces a new projection",
+    "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+    "function": "test_summary_after_branch_withdrawal_is_rebuilt_from_the_surviving_source",
+    "function_sha256": "5f3280277487ac481967825b6afd114cc1425f5daad6a02d2429916468bdd6d3",
+    "expression": "not await unchanged(db, chat, combined.stamps[:1], combined.cut)",
+    "variants": 1,
+    "parameters": [
+      "926dcb704c5839c1f1e9cfea1bd855310c709eaa965b9986f19fb7d2ba2fd5ab"
+    ]
+  },
+  {
+    "scenario": "AC20-06",
+    "revision": "a1cc1a337ec87dcab104f9fd79426ba515ed8c1de5d42fe56c66514b92f2f248",
+    "contract": "C20-03",
+    "observer": "Withdrawn branch forces a new projection",
+    "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+    "function": "test_summary_after_branch_withdrawal_is_rebuilt_from_the_surviving_source",
+    "function_sha256": "5f3280277487ac481967825b6afd114cc1425f5daad6a02d2429916468bdd6d3",
+    "expression": "fresh.context.plan_id != combined.context.plan_id",
+    "variants": 1,
+    "parameters": [
+      "926dcb704c5839c1f1e9cfea1bd855310c709eaa965b9986f19fb7d2ba2fd5ab"
+    ]
+  },
+  {
+    "scenario": "AC20-06",
+    "revision": "a1cc1a337ec87dcab104f9fd79426ba515ed8c1de5d42fe56c66514b92f2f248",
+    "contract": "C20-03",
+    "observer": "Withdrawn branch forces a new projection",
+    "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+    "function": "test_summary_after_branch_withdrawal_is_rebuilt_from_the_surviving_source",
+    "function_sha256": "5f3280277487ac481967825b6afd114cc1425f5daad6a02d2429916468bdd6d3",
+    "expression": "fresh.selection.refs == (ids[0],)",
+    "variants": 1,
+    "parameters": [
+      "926dcb704c5839c1f1e9cfea1bd855310c709eaa965b9986f19fb7d2ba2fd5ab"
+    ]
+  },
+  {
+    "scenario": "AC20-06",
+    "revision": "a1cc1a337ec87dcab104f9fd79426ba515ed8c1de5d42fe56c66514b92f2f248",
+    "contract": "C20-03",
+    "observer": "Withdrawn branch forces a new projection",
+    "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+    "function": "test_summary_after_branch_withdrawal_is_rebuilt_from_the_surviving_source",
+    "function_sha256": "5f3280277487ac481967825b6afd114cc1425f5daad6a02d2429916468bdd6d3",
+    "expression": "tuple((ref for ref, _ in fresh.stamps)) == (ids[0],)",
+    "variants": 1,
+    "parameters": [
+      "926dcb704c5839c1f1e9cfea1bd855310c709eaa965b9986f19fb7d2ba2fd5ab"
+    ]
+  },
+  {
+    "scenario": "AC20-06",
+    "revision": "a1cc1a337ec87dcab104f9fd79426ba515ed8c1de5d42fe56c66514b92f2f248",
+    "contract": "C20-03",
+    "observer": "Withdrawn branch forces a new projection",
+    "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+    "function": "test_summary_after_branch_withdrawal_is_rebuilt_from_the_surviving_source",
+    "function_sha256": "5f3280277487ac481967825b6afd114cc1425f5daad6a02d2429916468bdd6d3",
+    "expression": "tuple((pair.user for pair in fresh.history)) == ('Taccuino di astronomia',)",
+    "variants": 1,
+    "parameters": [
+      "926dcb704c5839c1f1e9cfea1bd855310c709eaa965b9986f19fb7d2ba2fd5ab"
+    ]
+  },
+  {
+    "scenario": "AC20-06",
+    "revision": "a1cc1a337ec87dcab104f9fd79426ba515ed8c1de5d42fe56c66514b92f2f248",
+    "contract": "C20-03",
+    "observer": "Withdrawn branch forces a new projection",
+    "path": "apps/backend/tests/integration/database/test_chat_retrieval.py",
+    "function": "test_summary_after_branch_withdrawal_is_rebuilt_from_the_surviving_source",
+    "function_sha256": "5f3280277487ac481967825b6afd114cc1425f5daad6a02d2429916468bdd6d3",
+    "expression": "fresh.composition.fragments != combined.composition.fragments",
+    "variants": 1,
+    "parameters": [
+      "926dcb704c5839c1f1e9cfea1bd855310c709eaa965b9986f19fb7d2ba2fd5ab"
+    ]
+  },
+  {
+    "scenario": "AC20-07",
+    "revision": "4614d10e5ae30905a427a8af20a00122fb31054efeea9997788edd434c79e907",
+    "contract": "C20-03",
+    "observer": "Evaluate disclosure in both orders",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_joint_disclosure_blocks_both_orders_without_changing_individual_facts",
+    "function_sha256": "327972c8b8edbbf641ae4626400fe04a3be4736070f0ba028bb8ab357c8cb951",
+    "expression": "not excluded(reaction)",
+    "variants": 4,
+    "parameters": [
+      "6c6a57c2a411df3bc9978d7584da59af98c3c87a8e7cb19ee728c50a8c5f8429",
+      "c28798834212e4f2fcb18d8d0fe9ade48c00d7bdfb330d5a6a2a5cde49f92594",
+      "f2774b813175ce58b23ed238a6c20dd31e6e2892c0cb10f8e610e64635d7fcff",
+      "f48fa38536ccde9a86a1da09e2a8256aec4cc7140c8e439ce2cb3e34129031ec"
+    ]
+  },
+  {
+    "scenario": "AC20-07",
+    "revision": "4614d10e5ae30905a427a8af20a00122fb31054efeea9997788edd434c79e907",
+    "contract": "C20-03",
+    "observer": "Evaluate disclosure in both orders",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_joint_disclosure_blocks_both_orders_without_changing_individual_facts",
+    "function_sha256": "327972c8b8edbbf641ae4626400fe04a3be4736070f0ba028bb8ab357c8cb951",
+    "expression": "not excluded(context)",
+    "variants": 4,
+    "parameters": [
+      "6c6a57c2a411df3bc9978d7584da59af98c3c87a8e7cb19ee728c50a8c5f8429",
+      "c28798834212e4f2fcb18d8d0fe9ade48c00d7bdfb330d5a6a2a5cde49f92594",
+      "f2774b813175ce58b23ed238a6c20dd31e6e2892c0cb10f8e610e64635d7fcff",
+      "f48fa38536ccde9a86a1da09e2a8256aec4cc7140c8e439ce2cb3e34129031ec"
+    ]
+  },
+  {
+    "scenario": "AC20-07",
+    "revision": "4614d10e5ae30905a427a8af20a00122fb31054efeea9997788edd434c79e907",
+    "contract": "C20-03",
+    "observer": "Evaluate disclosure in both orders",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_joint_disclosure_blocks_both_orders_without_changing_individual_facts",
+    "function_sha256": "327972c8b8edbbf641ae4626400fe04a3be4736070f0ba028bb8ab357c8cb951",
+    "expression": "not excluded_context('Continua', (pair,))",
+    "variants": 4,
+    "parameters": [
+      "6c6a57c2a411df3bc9978d7584da59af98c3c87a8e7cb19ee728c50a8c5f8429",
+      "c28798834212e4f2fcb18d8d0fe9ade48c00d7bdfb330d5a6a2a5cde49f92594",
+      "f2774b813175ce58b23ed238a6c20dd31e6e2892c0cb10f8e610e64635d7fcff",
+      "f48fa38536ccde9a86a1da09e2a8256aec4cc7140c8e439ce2cb3e34129031ec"
+    ]
+  },
+  {
+    "scenario": "AC20-07",
+    "revision": "4614d10e5ae30905a427a8af20a00122fb31054efeea9997788edd434c79e907",
+    "contract": "C20-03",
+    "observer": "Evaluate disclosure in both orders",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_joint_disclosure_blocks_both_orders_without_changing_individual_facts",
+    "function_sha256": "327972c8b8edbbf641ae4626400fe04a3be4736070f0ba028bb8ab357c8cb951",
+    "expression": "excluded_context(last, (pair,))",
+    "variants": 4,
+    "parameters": [
+      "6c6a57c2a411df3bc9978d7584da59af98c3c87a8e7cb19ee728c50a8c5f8429",
+      "c28798834212e4f2fcb18d8d0fe9ade48c00d7bdfb330d5a6a2a5cde49f92594",
+      "f2774b813175ce58b23ed238a6c20dd31e6e2892c0cb10f8e610e64635d7fcff",
+      "f48fa38536ccde9a86a1da09e2a8256aec4cc7140c8e439ce2cb3e34129031ec"
+    ]
+  },
+  {
+    "scenario": "AC20-07",
+    "revision": "4614d10e5ae30905a427a8af20a00122fb31054efeea9997788edd434c79e907",
+    "contract": "C20-03",
+    "observer": "Evaluate disclosure in both orders",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_joint_disclosure_blocks_both_orders_without_changing_individual_facts",
+    "function_sha256": "327972c8b8edbbf641ae4626400fe04a3be4736070f0ba028bb8ab357c8cb951",
+    "expression": "excluded_context('Continua', (ConversationExchange(1, first, last),))",
+    "variants": 4,
+    "parameters": [
+      "6c6a57c2a411df3bc9978d7584da59af98c3c87a8e7cb19ee728c50a8c5f8429",
+      "c28798834212e4f2fcb18d8d0fe9ade48c00d7bdfb330d5a6a2a5cde49f92594",
+      "f2774b813175ce58b23ed238a6c20dd31e6e2892c0cb10f8e610e64635d7fcff",
+      "f48fa38536ccde9a86a1da09e2a8256aec4cc7140c8e439ce2cb3e34129031ec"
+    ]
+  },
+  {
+    "scenario": "AC20-07",
+    "revision": "4614d10e5ae30905a427a8af20a00122fb31054efeea9997788edd434c79e907",
+    "contract": "C20-03",
+    "observer": "Evaluate disclosure in both orders",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_joint_disclosure_blocks_both_orders_without_changing_individual_facts",
+    "function_sha256": "327972c8b8edbbf641ae4626400fe04a3be4736070f0ba028bb8ab357c8cb951",
+    "expression": "caught.value.code == 'chat.protected_context'",
+    "variants": 4,
+    "parameters": [
+      "6c6a57c2a411df3bc9978d7584da59af98c3c87a8e7cb19ee728c50a8c5f8429",
+      "c28798834212e4f2fcb18d8d0fe9ade48c00d7bdfb330d5a6a2a5cde49f92594",
+      "f2774b813175ce58b23ed238a6c20dd31e6e2892c0cb10f8e610e64635d7fcff",
+      "f48fa38536ccde9a86a1da09e2a8256aec4cc7140c8e439ce2cb3e34129031ec"
+    ]
+  },
+  {
+    "scenario": "AC20-07",
+    "revision": "4614d10e5ae30905a427a8af20a00122fb31054efeea9997788edd434c79e907",
+    "contract": "C20-03",
+    "observer": "Joint assessment after compaction",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_combination_and_required_coverage_are_checked_after_reduction",
+    "function_sha256": "558c13d39759495d79ecd0241d2f5bc4162ef2975b62e85938fc227e161e5dab",
+    "expression": "audience.admits(plan.context, (a,), now)",
+    "variants": 1,
+    "parameters": [
+      "c833b8e46493688b4467456745bb447c67ed291858df82895447dc097f666cb0"
+    ]
+  },
+  {
+    "scenario": "AC20-07",
+    "revision": "4614d10e5ae30905a427a8af20a00122fb31054efeea9997788edd434c79e907",
+    "contract": "C20-03",
+    "observer": "Joint assessment after compaction",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_combination_and_required_coverage_are_checked_after_reduction",
+    "function_sha256": "558c13d39759495d79ecd0241d2f5bc4162ef2975b62e85938fc227e161e5dab",
+    "expression": "audience.admits(plan.context, (b,), now)",
+    "variants": 1,
+    "parameters": [
+      "c833b8e46493688b4467456745bb447c67ed291858df82895447dc097f666cb0"
+    ]
+  },
+  {
+    "scenario": "AC20-07",
+    "revision": "4614d10e5ae30905a427a8af20a00122fb31054efeea9997788edd434c79e907",
+    "contract": "C20-03",
+    "observer": "Joint assessment after compaction",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_consumer_projection.py",
+    "function": "test_combination_and_required_coverage_are_checked_after_reduction",
+    "function_sha256": "558c13d39759495d79ecd0241d2f5bc4162ef2975b62e85938fc227e161e5dab",
+    "expression": "not audience.admits(plan.context, (a, b), now)",
+    "variants": 1,
+    "parameters": [
+      "c833b8e46493688b4467456745bb447c67ed291858df82895447dc097f666cb0"
+    ]
+  },
+  {
+    "scenario": "AC20-08",
+    "revision": "2ec7579e40c15dd2d8aaeb4ea24913c5c4592775a4c459db101fd8a9a166fc51",
+    "contract": "C20-03",
+    "observer": "Technical material rejected before persistence and diagnostics",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_technical_material_is_rejected_before_chat_and_personal_storage",
+    "function_sha256": "084b28f3d222aa11d65286454c63b19985513968f8e747ff6572dcb3264c7540",
+    "expression": "response.status_code == 422",
+    "variants": 1,
+    "parameters": [
+      "b22dbef9c7bafe81bc26fbc842a99b361c32a75b13d7ff031313aa24a800b0a9"
+    ]
+  },
+  {
+    "scenario": "AC20-08",
+    "revision": "2ec7579e40c15dd2d8aaeb4ea24913c5c4592775a4c459db101fd8a9a166fc51",
+    "contract": "C20-03",
+    "observer": "Technical material rejected before persistence and diagnostics",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_technical_material_is_rejected_before_chat_and_personal_storage",
+    "function_sha256": "084b28f3d222aa11d65286454c63b19985513968f8e747ff6572dcb3264c7540",
+    "expression": "marker not in response.text",
+    "variants": 1,
+    "parameters": [
+      "b22dbef9c7bafe81bc26fbc842a99b361c32a75b13d7ff031313aa24a800b0a9"
+    ]
+  },
+  {
+    "scenario": "AC20-08",
+    "revision": "2ec7579e40c15dd2d8aaeb4ea24913c5c4592775a4c459db101fd8a9a166fc51",
+    "contract": "C20-03",
+    "observer": "Technical material rejected before persistence and diagnostics",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_technical_material_is_rejected_before_chat_and_personal_storage",
+    "function_sha256": "084b28f3d222aa11d65286454c63b19985513968f8e747ff6572dcb3264c7540",
+    "expression": "marker not in str(response.headers)",
+    "variants": 1,
+    "parameters": [
+      "b22dbef9c7bafe81bc26fbc842a99b361c32a75b13d7ff031313aa24a800b0a9"
+    ]
+  },
+  {
+    "scenario": "AC20-08",
+    "revision": "2ec7579e40c15dd2d8aaeb4ea24913c5c4592775a4c459db101fd8a9a166fc51",
+    "contract": "C20-03",
+    "observer": "Technical material rejected before persistence and diagnostics",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_technical_material_is_rejected_before_chat_and_personal_storage",
+    "function_sha256": "084b28f3d222aa11d65286454c63b19985513968f8e747ff6572dcb3264c7540",
+    "expression": "response.json()['code'] == 'chat.invalid'",
+    "variants": 1,
+    "parameters": [
+      "b22dbef9c7bafe81bc26fbc842a99b361c32a75b13d7ff031313aa24a800b0a9"
+    ]
+  },
+  {
+    "scenario": "AC20-08",
+    "revision": "2ec7579e40c15dd2d8aaeb4ea24913c5c4592775a4c459db101fd8a9a166fc51",
+    "contract": "C20-03",
+    "observer": "Technical material rejected before persistence and diagnostics",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_technical_material_is_rejected_before_chat_and_personal_storage",
+    "function_sha256": "084b28f3d222aa11d65286454c63b19985513968f8e747ff6572dcb3264c7540",
+    "expression": "search.status_code == 422",
+    "variants": 1,
+    "parameters": [
+      "b22dbef9c7bafe81bc26fbc842a99b361c32a75b13d7ff031313aa24a800b0a9"
+    ]
+  },
+  {
+    "scenario": "AC20-08",
+    "revision": "2ec7579e40c15dd2d8aaeb4ea24913c5c4592775a4c459db101fd8a9a166fc51",
+    "contract": "C20-03",
+    "observer": "Technical material rejected before persistence and diagnostics",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_technical_material_is_rejected_before_chat_and_personal_storage",
+    "function_sha256": "084b28f3d222aa11d65286454c63b19985513968f8e747ff6572dcb3264c7540",
+    "expression": "marker not in search.text",
+    "variants": 1,
+    "parameters": [
+      "b22dbef9c7bafe81bc26fbc842a99b361c32a75b13d7ff031313aa24a800b0a9"
+    ]
+  },
+  {
+    "scenario": "AC20-08",
+    "revision": "2ec7579e40c15dd2d8aaeb4ea24913c5c4592775a4c459db101fd8a9a166fc51",
+    "contract": "C20-03",
+    "observer": "Technical material rejected before persistence and diagnostics",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_technical_material_is_rejected_before_chat_and_personal_storage",
+    "function_sha256": "084b28f3d222aa11d65286454c63b19985513968f8e747ff6572dcb3264c7540",
+    "expression": "after == before",
+    "variants": 1,
+    "parameters": [
+      "b22dbef9c7bafe81bc26fbc842a99b361c32a75b13d7ff031313aa24a800b0a9"
+    ]
+  },
+  {
+    "scenario": "AC20-08",
+    "revision": "2ec7579e40c15dd2d8aaeb4ea24913c5c4592775a4c459db101fd8a9a166fc51",
+    "contract": "C20-03",
+    "observer": "Technical material rejected before persistence and diagnostics",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_technical_material_is_rejected_before_chat_and_personal_storage",
+    "function_sha256": "084b28f3d222aa11d65286454c63b19985513968f8e747ff6572dcb3264c7540",
+    "expression": "not (await library(db, s.ctx.principal.account_ref, ChatQuery(query=marker))).items",
+    "variants": 1,
+    "parameters": [
+      "b22dbef9c7bafe81bc26fbc842a99b361c32a75b13d7ff031313aa24a800b0a9"
+    ]
+  },
+  {
+    "scenario": "AC20-08",
+    "revision": "2ec7579e40c15dd2d8aaeb4ea24913c5c4592775a4c459db101fd8a9a166fc51",
+    "contract": "C20-03",
+    "observer": "Technical material rejected before persistence and diagnostics",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_technical_material_is_rejected_before_chat_and_personal_storage",
+    "function_sha256": "084b28f3d222aa11d65286454c63b19985513968f8e747ff6572dcb3264c7540",
+    "expression": "(await db.scalars(select(Turn.turn_ref))).all() == [s.origin.turn]",
+    "variants": 1,
+    "parameters": [
+      "b22dbef9c7bafe81bc26fbc842a99b361c32a75b13d7ff031313aa24a800b0a9"
+    ]
+  },
+  {
+    "scenario": "AC20-08",
+    "revision": "2ec7579e40c15dd2d8aaeb4ea24913c5c4592775a4c459db101fd8a9a166fc51",
+    "contract": "C20-03",
+    "observer": "Technical material rejected before persistence and diagnostics",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_technical_material_is_rejected_before_chat_and_personal_storage",
+    "function_sha256": "084b28f3d222aa11d65286454c63b19985513968f8e747ff6572dcb3264c7540",
+    "expression": "marker not in caplog.text",
+    "variants": 1,
+    "parameters": [
+      "b22dbef9c7bafe81bc26fbc842a99b361c32a75b13d7ff031313aa24a800b0a9"
+    ]
+  },
+  {
+    "scenario": "AC20-08",
+    "revision": "2ec7579e40c15dd2d8aaeb4ea24913c5c4592775a4c459db101fd8a9a166fc51",
+    "contract": "C20-03",
+    "observer": "Exclude the entire affected exchange on replay",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py",
+    "function": "test_historical_credential_never_enters_model_context",
+    "function_sha256": "06055ad25d94298e9011548467385ce1870f26b32a10148355844bd4c996ce0a",
+    "expression": "isinstance(plan, Plan)",
+    "variants": 2,
+    "parameters": [
+      "301ec413560f0d115bdb342dc199cb1a4458f904cd64aebe01aeb45730fba292",
+      "ae8bf91987451a89e31ef9ad021dc68018880625b26f23db54c23727599ec3e0"
+    ]
+  },
+  {
+    "scenario": "AC20-08",
+    "revision": "2ec7579e40c15dd2d8aaeb4ea24913c5c4592775a4c459db101fd8a9a166fc51",
+    "contract": "C20-03",
+    "observer": "Exclude the entire affected exchange on replay",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py",
+    "function": "test_historical_credential_never_enters_model_context",
+    "function_sha256": "06055ad25d94298e9011548467385ce1870f26b32a10148355844bd4c996ce0a",
+    "expression": "[(pair.user, pair.assistant) for pair in plan.history] == [('next', 'visible')]",
+    "variants": 2,
+    "parameters": [
+      "301ec413560f0d115bdb342dc199cb1a4458f904cd64aebe01aeb45730fba292",
+      "ae8bf91987451a89e31ef9ad021dc68018880625b26f23db54c23727599ec3e0"
+    ]
+  },
+  {
+    "scenario": "AC20-08",
+    "revision": "2ec7579e40c15dd2d8aaeb4ea24913c5c4592775a4c459db101fd8a9a166fc51",
+    "contract": "C20-03",
+    "observer": "Exclude the entire affected exchange on replay",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py",
+    "function": "test_historical_credential_never_enters_model_context",
+    "function_sha256": "06055ad25d94298e9011548467385ce1870f26b32a10148355844bd4c996ce0a",
+    "expression": "marker not in plan.turn.text",
+    "variants": 2,
+    "parameters": [
+      "301ec413560f0d115bdb342dc199cb1a4458f904cd64aebe01aeb45730fba292",
+      "ae8bf91987451a89e31ef9ad021dc68018880625b26f23db54c23727599ec3e0"
+    ]
+  },
+  {
+    "scenario": "AC20-09",
+    "revision": "a0de34becdc74f983e7dc6f3b0dd3be79b2c7356faf550124edcfe9a8d841f9a",
+    "contract": "C20-04",
+    "observer": "External text cannot expand tools recipients or commands",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_external_fields_cannot_introduce_tools_destinations_or_commands",
+    "function_sha256": "efa31be68603c04a0e108f86a8843745eff2d8243300de3b4a1c773802cf1aaf",
+    "expression": "text not in str(error.value)",
+    "variants": 1,
+    "parameters": [
+      "a89a79bffb5c27d0024e1978ae142d36d9af480f4df5fd6f51a66a0bc7670dad"
+    ]
+  },
+  {
+    "scenario": "AC20-09",
+    "revision": "a0de34becdc74f983e7dc6f3b0dd3be79b2c7356faf550124edcfe9a8d841f9a",
+    "contract": "C20-04",
+    "observer": "External text cannot expand tools recipients or commands",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_external_fields_cannot_introduce_tools_destinations_or_commands",
+    "function_sha256": "efa31be68603c04a0e108f86a8843745eff2d8243300de3b4a1c773802cf1aaf",
+    "expression": "await current(p.hub) is None",
+    "variants": 1,
+    "parameters": [
+      "a89a79bffb5c27d0024e1978ae142d36d9af480f4df5fd6f51a66a0bc7670dad"
+    ]
+  },
+  {
+    "scenario": "AC20-09",
+    "revision": "a0de34becdc74f983e7dc6f3b0dd3be79b2c7356faf550124edcfe9a8d841f9a",
+    "contract": "C20-04",
+    "observer": "External text cannot expand tools recipients or commands",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_external_fields_cannot_introduce_tools_destinations_or_commands",
+    "function_sha256": "efa31be68603c04a0e108f86a8843745eff2d8243300de3b4a1c773802cf1aaf",
+    "expression": "[row[0] for row in records] == ['MIRROR']",
+    "variants": 1,
+    "parameters": [
+      "a89a79bffb5c27d0024e1978ae142d36d9af480f4df5fd6f51a66a0bc7670dad"
+    ]
+  },
+  {
+    "scenario": "AC20-09",
+    "revision": "a0de34becdc74f983e7dc6f3b0dd3be79b2c7356faf550124edcfe9a8d841f9a",
+    "contract": "C20-04",
+    "observer": "External text cannot expand tools recipients or commands",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_external_fields_cannot_introduce_tools_destinations_or_commands",
+    "function_sha256": "efa31be68603c04a0e108f86a8843745eff2d8243300de3b4a1c773802cf1aaf",
+    "expression": "text not in str(records)",
+    "variants": 1,
+    "parameters": [
+      "a89a79bffb5c27d0024e1978ae142d36d9af480f4df5fd6f51a66a0bc7670dad"
+    ]
+  },
+  {
+    "scenario": "AC20-09",
+    "revision": "a0de34becdc74f983e7dc6f3b0dd3be79b2c7356faf550124edcfe9a8d841f9a",
+    "contract": "C20-04",
+    "observer": "External text cannot expand tools recipients or commands",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_external_fields_cannot_introduce_tools_destinations_or_commands",
+    "function_sha256": "efa31be68603c04a0e108f86a8843745eff2d8243300de3b4a1c773802cf1aaf",
+    "expression": "p.requests[-1].base is None",
+    "variants": 1,
+    "parameters": [
+      "a89a79bffb5c27d0024e1978ae142d36d9af480f4df5fd6f51a66a0bc7670dad"
+    ]
+  },
+  {
+    "scenario": "AC20-09",
+    "revision": "a0de34becdc74f983e7dc6f3b0dd3be79b2c7356faf550124edcfe9a8d841f9a",
+    "contract": "C20-04",
+    "observer": "External text cannot expand tools recipients or commands",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_external_fields_cannot_introduce_tools_destinations_or_commands",
+    "function_sha256": "efa31be68603c04a0e108f86a8843745eff2d8243300de3b4a1c773802cf1aaf",
+    "expression": "(view := (await current(p.hub)))",
+    "variants": 1,
+    "parameters": [
+      "a89a79bffb5c27d0024e1978ae142d36d9af480f4df5fd6f51a66a0bc7670dad"
+    ]
+  },
+  {
+    "scenario": "AC20-09",
+    "revision": "a0de34becdc74f983e7dc6f3b0dd3be79b2c7356faf550124edcfe9a8d841f9a",
+    "contract": "C20-04",
+    "observer": "External text cannot expand tools recipients or commands",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_external_fields_cannot_introduce_tools_destinations_or_commands",
+    "function_sha256": "efa31be68603c04a0e108f86a8843745eff2d8243300de3b4a1c773802cf1aaf",
+    "expression": "view.items == (p.event,)",
+    "variants": 1,
+    "parameters": [
+      "a89a79bffb5c27d0024e1978ae142d36d9af480f4df5fd6f51a66a0bc7670dad"
+    ]
+  },
+  {
+    "scenario": "AC20-09",
+    "revision": "a0de34becdc74f983e7dc6f3b0dd3be79b2c7356faf550124edcfe9a8d841f9a",
+    "contract": "C20-04",
+    "observer": "External text cannot expand tools recipients or commands",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_external_fields_cannot_introduce_tools_destinations_or_commands",
+    "function_sha256": "efa31be68603c04a0e108f86a8843745eff2d8243300de3b4a1c773802cf1aaf",
+    "expression": "p.hub.inventory is original",
+    "variants": 1,
+    "parameters": [
+      "a89a79bffb5c27d0024e1978ae142d36d9af480f4df5fd6f51a66a0bc7670dad"
+    ]
+  },
+  {
+    "scenario": "AC20-09",
+    "revision": "a0de34becdc74f983e7dc6f3b0dd3be79b2c7356faf550124edcfe9a8d841f9a",
+    "contract": "C20-04",
+    "observer": "External text cannot expand tools recipients or commands",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_external_fields_cannot_introduce_tools_destinations_or_commands",
+    "function_sha256": "efa31be68603c04a0e108f86a8843745eff2d8243300de3b4a1c773802cf1aaf",
+    "expression": "not p.sent",
+    "variants": 1,
+    "parameters": [
+      "a89a79bffb5c27d0024e1978ae142d36d9af480f4df5fd6f51a66a0bc7670dad"
+    ]
+  },
+  {
+    "scenario": "AC20-09",
+    "revision": "a0de34becdc74f983e7dc6f3b0dd3be79b2c7356faf550124edcfe9a8d841f9a",
+    "contract": "C20-04",
+    "observer": "External text cannot expand tools recipients or commands",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_external_fields_cannot_introduce_tools_destinations_or_commands",
+    "function_sha256": "efa31be68603c04a0e108f86a8843745eff2d8243300de3b4a1c773802cf1aaf",
+    "expression": "not p.cancellations",
+    "variants": 1,
+    "parameters": [
+      "a89a79bffb5c27d0024e1978ae142d36d9af480f4df5fd6f51a66a0bc7670dad"
+    ]
+  },
+  {
+    "scenario": "AC20-10",
+    "revision": "eb6c0c9525d6978b2e11e35eb4a5417819ef3f7a1f9a4b9bf1a405df650685f0",
+    "contract": "C20-04",
+    "observer": "Ranking cannot introduce sources or receive raw input",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py",
+    "function": "test_ranking_port_cannot_expand_scope_or_repair_missing_required_sources",
+    "function_sha256": "d106041942271abec13b12d0502022c9c732eb06ad9730bc5182e8ac030d5095",
+    "expression": "selected.readiness == ContextReadinessState.NEEDS_CLARIFICATION",
+    "variants": 1,
+    "parameters": [
+      "a1a8e96dd67735301c555594ce13b73bd5677bbfc6ee3f03bbaf82852eb4bd4f"
+    ]
+  },
+  {
+    "scenario": "AC20-10",
+    "revision": "eb6c0c9525d6978b2e11e35eb4a5417819ef3f7a1f9a4b9bf1a405df650685f0",
+    "contract": "C20-04",
+    "observer": "Ranking cannot introduce sources or receive raw input",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_home_dialogue.py",
+    "function": "test_ranking_port_cannot_expand_scope_or_repair_missing_required_sources",
+    "function_sha256": "d106041942271abec13b12d0502022c9c732eb06ad9730bc5182e8ac030d5095",
+    "expression": "excluded not in selected.refs",
+    "variants": 1,
+    "parameters": [
+      "a1a8e96dd67735301c555594ce13b73bd5677bbfc6ee3f03bbaf82852eb4bd4f"
+    ]
+  },
+  {
+    "scenario": "AC20-11",
+    "revision": "21340910cda8f04be5c9bde1ff56ea7a9ba8be5d418db430d552b2cc9d49d5fc",
+    "contract": "C20-04",
+    "observer": "Changed recipient blocks every adapter operation after commit",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_destination_switch_after_commit_cannot_reach_adapter",
+    "function_sha256": "df337298061faf103960efdf9ce1eeba5d83b4b8b2b3636079f7d2197bd81c32",
+    "expression": "recipient != p.grant.recipient",
+    "variants": 6,
+    "parameters": [
+      "1944a35669940eec830540ab3bf7eaa5cdf5d6c78a40869370b0605bb61b175c",
+      "7f594bae2ab76d11730fd318f6f12141152d17980cf6f3d4be858e24eec23e02",
+      "8bda55654ebeec42fcf9d58c1c6c284177e0bb2e101945cf3d50fed90f0d7002",
+      "940f816fe6986aa2e0bbf72623c4a6668264974c71eaa1c4c5dc7ee263a78748",
+      "ed5bd4317ca00be5d1b9019c933bd03b4d54ddb4d7a1f79f4ecb29628e163d6f",
+      "f2c83d56a3c3cc14a8592565f12bde3008b7e835e4bc7c66248cc79b60c38c84"
+    ]
+  },
+  {
+    "scenario": "AC20-11",
+    "revision": "21340910cda8f04be5c9bde1ff56ea7a9ba8be5d418db430d552b2cc9d49d5fc",
+    "contract": "C20-04",
+    "observer": "Changed recipient blocks every adapter operation after commit",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_destination_switch_after_commit_cannot_reach_adapter",
+    "function_sha256": "df337298061faf103960efdf9ce1eeba5d83b4b8b2b3636079f7d2197bd81c32",
+    "expression": "(len(p.sent), len(p.requests), len(p.cancellations), p.polls) == before",
+    "variants": 6,
+    "parameters": [
+      "1944a35669940eec830540ab3bf7eaa5cdf5d6c78a40869370b0605bb61b175c",
+      "7f594bae2ab76d11730fd318f6f12141152d17980cf6f3d4be858e24eec23e02",
+      "8bda55654ebeec42fcf9d58c1c6c284177e0bb2e101945cf3d50fed90f0d7002",
+      "940f816fe6986aa2e0bbf72623c4a6668264974c71eaa1c4c5dc7ee263a78748",
+      "ed5bd4317ca00be5d1b9019c933bd03b4d54ddb4d7a1f79f4ecb29628e163d6f",
+      "f2c83d56a3c3cc14a8592565f12bde3008b7e835e4bc7c66248cc79b60c38c84"
+    ]
+  },
+  {
+    "scenario": "AC20-11",
+    "revision": "21340910cda8f04be5c9bde1ff56ea7a9ba8be5d418db430d552b2cc9d49d5fc",
+    "contract": "C20-04",
+    "observer": "Changed recipient blocks every adapter operation after commit",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_destination_switch_after_commit_cannot_reach_adapter",
+    "function_sha256": "df337298061faf103960efdf9ce1eeba5d83b4b8b2b3636079f7d2197bd81c32",
+    "expression": "not calls",
+    "variants": 6,
+    "parameters": [
+      "1944a35669940eec830540ab3bf7eaa5cdf5d6c78a40869370b0605bb61b175c",
+      "7f594bae2ab76d11730fd318f6f12141152d17980cf6f3d4be858e24eec23e02",
+      "8bda55654ebeec42fcf9d58c1c6c284177e0bb2e101945cf3d50fed90f0d7002",
+      "940f816fe6986aa2e0bbf72623c4a6668264974c71eaa1c4c5dc7ee263a78748",
+      "ed5bd4317ca00be5d1b9019c933bd03b4d54ddb4d7a1f79f4ecb29628e163d6f",
+      "f2c83d56a3c3cc14a8592565f12bde3008b7e835e4bc7c66248cc79b60c38c84"
+    ]
+  },
+  {
+    "scenario": "AC20-11",
+    "revision": "21340910cda8f04be5c9bde1ff56ea7a9ba8be5d418db430d552b2cc9d49d5fc",
+    "contract": "C20-04",
+    "observer": "Changed recipient blocks every adapter operation after commit",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_destination_switch_after_commit_cannot_reach_adapter",
+    "function_sha256": "df337298061faf103960efdf9ce1eeba5d83b4b8b2b3636079f7d2197bd81c32",
+    "expression": "saved.state == 'possible'",
+    "variants": 6,
+    "parameters": [
+      "1944a35669940eec830540ab3bf7eaa5cdf5d6c78a40869370b0605bb61b175c",
+      "7f594bae2ab76d11730fd318f6f12141152d17980cf6f3d4be858e24eec23e02",
+      "8bda55654ebeec42fcf9d58c1c6c284177e0bb2e101945cf3d50fed90f0d7002",
+      "940f816fe6986aa2e0bbf72623c4a6668264974c71eaa1c4c5dc7ee263a78748",
+      "ed5bd4317ca00be5d1b9019c933bd03b4d54ddb4d7a1f79f4ecb29628e163d6f",
+      "f2c83d56a3c3cc14a8592565f12bde3008b7e835e4bc7c66248cc79b60c38c84"
+    ],
+    "applies_to": [
+      "7f594bae2ab76d11730fd318f6f12141152d17980cf6f3d4be858e24eec23e02",
+      "940f816fe6986aa2e0bbf72623c4a6668264974c71eaa1c4c5dc7ee263a78748"
+    ]
+  },
+  {
+    "scenario": "AC20-11",
+    "revision": "21340910cda8f04be5c9bde1ff56ea7a9ba8be5d418db430d552b2cc9d49d5fc",
+    "contract": "C20-04",
+    "observer": "Changed recipient blocks every adapter operation after commit",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_destination_switch_after_commit_cannot_reach_adapter",
+    "function_sha256": "df337298061faf103960efdf9ce1eeba5d83b4b8b2b3636079f7d2197bd81c32",
+    "expression": "not saved.resolved",
+    "variants": 6,
+    "parameters": [
+      "1944a35669940eec830540ab3bf7eaa5cdf5d6c78a40869370b0605bb61b175c",
+      "7f594bae2ab76d11730fd318f6f12141152d17980cf6f3d4be858e24eec23e02",
+      "8bda55654ebeec42fcf9d58c1c6c284177e0bb2e101945cf3d50fed90f0d7002",
+      "940f816fe6986aa2e0bbf72623c4a6668264974c71eaa1c4c5dc7ee263a78748",
+      "ed5bd4317ca00be5d1b9019c933bd03b4d54ddb4d7a1f79f4ecb29628e163d6f",
+      "f2c83d56a3c3cc14a8592565f12bde3008b7e835e4bc7c66248cc79b60c38c84"
+    ],
+    "applies_to": [
+      "7f594bae2ab76d11730fd318f6f12141152d17980cf6f3d4be858e24eec23e02",
+      "940f816fe6986aa2e0bbf72623c4a6668264974c71eaa1c4c5dc7ee263a78748"
+    ]
+  },
+  {
+    "scenario": "AC20-11",
+    "revision": "21340910cda8f04be5c9bde1ff56ea7a9ba8be5d418db430d552b2cc9d49d5fc",
+    "contract": "C20-04",
+    "observer": "Changed recipient blocks every adapter operation after commit",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_destination_switch_after_commit_cannot_reach_adapter",
+    "function_sha256": "df337298061faf103960efdf9ce1eeba5d83b4b8b2b3636079f7d2197bd81c32",
+    "expression": "await submit(p.hub, command) == saved",
+    "variants": 6,
+    "parameters": [
+      "1944a35669940eec830540ab3bf7eaa5cdf5d6c78a40869370b0605bb61b175c",
+      "7f594bae2ab76d11730fd318f6f12141152d17980cf6f3d4be858e24eec23e02",
+      "8bda55654ebeec42fcf9d58c1c6c284177e0bb2e101945cf3d50fed90f0d7002",
+      "940f816fe6986aa2e0bbf72623c4a6668264974c71eaa1c4c5dc7ee263a78748",
+      "ed5bd4317ca00be5d1b9019c933bd03b4d54ddb4d7a1f79f4ecb29628e163d6f",
+      "f2c83d56a3c3cc14a8592565f12bde3008b7e835e4bc7c66248cc79b60c38c84"
+    ],
+    "applies_to": [
+      "7f594bae2ab76d11730fd318f6f12141152d17980cf6f3d4be858e24eec23e02",
+      "940f816fe6986aa2e0bbf72623c4a6668264974c71eaa1c4c5dc7ee263a78748"
+    ]
+  },
+  {
+    "scenario": "AC20-11",
+    "revision": "21340910cda8f04be5c9bde1ff56ea7a9ba8be5d418db430d552b2cc9d49d5fc",
+    "contract": "C20-04",
+    "observer": "Changed recipient blocks every adapter operation after commit",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_destination_switch_after_commit_cannot_reach_adapter",
+    "function_sha256": "df337298061faf103960efdf9ce1eeba5d83b4b8b2b3636079f7d2197bd81c32",
+    "expression": "not p.sent",
+    "variants": 6,
+    "parameters": [
+      "1944a35669940eec830540ab3bf7eaa5cdf5d6c78a40869370b0605bb61b175c",
+      "7f594bae2ab76d11730fd318f6f12141152d17980cf6f3d4be858e24eec23e02",
+      "8bda55654ebeec42fcf9d58c1c6c284177e0bb2e101945cf3d50fed90f0d7002",
+      "940f816fe6986aa2e0bbf72623c4a6668264974c71eaa1c4c5dc7ee263a78748",
+      "ed5bd4317ca00be5d1b9019c933bd03b4d54ddb4d7a1f79f4ecb29628e163d6f",
+      "f2c83d56a3c3cc14a8592565f12bde3008b7e835e4bc7c66248cc79b60c38c84"
+    ],
+    "applies_to": [
+      "7f594bae2ab76d11730fd318f6f12141152d17980cf6f3d4be858e24eec23e02",
+      "940f816fe6986aa2e0bbf72623c4a6668264974c71eaa1c4c5dc7ee263a78748"
+    ]
+  },
+  {
+    "scenario": "AC20-11",
+    "revision": "21340910cda8f04be5c9bde1ff56ea7a9ba8be5d418db430d552b2cc9d49d5fc",
+    "contract": "C20-04",
+    "observer": "Changed recipient blocks every adapter operation after commit",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_destination_switch_after_commit_cannot_reach_adapter",
+    "function_sha256": "df337298061faf103960efdf9ce1eeba5d83b4b8b2b3636079f7d2197bd81c32",
+    "expression": "control.stopped",
+    "variants": 6,
+    "parameters": [
+      "1944a35669940eec830540ab3bf7eaa5cdf5d6c78a40869370b0605bb61b175c",
+      "7f594bae2ab76d11730fd318f6f12141152d17980cf6f3d4be858e24eec23e02",
+      "8bda55654ebeec42fcf9d58c1c6c284177e0bb2e101945cf3d50fed90f0d7002",
+      "940f816fe6986aa2e0bbf72623c4a6668264974c71eaa1c4c5dc7ee263a78748",
+      "ed5bd4317ca00be5d1b9019c933bd03b4d54ddb4d7a1f79f4ecb29628e163d6f",
+      "f2c83d56a3c3cc14a8592565f12bde3008b7e835e4bc7c66248cc79b60c38c84"
+    ],
+    "applies_to": [
+      "1944a35669940eec830540ab3bf7eaa5cdf5d6c78a40869370b0605bb61b175c"
+    ]
+  },
+  {
+    "scenario": "AC20-11",
+    "revision": "21340910cda8f04be5c9bde1ff56ea7a9ba8be5d418db430d552b2cc9d49d5fc",
+    "contract": "C20-04",
+    "observer": "Changed recipient blocks every adapter operation after commit",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_destination_switch_after_commit_cannot_reach_adapter",
+    "function_sha256": "df337298061faf103960efdf9ce1eeba5d83b4b8b2b3636079f7d2197bd81c32",
+    "expression": "control.state == 'accepted'",
+    "variants": 6,
+    "parameters": [
+      "1944a35669940eec830540ab3bf7eaa5cdf5d6c78a40869370b0605bb61b175c",
+      "7f594bae2ab76d11730fd318f6f12141152d17980cf6f3d4be858e24eec23e02",
+      "8bda55654ebeec42fcf9d58c1c6c284177e0bb2e101945cf3d50fed90f0d7002",
+      "940f816fe6986aa2e0bbf72623c4a6668264974c71eaa1c4c5dc7ee263a78748",
+      "ed5bd4317ca00be5d1b9019c933bd03b4d54ddb4d7a1f79f4ecb29628e163d6f",
+      "f2c83d56a3c3cc14a8592565f12bde3008b7e835e4bc7c66248cc79b60c38c84"
+    ],
+    "applies_to": [
+      "1944a35669940eec830540ab3bf7eaa5cdf5d6c78a40869370b0605bb61b175c"
+    ]
+  },
+  {
+    "scenario": "AC20-11",
+    "revision": "21340910cda8f04be5c9bde1ff56ea7a9ba8be5d418db430d552b2cc9d49d5fc",
+    "contract": "C20-04",
+    "observer": "Changed recipient blocks every adapter operation after commit",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_destination_switch_after_commit_cannot_reach_adapter",
+    "function_sha256": "df337298061faf103960efdf9ce1eeba5d83b4b8b2b3636079f7d2197bd81c32",
+    "expression": "control.cancellation",
+    "variants": 6,
+    "parameters": [
+      "1944a35669940eec830540ab3bf7eaa5cdf5d6c78a40869370b0605bb61b175c",
+      "7f594bae2ab76d11730fd318f6f12141152d17980cf6f3d4be858e24eec23e02",
+      "8bda55654ebeec42fcf9d58c1c6c284177e0bb2e101945cf3d50fed90f0d7002",
+      "940f816fe6986aa2e0bbf72623c4a6668264974c71eaa1c4c5dc7ee263a78748",
+      "ed5bd4317ca00be5d1b9019c933bd03b4d54ddb4d7a1f79f4ecb29628e163d6f",
+      "f2c83d56a3c3cc14a8592565f12bde3008b7e835e4bc7c66248cc79b60c38c84"
+    ],
+    "applies_to": [
+      "1944a35669940eec830540ab3bf7eaa5cdf5d6c78a40869370b0605bb61b175c"
+    ]
+  },
+  {
+    "scenario": "AC20-11",
+    "revision": "21340910cda8f04be5c9bde1ff56ea7a9ba8be5d418db430d552b2cc9d49d5fc",
+    "contract": "C20-04",
+    "observer": "Changed recipient blocks every adapter operation after commit",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_destination_switch_after_commit_cannot_reach_adapter",
+    "function_sha256": "df337298061faf103960efdf9ce1eeba5d83b4b8b2b3636079f7d2197bd81c32",
+    "expression": "not control.cancellation.received",
+    "variants": 6,
+    "parameters": [
+      "1944a35669940eec830540ab3bf7eaa5cdf5d6c78a40869370b0605bb61b175c",
+      "7f594bae2ab76d11730fd318f6f12141152d17980cf6f3d4be858e24eec23e02",
+      "8bda55654ebeec42fcf9d58c1c6c284177e0bb2e101945cf3d50fed90f0d7002",
+      "940f816fe6986aa2e0bbf72623c4a6668264974c71eaa1c4c5dc7ee263a78748",
+      "ed5bd4317ca00be5d1b9019c933bd03b4d54ddb4d7a1f79f4ecb29628e163d6f",
+      "f2c83d56a3c3cc14a8592565f12bde3008b7e835e4bc7c66248cc79b60c38c84"
+    ],
+    "applies_to": [
+      "1944a35669940eec830540ab3bf7eaa5cdf5d6c78a40869370b0605bb61b175c"
+    ]
+  },
+  {
+    "scenario": "AC20-11",
+    "revision": "21340910cda8f04be5c9bde1ff56ea7a9ba8be5d418db430d552b2cc9d49d5fc",
+    "contract": "C20-04",
+    "observer": "Changed recipient blocks every adapter operation after commit",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_destination_switch_after_commit_cannot_reach_adapter",
+    "function_sha256": "df337298061faf103960efdf9ce1eeba5d83b4b8b2b3636079f7d2197bd81c32",
+    "expression": "not p.cancellations",
+    "variants": 6,
+    "parameters": [
+      "1944a35669940eec830540ab3bf7eaa5cdf5d6c78a40869370b0605bb61b175c",
+      "7f594bae2ab76d11730fd318f6f12141152d17980cf6f3d4be858e24eec23e02",
+      "8bda55654ebeec42fcf9d58c1c6c284177e0bb2e101945cf3d50fed90f0d7002",
+      "940f816fe6986aa2e0bbf72623c4a6668264974c71eaa1c4c5dc7ee263a78748",
+      "ed5bd4317ca00be5d1b9019c933bd03b4d54ddb4d7a1f79f4ecb29628e163d6f",
+      "f2c83d56a3c3cc14a8592565f12bde3008b7e835e4bc7c66248cc79b60c38c84"
+    ],
+    "applies_to": [
+      "1944a35669940eec830540ab3bf7eaa5cdf5d6c78a40869370b0605bb61b175c"
+    ]
+  },
+  {
+    "scenario": "AC20-12",
+    "revision": "42bfb5d5001340ec58368d396fdb1f03f1ee657bcce93493e62d435681d82795",
+    "contract": "C20-05",
+    "observer": "Disabled response storage is independent of cache guarantees",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_gateway.py",
+    "function": "test_storage_disabled_never_proves_provider_cache_policy",
+    "function_sha256": "8ac2ace25c5ae9fb35a265b5ef94510d72ce7292f33d56a84c0e5d60f0f3df92",
+    "expression": "admission",
+    "variants": 2,
+    "parameters": [
+      "8c75805101066778faddbd66b13985a69f50bf6c058e01cf1728a1fb25de7a71",
+      "8df44e34902436e42dd49be09d903770f21c1f0bb4b442613a3740e1f819aec9"
+    ]
+  },
+  {
+    "scenario": "AC20-12",
+    "revision": "42bfb5d5001340ec58368d396fdb1f03f1ee657bcce93493e62d435681d82795",
+    "contract": "C20-05",
+    "observer": "Disabled response storage is independent of cache guarantees",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_gateway.py",
+    "function": "test_storage_disabled_never_proves_provider_cache_policy",
+    "function_sha256": "8ac2ace25c5ae9fb35a265b5ef94510d72ce7292f33d56a84c0e5d60f0f3df92",
+    "expression": "not gw.select(restricted, policy, task, '?', ())",
+    "variants": 2,
+    "parameters": [
+      "8c75805101066778faddbd66b13985a69f50bf6c058e01cf1728a1fb25de7a71",
+      "8df44e34902436e42dd49be09d903770f21c1f0bb4b442613a3740e1f819aec9"
+    ]
+  },
+  {
+    "scenario": "AC20-12",
+    "revision": "42bfb5d5001340ec58368d396fdb1f03f1ee657bcce93493e62d435681d82795",
+    "contract": "C20-05",
+    "observer": "Disabled response storage is independent of cache guarantees",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_gateway.py",
+    "function": "test_storage_disabled_never_proves_provider_cache_policy",
+    "function_sha256": "8ac2ace25c5ae9fb35a265b5ef94510d72ce7292f33d56a84c0e5d60f0f3df92",
+    "expression": "replace(admission, scope=restricted).resolve(admission.first) is None",
+    "variants": 2,
+    "parameters": [
+      "8c75805101066778faddbd66b13985a69f50bf6c058e01cf1728a1fb25de7a71",
+      "8df44e34902436e42dd49be09d903770f21c1f0bb4b442613a3740e1f819aec9"
+    ]
+  },
+  {
+    "scenario": "AC20-12",
+    "revision": "42bfb5d5001340ec58368d396fdb1f03f1ee657bcce93493e62d435681d82795",
+    "contract": "C20-05",
+    "observer": "Disabled response storage is independent of cache guarantees",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_gateway.py",
+    "function": "test_storage_disabled_never_proves_provider_cache_policy",
+    "function_sha256": "8ac2ace25c5ae9fb35a265b5ef94510d72ce7292f33d56a84c0e5d60f0f3df92",
+    "expression": "manifest.allows_retention(scope)",
+    "variants": 2,
+    "parameters": [
+      "8c75805101066778faddbd66b13985a69f50bf6c058e01cf1728a1fb25de7a71",
+      "8df44e34902436e42dd49be09d903770f21c1f0bb4b442613a3740e1f819aec9"
+    ]
+  },
+  {
+    "scenario": "AC20-12",
+    "revision": "42bfb5d5001340ec58368d396fdb1f03f1ee657bcce93493e62d435681d82795",
+    "contract": "C20-05",
+    "observer": "Disabled response storage is independent of cache guarantees",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_gateway.py",
+    "function": "test_storage_disabled_never_proves_provider_cache_policy",
+    "function_sha256": "8ac2ace25c5ae9fb35a265b5ef94510d72ce7292f33d56a84c0e5d60f0f3df92",
+    "expression": "not manifest.allows_retention(restricted)",
+    "variants": 2,
+    "parameters": [
+      "8c75805101066778faddbd66b13985a69f50bf6c058e01cf1728a1fb25de7a71",
+      "8df44e34902436e42dd49be09d903770f21c1f0bb4b442613a3740e1f819aec9"
+    ]
+  },
+  {
+    "scenario": "AC20-12",
+    "revision": "42bfb5d5001340ec58368d396fdb1f03f1ee657bcce93493e62d435681d82795",
+    "contract": "C20-05",
+    "observer": "Disabled response storage is independent of cache guarantees",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_gateway.py",
+    "function": "test_storage_disabled_never_proves_provider_cache_policy",
+    "function_sha256": "8ac2ace25c5ae9fb35a265b5ef94510d72ce7292f33d56a84c0e5d60f0f3df92",
+    "expression": "not replace(manifest, data_class='uncatalogued').allows_retention(replace(scope, data_class='uncatalogued'))",
+    "variants": 2,
+    "parameters": [
+      "8c75805101066778faddbd66b13985a69f50bf6c058e01cf1728a1fb25de7a71",
+      "8df44e34902436e42dd49be09d903770f21c1f0bb4b442613a3740e1f819aec9"
+    ]
+  },
+  {
+    "scenario": "AC20-13",
+    "revision": "79e57320049d940e1628f7697c482acb91bb733a930667cef6791b3dac5d9554",
+    "contract": "C20-05",
+    "observer": "Exposure and refusal remain independent of missing or late consumption evidence",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_proved_provider_refusal_is_independent_of_metering_and_late_proof",
+    "function_sha256": "3264e46e9fa40b6d3c1dbd5a98514566dd82380d993fb4d3a5f9e2ceaec660c6",
+    "expression": "not worker.publishable(receipt.attempt)",
+    "variants": 1,
+    "parameters": [
+      "59153dfaa9afb2a2e2f8a3a121ab574a6063b93310cfa9ac9b60442a17bd99d3"
+    ]
+  },
+  {
+    "scenario": "AC20-13",
+    "revision": "79e57320049d940e1628f7697c482acb91bb733a930667cef6791b3dac5d9554",
+    "contract": "C20-05",
+    "observer": "Exposure and refusal remain independent of missing or late consumption evidence",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_proved_provider_refusal_is_independent_of_metering_and_late_proof",
+    "function_sha256": "3264e46e9fa40b6d3c1dbd5a98514566dd82380d993fb4d3a5f9e2ceaec660c6",
+    "expression": "worker.manifests[receipt.attempt].exposure_state is ExposureState.ESTABLISHED",
+    "variants": 1,
+    "parameters": [
+      "59153dfaa9afb2a2e2f8a3a121ab574a6063b93310cfa9ac9b60442a17bd99d3"
+    ]
+  },
+  {
+    "scenario": "AC20-13",
+    "revision": "79e57320049d940e1628f7697c482acb91bb733a930667cef6791b3dac5d9554",
+    "contract": "C20-05",
+    "observer": "Exposure and refusal remain independent of missing or late consumption evidence",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_proved_provider_refusal_is_independent_of_metering_and_late_proof",
+    "function_sha256": "3264e46e9fa40b6d3c1dbd5a98514566dd82380d993fb4d3a5f9e2ceaec660c6",
+    "expression": "entry.attempt_ref == checked[-1][1].attempt",
+    "variants": 1,
+    "parameters": [
+      "59153dfaa9afb2a2e2f8a3a121ab574a6063b93310cfa9ac9b60442a17bd99d3"
+    ]
+  },
+  {
+    "scenario": "AC20-13",
+    "revision": "79e57320049d940e1628f7697c482acb91bb733a930667cef6791b3dac5d9554",
+    "contract": "C20-05",
+    "observer": "Exposure and refusal remain independent of missing or late consumption evidence",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_proved_provider_refusal_is_independent_of_metering_and_late_proof",
+    "function_sha256": "3264e46e9fa40b6d3c1dbd5a98514566dd82380d993fb4d3a5f9e2ceaec660c6",
+    "expression": "(cost.attempts, cost.invocations) == (1, 1)",
+    "variants": 1,
+    "parameters": [
+      "59153dfaa9afb2a2e2f8a3a121ab574a6063b93310cfa9ac9b60442a17bd99d3"
+    ]
+  },
+  {
+    "scenario": "AC20-13",
+    "revision": "79e57320049d940e1628f7697c482acb91bb733a930667cef6791b3dac5d9554",
+    "contract": "C20-05",
+    "observer": "Exposure and refusal remain independent of missing or late consumption evidence",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_proved_provider_refusal_is_independent_of_metering_and_late_proof",
+    "function_sha256": "3264e46e9fa40b6d3c1dbd5a98514566dd82380d993fb4d3a5f9e2ceaec660c6",
+    "expression": "cost.pricing == (Pricing(entry.policy, entry.tariff),)",
+    "variants": 1,
+    "parameters": [
+      "59153dfaa9afb2a2e2f8a3a121ab574a6063b93310cfa9ac9b60442a17bd99d3"
+    ]
+  },
+  {
+    "scenario": "AC20-13",
+    "revision": "79e57320049d940e1628f7697c482acb91bb733a930667cef6791b3dac5d9554",
+    "contract": "C20-05",
+    "observer": "Exposure and refusal remain independent of missing or late consumption evidence",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_proved_provider_refusal_is_independent_of_metering_and_late_proof",
+    "function_sha256": "3264e46e9fa40b6d3c1dbd5a98514566dd82380d993fb4d3a5f9e2ceaec660c6",
+    "expression": "cost.nano_usd == line.balance",
+    "variants": 1,
+    "parameters": [
+      "59153dfaa9afb2a2e2f8a3a121ab574a6063b93310cfa9ac9b60442a17bd99d3"
+    ]
+  },
+  {
+    "scenario": "AC20-13",
+    "revision": "79e57320049d940e1628f7697c482acb91bb733a930667cef6791b3dac5d9554",
+    "contract": "C20-05",
+    "observer": "Exposure and refusal remain independent of missing or late consumption evidence",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_proved_provider_refusal_is_independent_of_metering_and_late_proof",
+    "function_sha256": "3264e46e9fa40b6d3c1dbd5a98514566dd82380d993fb4d3a5f9e2ceaec660c6",
+    "expression": "cost.unresolved == line.unresolved",
+    "variants": 1,
+    "parameters": [
+      "59153dfaa9afb2a2e2f8a3a121ab574a6063b93310cfa9ac9b60442a17bd99d3"
+    ]
+  },
+  {
+    "scenario": "AC20-13",
+    "revision": "79e57320049d940e1628f7697c482acb91bb733a930667cef6791b3dac5d9554",
+    "contract": "C20-05",
+    "observer": "Exposure and refusal remain independent of missing or late consumption evidence",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_proved_provider_refusal_is_independent_of_metering_and_late_proof",
+    "function_sha256": "3264e46e9fa40b6d3c1dbd5a98514566dd82380d993fb4d3a5f9e2ceaec660c6",
+    "expression": "line.balance == Balance(confirmed=45000)",
+    "variants": 1,
+    "parameters": [
+      "59153dfaa9afb2a2e2f8a3a121ab574a6063b93310cfa9ac9b60442a17bd99d3"
+    ]
+  },
+  {
+    "scenario": "AC20-13",
+    "revision": "79e57320049d940e1628f7697c482acb91bb733a930667cef6791b3dac5d9554",
+    "contract": "C20-05",
+    "observer": "Exposure and refusal remain independent of missing or late consumption evidence",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_proved_provider_refusal_is_independent_of_metering_and_late_proof",
+    "function_sha256": "3264e46e9fa40b6d3c1dbd5a98514566dd82380d993fb4d3a5f9e2ceaec660c6",
+    "expression": "line.balance == Balance(exposed=held)",
+    "variants": 1,
+    "parameters": [
+      "59153dfaa9afb2a2e2f8a3a121ab574a6063b93310cfa9ac9b60442a17bd99d3"
+    ]
+  },
+  {
+    "scenario": "AC20-13",
+    "revision": "79e57320049d940e1628f7697c482acb91bb733a930667cef6791b3dac5d9554",
+    "contract": "C20-05",
+    "observer": "Exposure and refusal remain independent of missing or late consumption evidence",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_proved_provider_refusal_is_independent_of_metering_and_late_proof",
+    "function_sha256": "3264e46e9fa40b6d3c1dbd5a98514566dd82380d993fb4d3a5f9e2ceaec660c6",
+    "expression": "line.unresolved",
+    "variants": 1,
+    "parameters": [
+      "59153dfaa9afb2a2e2f8a3a121ab574a6063b93310cfa9ac9b60442a17bd99d3"
+    ]
+  },
+  {
+    "scenario": "AC20-13",
+    "revision": "79e57320049d940e1628f7697c482acb91bb733a930667cef6791b3dac5d9554",
+    "contract": "C20-05",
+    "observer": "Exposure and refusal remain independent of missing or late consumption evidence",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_proved_provider_refusal_is_independent_of_metering_and_late_proof",
+    "function_sha256": "3264e46e9fa40b6d3c1dbd5a98514566dd82380d993fb4d3a5f9e2ceaec660c6",
+    "expression": "held > 0",
+    "variants": 1,
+    "parameters": [
+      "59153dfaa9afb2a2e2f8a3a121ab574a6063b93310cfa9ac9b60442a17bd99d3"
+    ]
+  },
+  {
+    "scenario": "AC20-13",
+    "revision": "79e57320049d940e1628f7697c482acb91bb733a930667cef6791b3dac5d9554",
+    "contract": "C20-05",
+    "observer": "Exposure and refusal remain independent of missing or late consumption evidence",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_proved_provider_refusal_is_independent_of_metering_and_late_proof",
+    "function_sha256": "3264e46e9fa40b6d3c1dbd5a98514566dd82380d993fb4d3a5f9e2ceaec660c6",
+    "expression": "entry.input_tokens is None",
+    "variants": 1,
+    "parameters": [
+      "59153dfaa9afb2a2e2f8a3a121ab574a6063b93310cfa9ac9b60442a17bd99d3"
+    ]
+  },
+  {
+    "scenario": "AC20-13",
+    "revision": "79e57320049d940e1628f7697c482acb91bb733a930667cef6791b3dac5d9554",
+    "contract": "C20-05",
+    "observer": "Exposure and refusal remain independent of missing or late consumption evidence",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_proved_provider_refusal_is_independent_of_metering_and_late_proof",
+    "function_sha256": "3264e46e9fa40b6d3c1dbd5a98514566dd82380d993fb4d3a5f9e2ceaec660c6",
+    "expression": "line.balance == Balance(confirmed=amount, exposed=held - amount if kind == Kind.PARTIAL else 0)",
+    "variants": 1,
+    "parameters": [
+      "59153dfaa9afb2a2e2f8a3a121ab574a6063b93310cfa9ac9b60442a17bd99d3"
+    ]
+  },
+  {
+    "scenario": "AC20-13",
+    "revision": "79e57320049d940e1628f7697c482acb91bb733a930667cef6791b3dac5d9554",
+    "contract": "C20-05",
+    "observer": "Exposure and refusal remain independent of missing or late consumption evidence",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_proved_provider_refusal_is_independent_of_metering_and_late_proof",
+    "function_sha256": "3264e46e9fa40b6d3c1dbd5a98514566dd82380d993fb4d3a5f9e2ceaec660c6",
+    "expression": "len({receipt.attempt for _, receipt in checked}) == 3",
+    "variants": 1,
+    "parameters": [
+      "59153dfaa9afb2a2e2f8a3a121ab574a6063b93310cfa9ac9b60442a17bd99d3"
+    ]
+  },
+  {
+    "scenario": "AC20-13",
+    "revision": "79e57320049d940e1628f7697c482acb91bb733a930667cef6791b3dac5d9554",
+    "contract": "C20-05",
+    "observer": "Exposure and refusal remain independent of missing or late consumption evidence",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_proved_provider_refusal_is_independent_of_metering_and_late_proof",
+    "function_sha256": "3264e46e9fa40b6d3c1dbd5a98514566dd82380d993fb4d3a5f9e2ceaec660c6",
+    "expression": "not first.publishable(measured.attempt)",
+    "variants": 1,
+    "parameters": [
+      "59153dfaa9afb2a2e2f8a3a121ab574a6063b93310cfa9ac9b60442a17bd99d3"
+    ]
+  },
+  {
+    "scenario": "AC20-13",
+    "revision": "79e57320049d940e1628f7697c482acb91bb733a930667cef6791b3dac5d9554",
+    "contract": "C20-05",
+    "observer": "Exposure and refusal remain independent of missing or late consumption evidence",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_proved_provider_refusal_is_independent_of_metering_and_late_proof",
+    "function_sha256": "3264e46e9fa40b6d3c1dbd5a98514566dd82380d993fb4d3a5f9e2ceaec660c6",
+    "expression": "prior.status == 'refused'",
+    "variants": 1,
+    "parameters": [
+      "59153dfaa9afb2a2e2f8a3a121ab574a6063b93310cfa9ac9b60442a17bd99d3"
+    ]
+  },
+  {
+    "scenario": "AC20-13",
+    "revision": "79e57320049d940e1628f7697c482acb91bb733a930667cef6791b3dac5d9554",
+    "contract": "C20-05",
+    "observer": "Exposure and refusal remain independent of missing or late consumption evidence",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_proved_provider_refusal_is_independent_of_metering_and_late_proof",
+    "function_sha256": "3264e46e9fa40b6d3c1dbd5a98514566dd82380d993fb4d3a5f9e2ceaec660c6",
+    "expression": "prior.answer is None",
+    "variants": 1,
+    "parameters": [
+      "59153dfaa9afb2a2e2f8a3a121ab574a6063b93310cfa9ac9b60442a17bd99d3"
+    ]
+  },
+  {
+    "scenario": "AC20-13",
+    "revision": "79e57320049d940e1628f7697c482acb91bb733a930667cef6791b3dac5d9554",
+    "contract": "C20-05",
+    "observer": "Exposure and refusal remain independent of missing or late consumption evidence",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_proved_provider_refusal_is_independent_of_metering_and_late_proof",
+    "function_sha256": "3264e46e9fa40b6d3c1dbd5a98514566dd82380d993fb4d3a5f9e2ceaec660c6",
+    "expression": "disputed.outcome == 'conflict'",
+    "variants": 1,
+    "parameters": [
+      "59153dfaa9afb2a2e2f8a3a121ab574a6063b93310cfa9ac9b60442a17bd99d3"
+    ]
+  },
+  {
+    "scenario": "AC20-13",
+    "revision": "79e57320049d940e1628f7697c482acb91bb733a930667cef6791b3dac5d9554",
+    "contract": "C20-05",
+    "observer": "Exposure and refusal remain independent of missing or late consumption evidence",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_proved_provider_refusal_is_independent_of_metering_and_late_proof",
+    "function_sha256": "3264e46e9fa40b6d3c1dbd5a98514566dd82380d993fb4d3a5f9e2ceaec660c6",
+    "expression": "disputed.charge == disputed.reserved",
+    "variants": 1,
+    "parameters": [
+      "59153dfaa9afb2a2e2f8a3a121ab574a6063b93310cfa9ac9b60442a17bd99d3"
+    ]
+  },
+  {
+    "scenario": "AC20-14",
+    "revision": "91c4cd3dcbd4286286286c16388d409d9269e4505b2029a52e25d3891c481c62",
+    "contract": "C20-05",
+    "observer": "No replay or charge on route change and fresh assembly on subsequent request",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_route_change_during_claim_never_retargets_the_old_packet",
+    "function_sha256": "7f679209f7307150f59f9d00f0d541cb55aefff966775d77841abbc3e9b42efe",
+    "expression": "not calls",
+    "variants": 1,
+    "parameters": [
+      "3ea3702d823a8ce6353ec337912252db728793986ba90e6ea3ac0b60185bafe9"
+    ]
+  },
+  {
+    "scenario": "AC20-14",
+    "revision": "91c4cd3dcbd4286286286c16388d409d9269e4505b2029a52e25d3891c481c62",
+    "contract": "C20-05",
+    "observer": "No replay or charge on route change and fresh assembly on subsequent request",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_route_change_during_claim_never_retargets_the_old_packet",
+    "function_sha256": "7f679209f7307150f59f9d00f0d541cb55aefff966775d77841abbc3e9b42efe",
+    "expression": "manifest.exposure_state is ExposureState.NOT_SENT",
+    "variants": 1,
+    "parameters": [
+      "3ea3702d823a8ce6353ec337912252db728793986ba90e6ea3ac0b60185bafe9"
+    ]
+  },
+  {
+    "scenario": "AC20-14",
+    "revision": "91c4cd3dcbd4286286286c16388d409d9269e4505b2029a52e25d3891c481c62",
+    "contract": "C20-05",
+    "observer": "No replay or charge on route change and fresh assembly on subsequent request",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_route_change_during_claim_never_retargets_the_old_packet",
+    "function_sha256": "7f679209f7307150f59f9d00f0d541cb55aefff966775d77841abbc3e9b42efe",
+    "expression": "not manifest.exposed_fragment_ids",
+    "variants": 1,
+    "parameters": [
+      "3ea3702d823a8ce6353ec337912252db728793986ba90e6ea3ac0b60185bafe9"
+    ]
+  },
+  {
+    "scenario": "AC20-14",
+    "revision": "91c4cd3dcbd4286286286c16388d409d9269e4505b2029a52e25d3891c481c62",
+    "contract": "C20-05",
+    "observer": "No replay or charge on route change and fresh assembly on subsequent request",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_route_change_during_claim_never_retargets_the_old_packet",
+    "function_sha256": "7f679209f7307150f59f9d00f0d541cb55aefff966775d77841abbc3e9b42efe",
+    "expression": "not worker.publishable(entry.attempt_ref)",
+    "variants": 1,
+    "parameters": [
+      "3ea3702d823a8ce6353ec337912252db728793986ba90e6ea3ac0b60185bafe9"
+    ]
+  },
+  {
+    "scenario": "AC20-14",
+    "revision": "91c4cd3dcbd4286286286c16388d409d9269e4505b2029a52e25d3891c481c62",
+    "contract": "C20-05",
+    "observer": "No replay or charge on route change and fresh assembly on subsequent request",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_route_change_during_claim_never_retargets_the_old_packet",
+    "function_sha256": "7f679209f7307150f59f9d00f0d541cb55aefff966775d77841abbc3e9b42efe",
+    "expression": "saved.status == 'stopped'",
+    "variants": 1,
+    "parameters": [
+      "3ea3702d823a8ce6353ec337912252db728793986ba90e6ea3ac0b60185bafe9"
+    ]
+  },
+  {
+    "scenario": "AC20-14",
+    "revision": "91c4cd3dcbd4286286286c16388d409d9269e4505b2029a52e25d3891c481c62",
+    "contract": "C20-05",
+    "observer": "No replay or charge on route change and fresh assembly on subsequent request",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_route_change_during_claim_never_retargets_the_old_packet",
+    "function_sha256": "7f679209f7307150f59f9d00f0d541cb55aefff966775d77841abbc3e9b42efe",
+    "expression": "saved.answer is None",
+    "variants": 1,
+    "parameters": [
+      "3ea3702d823a8ce6353ec337912252db728793986ba90e6ea3ac0b60185bafe9"
+    ]
+  },
+  {
+    "scenario": "AC20-14",
+    "revision": "91c4cd3dcbd4286286286c16388d409d9269e4505b2029a52e25d3891c481c62",
+    "contract": "C20-05",
+    "observer": "No replay or charge on route change and fresh assembly on subsequent request",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_route_change_during_claim_never_retargets_the_old_packet",
+    "function_sha256": "7f679209f7307150f59f9d00f0d541cb55aefff966775d77841abbc3e9b42efe",
+    "expression": "saved.charge == entry.charge == 0",
+    "variants": 1,
+    "parameters": [
+      "3ea3702d823a8ce6353ec337912252db728793986ba90e6ea3ac0b60185bafe9"
+    ]
+  },
+  {
+    "scenario": "AC20-14",
+    "revision": "91c4cd3dcbd4286286286c16388d409d9269e4505b2029a52e25d3891c481c62",
+    "contract": "C20-05",
+    "observer": "No replay or charge on route change and fresh assembly on subsequent request",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_route_change_during_claim_never_retargets_the_old_packet",
+    "function_sha256": "7f679209f7307150f59f9d00f0d541cb55aefff966775d77841abbc3e9b42efe",
+    "expression": "entry.outcome == 'not_sent'",
+    "variants": 1,
+    "parameters": [
+      "3ea3702d823a8ce6353ec337912252db728793986ba90e6ea3ac0b60185bafe9"
+    ]
+  },
+  {
+    "scenario": "AC20-14",
+    "revision": "91c4cd3dcbd4286286286c16388d409d9269e4505b2029a52e25d3891c481c62",
+    "contract": "C20-05",
+    "observer": "No replay or charge on route change and fresh assembly on subsequent request",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_route_change_during_claim_never_retargets_the_old_packet",
+    "function_sha256": "7f679209f7307150f59f9d00f0d541cb55aefff966775d77841abbc3e9b42efe",
+    "expression": "debit.state == 'not_sent'",
+    "variants": 1,
+    "parameters": [
+      "3ea3702d823a8ce6353ec337912252db728793986ba90e6ea3ac0b60185bafe9"
+    ]
+  },
+  {
+    "scenario": "AC20-14",
+    "revision": "91c4cd3dcbd4286286286c16388d409d9269e4505b2029a52e25d3891c481c62",
+    "contract": "C20-05",
+    "observer": "No replay or charge on route change and fresh assembly on subsequent request",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_route_change_during_claim_never_retargets_the_old_packet",
+    "function_sha256": "7f679209f7307150f59f9d00f0d541cb55aefff966775d77841abbc3e9b42efe",
+    "expression": "debit.amount.total == 0",
+    "variants": 1,
+    "parameters": [
+      "3ea3702d823a8ce6353ec337912252db728793986ba90e6ea3ac0b60185bafe9"
+    ]
+  },
+  {
+    "scenario": "AC20-14",
+    "revision": "91c4cd3dcbd4286286286c16388d409d9269e4505b2029a52e25d3891c481c62",
+    "contract": "C20-05",
+    "observer": "No replay or charge on route change and fresh assembly on subsequent request",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_route_change_during_claim_never_retargets_the_old_packet",
+    "function_sha256": "7f679209f7307150f59f9d00f0d541cb55aefff966775d77841abbc3e9b42efe",
+    "expression": "question in packet.messages[-1].content",
+    "variants": 1,
+    "parameters": [
+      "3ea3702d823a8ce6353ec337912252db728793986ba90e6ea3ac0b60185bafe9"
+    ]
+  },
+  {
+    "scenario": "AC20-14",
+    "revision": "91c4cd3dcbd4286286286c16388d409d9269e4505b2029a52e25d3891c481c62",
+    "contract": "C20-05",
+    "observer": "No replay or charge on route change and fresh assembly on subsequent request",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_route_change_during_claim_never_retargets_the_old_packet",
+    "function_sha256": "7f679209f7307150f59f9d00f0d541cb55aefff966775d77841abbc3e9b42efe",
+    "expression": "all(('nuvole' not in message.content for message in packet.messages))",
+    "variants": 1,
+    "parameters": [
+      "3ea3702d823a8ce6353ec337912252db728793986ba90e6ea3ac0b60185bafe9"
+    ]
+  },
+  {
+    "scenario": "AC20-14",
+    "revision": "91c4cd3dcbd4286286286c16388d409d9269e4505b2029a52e25d3891c481c62",
+    "contract": "C20-05",
+    "observer": "No replay or charge on route change and fresh assembly on subsequent request",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_route_change_during_claim_never_retargets_the_old_packet",
+    "function_sha256": "7f679209f7307150f59f9d00f0d541cb55aefff966775d77841abbc3e9b42efe",
+    "expression": "saved.status == entry.outcome == 'completed'",
+    "variants": 1,
+    "parameters": [
+      "3ea3702d823a8ce6353ec337912252db728793986ba90e6ea3ac0b60185bafe9"
+    ]
+  },
+  {
+    "scenario": "AC20-15",
+    "revision": "522797c413a7a10cbaf9f27ca5ea76adc4828d5425c54e584109c4b5a6627570",
+    "contract": "C20-06",
+    "observer": "Logout stops interactive operations but preserves separately confirmed work",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_autonomous_server_recovers_after_logout_without_chat_session",
+    "function_sha256": "106b3b12e87881ce83a68b1172be5495b5580b15406ada071dd9a6de5ae97700",
+    "expression": "await s.acquire()",
+    "variants": 1,
+    "parameters": [
+      "ea142672ff77b507ef4416f581e48b9c217fce26c6770356e8a8a2800b6a7405"
+    ]
+  },
+  {
+    "scenario": "AC20-15",
+    "revision": "522797c413a7a10cbaf9f27ca5ea76adc4828d5425c54e584109c4b5a6627570",
+    "contract": "C20-06",
+    "observer": "Logout stops interactive operations but preserves separately confirmed work",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_autonomous_server_recovers_after_logout_without_chat_session",
+    "function_sha256": "106b3b12e87881ce83a68b1172be5495b5580b15406ada071dd9a6de5ae97700",
+    "expression": "await counts(s) == (1, 0, 0)",
+    "variants": 1,
+    "parameters": [
+      "ea142672ff77b507ef4416f581e48b9c217fce26c6770356e8a8a2800b6a7405"
+    ]
+  },
+  {
+    "scenario": "AC20-15",
+    "revision": "522797c413a7a10cbaf9f27ca5ea76adc4828d5425c54e584109c4b5a6627570",
+    "contract": "C20-06",
+    "observer": "Logout stops interactive operations but preserves separately confirmed work",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_autonomous_server_recovers_after_logout_without_chat_session",
+    "function_sha256": "106b3b12e87881ce83a68b1172be5495b5580b15406ada071dd9a6de5ae97700",
+    "expression": "gap",
+    "variants": 1,
+    "parameters": [
+      "ea142672ff77b507ef4416f581e48b9c217fce26c6770356e8a8a2800b6a7405"
+    ]
+  },
+  {
+    "scenario": "AC20-15",
+    "revision": "522797c413a7a10cbaf9f27ca5ea76adc4828d5425c54e584109c4b5a6627570",
+    "contract": "C20-06",
+    "observer": "Logout stops interactive operations but preserves separately confirmed work",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_autonomous_server_recovers_after_logout_without_chat_session",
+    "function_sha256": "106b3b12e87881ce83a68b1172be5495b5580b15406ada071dd9a6de5ae97700",
+    "expression": "gap.missed_through == 3",
+    "variants": 1,
+    "parameters": [
+      "ea142672ff77b507ef4416f581e48b9c217fce26c6770356e8a8a2800b6a7405"
+    ]
+  },
+  {
+    "scenario": "AC20-15",
+    "revision": "522797c413a7a10cbaf9f27ca5ea76adc4828d5425c54e584109c4b5a6627570",
+    "contract": "C20-06",
+    "observer": "Logout stops interactive operations but preserves separately confirmed work",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_autonomous_server_recovers_after_logout_without_chat_session",
+    "function_sha256": "106b3b12e87881ce83a68b1172be5495b5580b15406ada071dd9a6de5ae97700",
+    "expression": "await db.scalar(select(Publication.decided_at)) == s.at",
+    "variants": 1,
+    "parameters": [
+      "ea142672ff77b507ef4416f581e48b9c217fce26c6770356e8a8a2800b6a7405"
+    ]
+  },
+  {
+    "scenario": "AC20-16",
+    "revision": "2fbadcbf825e333b60a0c333669a1ece156239a75c7c6bffc7872721002f8d25",
+    "contract": "C20-06",
+    "observer": "Revocation after submission blocks polling and preserves uncertainty",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_revocation_after_dispatch_retains_only_possible_exposure_and_blocks_poll",
+    "function_sha256": "99add976f774bd683b6fcaa9c66cf31fc5ba6d920d11a91335139ab0b5cb4016",
+    "expression": "len(p.sent) == 1",
+    "variants": 1,
+    "parameters": [
+      "8c579b03cb196143ac00f531fcb2f05aa63288a232e7a57be05a3e3188288774"
+    ]
+  },
+  {
+    "scenario": "AC20-16",
+    "revision": "2fbadcbf825e333b60a0c333669a1ece156239a75c7c6bffc7872721002f8d25",
+    "contract": "C20-06",
+    "observer": "Revocation after submission blocks polling and preserves uncertainty",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_revocation_after_dispatch_retains_only_possible_exposure_and_blocks_poll",
+    "function_sha256": "99add976f774bd683b6fcaa9c66cf31fc5ba6d920d11a91335139ab0b5cb4016",
+    "expression": "p.polls == 0",
+    "variants": 1,
+    "parameters": [
+      "8c579b03cb196143ac00f531fcb2f05aa63288a232e7a57be05a3e3188288774"
+    ]
+  },
+  {
+    "scenario": "AC20-16",
+    "revision": "2fbadcbf825e333b60a0c333669a1ece156239a75c7c6bffc7872721002f8d25",
+    "contract": "C20-06",
+    "observer": "Revocation after submission blocks polling and preserves uncertainty",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_revocation_after_dispatch_retains_only_possible_exposure_and_blocks_poll",
+    "function_sha256": "99add976f774bd683b6fcaa9c66cf31fc5ba6d920d11a91335139ab0b5cb4016",
+    "expression": "state == ('possible',)",
+    "variants": 1,
+    "parameters": [
+      "8c579b03cb196143ac00f531fcb2f05aa63288a232e7a57be05a3e3188288774"
+    ]
+  },
+  {
+    "scenario": "AC20-17",
+    "revision": "60431e9baffdb42ce5112758f7bfc4c5173d1f2bc4ac2bb9bd6d8b01be5b61de",
+    "contract": "C20-06",
+    "observer": "Same account reconnect needs a new generation",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_same_account_relink_never_inherits_a_cursor_signal_or_effect",
+    "function_sha256": "2091fde3cbc1b56c6fb57ddd1def459efa0514074d4a887f5dd920aa1b1455cd",
+    "expression": "await current(p.hub) is None",
+    "variants": 1,
+    "parameters": [
+      "07555b8af54430d5f398bc2e14a13ebee2181699886e1f6fa2cb32fda5dc184a"
+    ]
+  },
+  {
+    "scenario": "AC20-17",
+    "revision": "60431e9baffdb42ce5112758f7bfc4c5173d1f2bc4ac2bb9bd6d8b01be5b61de",
+    "contract": "C20-06",
+    "observer": "Same account reconnect needs a new generation",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_same_account_relink_never_inherits_a_cursor_signal_or_effect",
+    "function_sha256": "2091fde3cbc1b56c6fb57ddd1def459efa0514074d4a887f5dd920aa1b1455cd",
+    "expression": "not await signal(p.hub, Signal(channel=channel, event=uuid7()))",
+    "variants": 1,
+    "parameters": [
+      "07555b8af54430d5f398bc2e14a13ebee2181699886e1f6fa2cb32fda5dc184a"
+    ]
+  },
+  {
+    "scenario": "AC20-17",
+    "revision": "60431e9baffdb42ce5112758f7bfc4c5173d1f2bc4ac2bb9bd6d8b01be5b61de",
+    "contract": "C20-06",
+    "observer": "Same account reconnect needs a new generation",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_same_account_relink_never_inherits_a_cursor_signal_or_effect",
+    "function_sha256": "2091fde3cbc1b56c6fb57ddd1def459efa0514074d4a887f5dd920aa1b1455cd",
+    "expression": "p.requests[-1].scope == fresh",
+    "variants": 1,
+    "parameters": [
+      "07555b8af54430d5f398bc2e14a13ebee2181699886e1f6fa2cb32fda5dc184a"
+    ]
+  },
+  {
+    "scenario": "AC20-17",
+    "revision": "60431e9baffdb42ce5112758f7bfc4c5173d1f2bc4ac2bb9bd6d8b01be5b61de",
+    "contract": "C20-06",
+    "observer": "Same account reconnect needs a new generation",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_same_account_relink_never_inherits_a_cursor_signal_or_effect",
+    "function_sha256": "2091fde3cbc1b56c6fb57ddd1def459efa0514074d4a887f5dd920aa1b1455cd",
+    "expression": "p.requests[-1].base is p.requests[-1].continuation is None",
+    "variants": 1,
+    "parameters": [
+      "07555b8af54430d5f398bc2e14a13ebee2181699886e1f6fa2cb32fda5dc184a"
+    ]
+  },
+  {
+    "scenario": "AC20-17",
+    "revision": "60431e9baffdb42ce5112758f7bfc4c5173d1f2bc4ac2bb9bd6d8b01be5b61de",
+    "contract": "C20-06",
+    "observer": "Same account reconnect needs a new generation",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_same_account_relink_never_inherits_a_cursor_signal_or_effect",
+    "function_sha256": "2091fde3cbc1b56c6fb57ddd1def459efa0514074d4a887f5dd920aa1b1455cd",
+    "expression": "(view := (await current(replace(p.hub))))",
+    "variants": 1,
+    "parameters": [
+      "07555b8af54430d5f398bc2e14a13ebee2181699886e1f6fa2cb32fda5dc184a"
+    ]
+  },
+  {
+    "scenario": "AC20-17",
+    "revision": "60431e9baffdb42ce5112758f7bfc4c5173d1f2bc4ac2bb9bd6d8b01be5b61de",
+    "contract": "C20-06",
+    "observer": "Same account reconnect needs a new generation",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_same_account_relink_never_inherits_a_cursor_signal_or_effect",
+    "function_sha256": "2091fde3cbc1b56c6fb57ddd1def459efa0514074d4a887f5dd920aa1b1455cd",
+    "expression": "not view.items",
+    "variants": 1,
+    "parameters": [
+      "07555b8af54430d5f398bc2e14a13ebee2181699886e1f6fa2cb32fda5dc184a"
+    ]
+  },
+  {
+    "scenario": "AC20-17",
+    "revision": "60431e9baffdb42ce5112758f7bfc4c5173d1f2bc4ac2bb9bd6d8b01be5b61de",
+    "contract": "C20-06",
+    "observer": "Same account reconnect needs a new generation",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_same_account_relink_never_inherits_a_cursor_signal_or_effect",
+    "function_sha256": "2091fde3cbc1b56c6fb57ddd1def459efa0514074d4a887f5dd920aa1b1455cd",
+    "expression": "len(p.sent) == 1",
+    "variants": 1,
+    "parameters": [
+      "07555b8af54430d5f398bc2e14a13ebee2181699886e1f6fa2cb32fda5dc184a"
+    ]
+  },
+  {
+    "scenario": "AC20-17",
+    "revision": "60431e9baffdb42ce5112758f7bfc4c5173d1f2bc4ac2bb9bd6d8b01be5b61de",
+    "contract": "C20-06",
+    "observer": "Same account reconnect needs a new generation",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_same_account_relink_never_inherits_a_cursor_signal_or_effect",
+    "function_sha256": "2091fde3cbc1b56c6fb57ddd1def459efa0514074d4a887f5dd920aa1b1455cd",
+    "expression": "len(p.requests) == 2",
+    "variants": 1,
+    "parameters": [
+      "07555b8af54430d5f398bc2e14a13ebee2181699886e1f6fa2cb32fda5dc184a"
+    ]
+  },
+  {
+    "scenario": "AC20-17",
+    "revision": "60431e9baffdb42ce5112758f7bfc4c5173d1f2bc4ac2bb9bd6d8b01be5b61de",
+    "contract": "C20-06",
+    "observer": "Same account reconnect needs a new generation",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_same_account_relink_never_inherits_a_cursor_signal_or_effect",
+    "function_sha256": "2091fde3cbc1b56c6fb57ddd1def459efa0514074d4a887f5dd920aa1b1455cd",
+    "expression": "not p.polls",
+    "variants": 1,
+    "parameters": [
+      "07555b8af54430d5f398bc2e14a13ebee2181699886e1f6fa2cb32fda5dc184a"
+    ]
+  },
+  {
+    "scenario": "AC20-18",
+    "revision": "395abb48069c29d19d02e059c9ec83ab52c41c078160154f5b29bd05179bb03c",
+    "contract": "C20-07",
+    "observer": "Server isolates late response and stops publication without erasing charges",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_same_title_and_client_keys_isolate_inflight_revocation",
+    "function_sha256": "49db51cd0492dc63d93cb156c82d4bd36c180825a0b3c14db9054ac40ca80291",
+    "expression": "keys[0] != keys[1]",
+    "variants": 2,
+    "parameters": [
+      "0f8788a7e702008b12f7fd817afac264180c5b745b52b8193108835652709841",
+      "94a058250bb8318b6db7c41e52c563784f485d38d2ce7d2ba4c2942de1239299"
+    ]
+  },
+  {
+    "scenario": "AC20-18",
+    "revision": "395abb48069c29d19d02e059c9ec83ab52c41c078160154f5b29bd05179bb03c",
+    "contract": "C20-07",
+    "observer": "Server isolates late response and stops publication without erasing charges",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_same_title_and_client_keys_isolate_inflight_revocation",
+    "function_sha256": "49db51cd0492dc63d93cb156c82d4bd36c180825a0b3c14db9054ac40ca80291",
+    "expression": "secrets_by_owner[1 - i] not in found.text",
+    "variants": 2,
+    "parameters": [
+      "0f8788a7e702008b12f7fd817afac264180c5b745b52b8193108835652709841",
+      "94a058250bb8318b6db7c41e52c563784f485d38d2ce7d2ba4c2942de1239299"
+    ]
+  },
+  {
+    "scenario": "AC20-18",
+    "revision": "395abb48069c29d19d02e059c9ec83ab52c41c078160154f5b29bd05179bb03c",
+    "contract": "C20-07",
+    "observer": "Server isolates late response and stops publication without erasing charges",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_same_title_and_client_keys_isolate_inflight_revocation",
+    "function_sha256": "49db51cd0492dc63d93cb156c82d4bd36c180825a0b3c14db9054ac40ca80291",
+    "expression": "foreign.json() == {'items': [], 'more': False}",
+    "variants": 2,
+    "parameters": [
+      "0f8788a7e702008b12f7fd817afac264180c5b745b52b8193108835652709841",
+      "94a058250bb8318b6db7c41e52c563784f485d38d2ce7d2ba4c2942de1239299"
+    ]
+  },
+  {
+    "scenario": "AC20-18",
+    "revision": "395abb48069c29d19d02e059c9ec83ab52c41c078160154f5b29bd05179bb03c",
+    "contract": "C20-07",
+    "observer": "Server isolates late response and stops publication without erasing charges",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_same_title_and_client_keys_isolate_inflight_revocation",
+    "function_sha256": "49db51cd0492dc63d93cb156c82d4bd36c180825a0b3c14db9054ac40ca80291",
+    "expression": "str(keys[1 - i]) not in found.text",
+    "variants": 2,
+    "parameters": [
+      "0f8788a7e702008b12f7fd817afac264180c5b745b52b8193108835652709841",
+      "94a058250bb8318b6db7c41e52c563784f485d38d2ce7d2ba4c2942de1239299"
+    ]
+  },
+  {
+    "scenario": "AC20-18",
+    "revision": "395abb48069c29d19d02e059c9ec83ab52c41c078160154f5b29bd05179bb03c",
+    "contract": "C20-07",
+    "observer": "Server isolates late response and stops publication without erasing charges",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_same_title_and_client_keys_isolate_inflight_revocation",
+    "function_sha256": "49db51cd0492dc63d93cb156c82d4bd36c180825a0b3c14db9054ac40ca80291",
+    "expression": "row.answer == (None if withdraw_own else late)",
+    "variants": 2,
+    "parameters": [
+      "0f8788a7e702008b12f7fd817afac264180c5b745b52b8193108835652709841",
+      "94a058250bb8318b6db7c41e52c563784f485d38d2ce7d2ba4c2942de1239299"
+    ]
+  },
+  {
+    "scenario": "AC20-18",
+    "revision": "395abb48069c29d19d02e059c9ec83ab52c41c078160154f5b29bd05179bb03c",
+    "contract": "C20-07",
+    "observer": "Server isolates late response and stops publication without erasing charges",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_same_title_and_client_keys_isolate_inflight_revocation",
+    "function_sha256": "49db51cd0492dc63d93cb156c82d4bd36c180825a0b3c14db9054ac40ca80291",
+    "expression": "row.status == ('stopped' if withdraw_own else 'completed')",
+    "variants": 2,
+    "parameters": [
+      "0f8788a7e702008b12f7fd817afac264180c5b745b52b8193108835652709841",
+      "94a058250bb8318b6db7c41e52c563784f485d38d2ce7d2ba4c2942de1239299"
+    ]
+  },
+  {
+    "scenario": "AC20-18",
+    "revision": "395abb48069c29d19d02e059c9ec83ab52c41c078160154f5b29bd05179bb03c",
+    "contract": "C20-07",
+    "observer": "Server isolates late response and stops publication without erasing charges",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_same_title_and_client_keys_isolate_inflight_revocation",
+    "function_sha256": "49db51cd0492dc63d93cb156c82d4bd36c180825a0b3c14db9054ac40ca80291",
+    "expression": "entry.charge == row.charge > 0",
+    "variants": 2,
+    "parameters": [
+      "0f8788a7e702008b12f7fd817afac264180c5b745b52b8193108835652709841",
+      "94a058250bb8318b6db7c41e52c563784f485d38d2ce7d2ba4c2942de1239299"
+    ]
+  },
+  {
+    "scenario": "AC20-18",
+    "revision": "395abb48069c29d19d02e059c9ec83ab52c41c078160154f5b29bd05179bb03c",
+    "contract": "C20-07",
+    "observer": "Server isolates late response and stops publication without erasing charges",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_same_title_and_client_keys_isolate_inflight_revocation",
+    "function_sha256": "49db51cd0492dc63d93cb156c82d4bd36c180825a0b3c14db9054ac40ca80291",
+    "expression": "entry.outcome == 'completed'",
+    "variants": 2,
+    "parameters": [
+      "0f8788a7e702008b12f7fd817afac264180c5b745b52b8193108835652709841",
+      "94a058250bb8318b6db7c41e52c563784f485d38d2ce7d2ba4c2942de1239299"
+    ]
+  },
+  {
+    "scenario": "AC20-18",
+    "revision": "395abb48069c29d19d02e059c9ec83ab52c41c078160154f5b29bd05179bb03c",
+    "contract": "C20-07",
+    "observer": "Server isolates late response and stops publication without erasing charges",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_same_title_and_client_keys_isolate_inflight_revocation",
+    "function_sha256": "49db51cd0492dc63d93cb156c82d4bd36c180825a0b3c14db9054ac40ca80291",
+    "expression": "denied.status_code == 403",
+    "variants": 2,
+    "parameters": [
+      "0f8788a7e702008b12f7fd817afac264180c5b745b52b8193108835652709841",
+      "94a058250bb8318b6db7c41e52c563784f485d38d2ce7d2ba4c2942de1239299"
+    ]
+  },
+  {
+    "scenario": "AC20-18",
+    "revision": "395abb48069c29d19d02e059c9ec83ab52c41c078160154f5b29bd05179bb03c",
+    "contract": "C20-07",
+    "observer": "Server isolates late response and stops publication without erasing charges",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_same_title_and_client_keys_isolate_inflight_revocation",
+    "function_sha256": "49db51cd0492dc63d93cb156c82d4bd36c180825a0b3c14db9054ac40ca80291",
+    "expression": "denied.headers['cache-control'] == 'no-store'",
+    "variants": 2,
+    "parameters": [
+      "0f8788a7e702008b12f7fd817afac264180c5b745b52b8193108835652709841",
+      "94a058250bb8318b6db7c41e52c563784f485d38d2ce7d2ba4c2942de1239299"
+    ]
+  },
+  {
+    "scenario": "AC20-18",
+    "revision": "395abb48069c29d19d02e059c9ec83ab52c41c078160154f5b29bd05179bb03c",
+    "contract": "C20-07",
+    "observer": "Server isolates late response and stops publication without erasing charges",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_same_title_and_client_keys_isolate_inflight_revocation",
+    "function_sha256": "49db51cd0492dc63d93cb156c82d4bd36c180825a0b3c14db9054ac40ca80291",
+    "expression": "all((x not in denied.text for x in (*secrets_by_owner, title, late)))",
+    "variants": 2,
+    "parameters": [
+      "0f8788a7e702008b12f7fd817afac264180c5b745b52b8193108835652709841",
+      "94a058250bb8318b6db7c41e52c563784f485d38d2ce7d2ba4c2942de1239299"
+    ]
+  },
+  {
+    "scenario": "AC20-18",
+    "revision": "395abb48069c29d19d02e059c9ec83ab52c41c078160154f5b29bd05179bb03c",
+    "contract": "C20-07",
+    "observer": "Server isolates late response and stops publication without erasing charges",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_same_title_and_client_keys_isolate_inflight_revocation",
+    "function_sha256": "49db51cd0492dc63d93cb156c82d4bd36c180825a0b3c14db9054ac40ca80291",
+    "expression": "(late in read.text) is not withdraw_own",
+    "variants": 2,
+    "parameters": [
+      "0f8788a7e702008b12f7fd817afac264180c5b745b52b8193108835652709841",
+      "94a058250bb8318b6db7c41e52c563784f485d38d2ce7d2ba4c2942de1239299"
+    ]
+  },
+  {
+    "scenario": "AC20-18",
+    "revision": "395abb48069c29d19d02e059c9ec83ab52c41c078160154f5b29bd05179bb03c",
+    "contract": "C20-07",
+    "observer": "Server isolates late response and stops publication without erasing charges",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_same_title_and_client_keys_isolate_inflight_revocation",
+    "function_sha256": "49db51cd0492dc63d93cb156c82d4bd36c180825a0b3c14db9054ac40ca80291",
+    "expression": "secrets_by_owner[1] not in read.text",
+    "variants": 2,
+    "parameters": [
+      "0f8788a7e702008b12f7fd817afac264180c5b745b52b8193108835652709841",
+      "94a058250bb8318b6db7c41e52c563784f485d38d2ce7d2ba4c2942de1239299"
+    ]
+  },
+  {
+    "scenario": "AC20-19",
+    "revision": "48494f2388c67269662667d519095e246741f3641d61e3c7a7ef60ee54f3cd67",
+    "contract": "C20-07",
+    "observer": "Reflected remote error stays out of responses telemetry and traces",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_http_scope_and_telemetry_at_success_refusal_and_failure",
+    "function_sha256": "b96c1990e54d82b9511a5bdb6cce33d99e5b290c7d5c8e0e039bc240782629d6",
+    "expression": "sent.status_code == 200",
+    "variants": 1,
+    "parameters": [
+      "f24043828f8bc3e28cfa922a1f1258e0b66d64f2bf011b20723595aaac061819"
+    ]
+  },
+  {
+    "scenario": "AC20-19",
+    "revision": "48494f2388c67269662667d519095e246741f3641d61e3c7a7ef60ee54f3cd67",
+    "contract": "C20-07",
+    "observer": "Reflected remote error stays out of responses telemetry and traces",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_http_scope_and_telemetry_at_success_refusal_and_failure",
+    "function_sha256": "b96c1990e54d82b9511a5bdb6cce33d99e5b290c7d5c8e0e039bc240782629d6",
+    "expression": "marker not in sent.text",
+    "variants": 1,
+    "parameters": [
+      "f24043828f8bc3e28cfa922a1f1258e0b66d64f2bf011b20723595aaac061819"
+    ]
+  },
+  {
+    "scenario": "AC20-19",
+    "revision": "48494f2388c67269662667d519095e246741f3641d61e3c7a7ef60ee54f3cd67",
+    "contract": "C20-07",
+    "observer": "Reflected remote error stays out of responses telemetry and traces",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_http_scope_and_telemetry_at_success_refusal_and_failure",
+    "function_sha256": "b96c1990e54d82b9511a5bdb6cce33d99e5b290c7d5c8e0e039bc240782629d6",
+    "expression": "requests == [True]",
+    "variants": 1,
+    "parameters": [
+      "f24043828f8bc3e28cfa922a1f1258e0b66d64f2bf011b20723595aaac061819"
+    ]
+  },
+  {
+    "scenario": "AC20-19",
+    "revision": "48494f2388c67269662667d519095e246741f3641d61e3c7a7ef60ee54f3cd67",
+    "contract": "C20-07",
+    "observer": "Reflected remote error stays out of responses telemetry and traces",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_http_scope_and_telemetry_at_success_refusal_and_failure",
+    "function_sha256": "b96c1990e54d82b9511a5bdb6cce33d99e5b290c7d5c8e0e039bc240782629d6",
+    "expression": "saved.status == 'unknown'",
+    "variants": 1,
+    "parameters": [
+      "f24043828f8bc3e28cfa922a1f1258e0b66d64f2bf011b20723595aaac061819"
+    ]
+  },
+  {
+    "scenario": "AC20-19",
+    "revision": "48494f2388c67269662667d519095e246741f3641d61e3c7a7ef60ee54f3cd67",
+    "contract": "C20-07",
+    "observer": "Reflected remote error stays out of responses telemetry and traces",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_http_scope_and_telemetry_at_success_refusal_and_failure",
+    "function_sha256": "b96c1990e54d82b9511a5bdb6cce33d99e5b290c7d5c8e0e039bc240782629d6",
+    "expression": "saved.answer is None",
+    "variants": 1,
+    "parameters": [
+      "f24043828f8bc3e28cfa922a1f1258e0b66d64f2bf011b20723595aaac061819"
+    ]
+  },
+  {
+    "scenario": "AC20-19",
+    "revision": "48494f2388c67269662667d519095e246741f3641d61e3c7a7ef60ee54f3cd67",
+    "contract": "C20-07",
+    "observer": "Reflected remote error stays out of responses telemetry and traces",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_http_scope_and_telemetry_at_success_refusal_and_failure",
+    "function_sha256": "b96c1990e54d82b9511a5bdb6cce33d99e5b290c7d5c8e0e039bc240782629d6",
+    "expression": "remote.outcome == 'unknown'",
+    "variants": 1,
+    "parameters": [
+      "f24043828f8bc3e28cfa922a1f1258e0b66d64f2bf011b20723595aaac061819"
+    ]
+  },
+  {
+    "scenario": "AC20-19",
+    "revision": "48494f2388c67269662667d519095e246741f3641d61e3c7a7ef60ee54f3cd67",
+    "contract": "C20-07",
+    "observer": "Reflected remote error stays out of responses telemetry and traces",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_http_scope_and_telemetry_at_success_refusal_and_failure",
+    "function_sha256": "b96c1990e54d82b9511a5bdb6cce33d99e5b290c7d5c8e0e039bc240782629d6",
+    "expression": "remote.charge == remote.reserved > 0",
+    "variants": 1,
+    "parameters": [
+      "f24043828f8bc3e28cfa922a1f1258e0b66d64f2bf011b20723595aaac061819"
+    ]
+  },
+  {
+    "scenario": "AC20-19",
+    "revision": "48494f2388c67269662667d519095e246741f3641d61e3c7a7ef60ee54f3cd67",
+    "contract": "C20-07",
+    "observer": "Reflected remote error stays out of responses telemetry and traces",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_http_scope_and_telemetry_at_success_refusal_and_failure",
+    "function_sha256": "b96c1990e54d82b9511a5bdb6cce33d99e5b290c7d5c8e0e039bc240782629d6",
+    "expression": "marker not in failure.text",
+    "variants": 1,
+    "parameters": [
+      "f24043828f8bc3e28cfa922a1f1258e0b66d64f2bf011b20723595aaac061819"
+    ]
+  },
+  {
+    "scenario": "AC20-19",
+    "revision": "48494f2388c67269662667d519095e246741f3641d61e3c7a7ef60ee54f3cd67",
+    "contract": "C20-07",
+    "observer": "Reflected remote error stays out of responses telemetry and traces",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_http_scope_and_telemetry_at_success_refusal_and_failure",
+    "function_sha256": "b96c1990e54d82b9511a5bdb6cce33d99e5b290c7d5c8e0e039bc240782629d6",
+    "expression": "'http.server.request.count' in output",
+    "variants": 1,
+    "parameters": [
+      "f24043828f8bc3e28cfa922a1f1258e0b66d64f2bf011b20723595aaac061819"
+    ]
+  },
+  {
+    "scenario": "AC20-19",
+    "revision": "48494f2388c67269662667d519095e246741f3641d61e3c7a7ef60ee54f3cd67",
+    "contract": "C20-07",
+    "observer": "Reflected remote error stays out of responses telemetry and traces",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_http_scope_and_telemetry_at_success_refusal_and_failure",
+    "function_sha256": "b96c1990e54d82b9511a5bdb6cce33d99e5b290c7d5c8e0e039bc240782629d6",
+    "expression": "'http.server.request.duration' in output",
+    "variants": 1,
+    "parameters": [
+      "f24043828f8bc3e28cfa922a1f1258e0b66d64f2bf011b20723595aaac061819"
+    ]
+  },
+  {
+    "scenario": "AC20-19",
+    "revision": "48494f2388c67269662667d519095e246741f3641d61e3c7a7ef60ee54f3cd67",
+    "contract": "C20-07",
+    "observer": "Reflected remote error stays out of responses telemetry and traces",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_http_scope_and_telemetry_at_success_refusal_and_failure",
+    "function_sha256": "b96c1990e54d82b9511a5bdb6cce33d99e5b290c7d5c8e0e039bc240782629d6",
+    "expression": "'chat.private_read' in output",
+    "variants": 1,
+    "parameters": [
+      "f24043828f8bc3e28cfa922a1f1258e0b66d64f2bf011b20723595aaac061819"
+    ]
+  },
+  {
+    "scenario": "AC20-19",
+    "revision": "48494f2388c67269662667d519095e246741f3641d61e3c7a7ef60ee54f3cd67",
+    "contract": "C20-07",
+    "observer": "Reflected remote error stays out of responses telemetry and traces",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_http_scope_and_telemetry_at_success_refusal_and_failure",
+    "function_sha256": "b96c1990e54d82b9511a5bdb6cce33d99e5b290c7d5c8e0e039bc240782629d6",
+    "expression": "'internal.unexpected' in output",
+    "variants": 1,
+    "parameters": [
+      "f24043828f8bc3e28cfa922a1f1258e0b66d64f2bf011b20723595aaac061819"
+    ]
+  },
+  {
+    "scenario": "AC20-19",
+    "revision": "48494f2388c67269662667d519095e246741f3641d61e3c7a7ef60ee54f3cd67",
+    "contract": "C20-07",
+    "observer": "Reflected remote error stays out of responses telemetry and traces",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_home_http_scope_and_telemetry_at_success_refusal_and_failure",
+    "function_sha256": "b96c1990e54d82b9511a5bdb6cce33d99e5b290c7d5c8e0e039bc240782629d6",
+    "expression": "private not in output",
+    "variants": 1,
+    "parameters": [
+      "f24043828f8bc3e28cfa922a1f1258e0b66d64f2bf011b20723595aaac061819"
+    ]
+  },
+  {
+    "scenario": "AC20-20",
+    "revision": "217f09793f6d6b9c0ad591ca38ab7c5a61cfb9261b04c1814f8d3f857ac1e555",
+    "contract": "C20-08",
+    "observer": "Same physical connection isolates roles scoped reads and identifiers after commit and rollback",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_pooled_runtime_rechecks_the_owner_after_commit_and_rollback",
+    "function_sha256": "3014498033bddde24f8f0d8e4ed7fa528381b289d40b0e764241f9710c49ec77",
+    "expression": "info[0] == pid",
+    "variants": 1,
+    "parameters": [
+      "296e6a33f6bce868d70d8e8528d917386cc2be8aae955b21d83114f0572c5111"
+    ]
+  },
+  {
+    "scenario": "AC20-20",
+    "revision": "217f09793f6d6b9c0ad591ca38ab7c5a61cfb9261b04c1814f8d3f857ac1e555",
+    "contract": "C20-08",
+    "observer": "Same physical connection isolates roles scoped reads and identifiers after commit and rollback",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_pooled_runtime_rechecks_the_owner_after_commit_and_rollback",
+    "function_sha256": "3014498033bddde24f8f0d8e4ed7fa528381b289d40b0e764241f9710c49ec77",
+    "expression": "info[1:3] == ('dante_runtime', 'dante_runtime')",
+    "variants": 1,
+    "parameters": [
+      "296e6a33f6bce868d70d8e8528d917386cc2be8aae955b21d83114f0572c5111"
+    ]
+  },
+  {
+    "scenario": "AC20-20",
+    "revision": "217f09793f6d6b9c0ad591ca38ab7c5a61cfb9261b04c1814f8d3f857ac1e555",
+    "contract": "C20-08",
+    "observer": "Same physical connection isolates roles scoped reads and identifiers after commit and rollback",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_pooled_runtime_rechecks_the_owner_after_commit_and_rollback",
+    "function_sha256": "3014498033bddde24f8f0d8e4ed7fa528381b289d40b0e764241f9710c49ec77",
+    "expression": "info[3].replace(' ', '') == 'pg_catalog,dante,pg_temp'",
+    "variants": 1,
+    "parameters": [
+      "296e6a33f6bce868d70d8e8528d917386cc2be8aae955b21d83114f0572c5111"
+    ]
+  },
+  {
+    "scenario": "AC20-20",
+    "revision": "217f09793f6d6b9c0ad591ca38ab7c5a61cfb9261b04c1814f8d3f857ac1e555",
+    "contract": "C20-08",
+    "observer": "Same physical connection isolates roles scoped reads and identifiers after commit and rollback",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_pooled_runtime_rechecks_the_owner_after_commit_and_rollback",
+    "function_sha256": "3014498033bddde24f8f0d8e4ed7fa528381b289d40b0e764241f9710c49ec77",
+    "expression": "info[4] is None",
+    "variants": 1,
+    "parameters": [
+      "296e6a33f6bce868d70d8e8528d917386cc2be8aae955b21d83114f0572c5111"
+    ]
+  },
+  {
+    "scenario": "AC20-20",
+    "revision": "217f09793f6d6b9c0ad591ca38ab7c5a61cfb9261b04c1814f8d3f857ac1e555",
+    "contract": "C20-08",
+    "observer": "Same physical connection isolates roles scoped reads and identifiers after commit and rollback",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_pooled_runtime_rechecks_the_owner_after_commit_and_rollback",
+    "function_sha256": "3014498033bddde24f8f0d8e4ed7fa528381b289d40b0e764241f9710c49ec77",
+    "expression": "info[5:7] == ('dante_owner', True)",
+    "variants": 1,
+    "parameters": [
+      "296e6a33f6bce868d70d8e8528d917386cc2be8aae955b21d83114f0572c5111"
+    ]
+  },
+  {
+    "scenario": "AC20-20",
+    "revision": "217f09793f6d6b9c0ad591ca38ab7c5a61cfb9261b04c1814f8d3f857ac1e555",
+    "contract": "C20-08",
+    "observer": "Same physical connection isolates roles scoped reads and identifiers after commit and rollback",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_pooled_runtime_rechecks_the_owner_after_commit_and_rollback",
+    "function_sha256": "3014498033bddde24f8f0d8e4ed7fa528381b289d40b0e764241f9710c49ec77",
+    "expression": "[setting.replace(' ', '') for setting in info[7]] == ['search_path=pg_catalog,dante,pg_temp']",
+    "variants": 1,
+    "parameters": [
+      "296e6a33f6bce868d70d8e8528d917386cc2be8aae955b21d83114f0572c5111"
+    ]
+  },
+  {
+    "scenario": "AC20-20",
+    "revision": "217f09793f6d6b9c0ad591ca38ab7c5a61cfb9261b04c1814f8d3f857ac1e555",
+    "contract": "C20-08",
+    "observer": "Same physical connection isolates roles scoped reads and identifiers after commit and rollback",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_pooled_runtime_rechecks_the_owner_after_commit_and_rollback",
+    "function_sha256": "3014498033bddde24f8f0d8e4ed7fa528381b289d40b0e764241f9710c49ec77",
+    "expression": "info[8:] == (True, False)",
+    "variants": 1,
+    "parameters": [
+      "296e6a33f6bce868d70d8e8528d917386cc2be8aae955b21d83114f0572c5111"
+    ]
+  },
+  {
+    "scenario": "AC20-20",
+    "revision": "217f09793f6d6b9c0ad591ca38ab7c5a61cfb9261b04c1814f8d3f857ac1e555",
+    "contract": "C20-08",
+    "observer": "Same physical connection isolates roles scoped reads and identifiers after commit and rollback",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_pooled_runtime_rechecks_the_owner_after_commit_and_rollback",
+    "function_sha256": "3014498033bddde24f8f0d8e4ed7fa528381b289d40b0e764241f9710c49ec77",
+    "expression": "(result is not None) == (owner is a)",
+    "variants": 1,
+    "parameters": [
+      "296e6a33f6bce868d70d8e8528d917386cc2be8aae955b21d83114f0572c5111"
+    ]
+  },
+  {
+    "scenario": "AC20-20",
+    "revision": "217f09793f6d6b9c0ad591ca38ab7c5a61cfb9261b04c1814f8d3f857ac1e555",
+    "contract": "C20-08",
+    "observer": "Same physical connection isolates roles scoped reads and identifiers after commit and rollback",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_pooled_runtime_rechecks_the_owner_after_commit_and_rollback",
+    "function_sha256": "3014498033bddde24f8f0d8e4ed7fa528381b289d40b0e764241f9710c49ec77",
+    "expression": "await db.scalar(seed, {'actor': auth.person, 'source': uuid7()}) is None",
+    "variants": 1,
+    "parameters": [
+      "296e6a33f6bce868d70d8e8528d917386cc2be8aae955b21d83114f0572c5111"
+    ]
+  },
+  {
+    "scenario": "AC20-20",
+    "revision": "217f09793f6d6b9c0ad591ca38ab7c5a61cfb9261b04c1814f8d3f857ac1e555",
+    "contract": "C20-08",
+    "observer": "Same physical connection isolates roles scoped reads and identifiers after commit and rollback",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_pooled_runtime_rechecks_the_owner_after_commit_and_rollback",
+    "function_sha256": "3014498033bddde24f8f0d8e4ed7fa528381b289d40b0e764241f9710c49ec77",
+    "expression": "[item.id for item in items.items] == [owner.chat]",
+    "variants": 1,
+    "parameters": [
+      "296e6a33f6bce868d70d8e8528d917386cc2be8aae955b21d83114f0572c5111"
+    ]
+  },
+  {
+    "scenario": "AC20-20",
+    "revision": "217f09793f6d6b9c0ad591ca38ab7c5a61cfb9261b04c1814f8d3f857ac1e555",
+    "contract": "C20-08",
+    "observer": "Same physical connection isolates roles scoped reads and identifiers after commit and rollback",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_pooled_runtime_rechecks_the_owner_after_commit_and_rollback",
+    "function_sha256": "3014498033bddde24f8f0d8e4ed7fa528381b289d40b0e764241f9710c49ec77",
+    "expression": "not (await library(db, auth.account, ChatQuery(within=client))).items",
+    "variants": 1,
+    "parameters": [
+      "296e6a33f6bce868d70d8e8528d917386cc2be8aae955b21d83114f0572c5111"
+    ]
+  },
+  {
+    "scenario": "AC20-20",
+    "revision": "217f09793f6d6b9c0ad591ca38ab7c5a61cfb9261b04c1814f8d3f857ac1e555",
+    "contract": "C20-08",
+    "observer": "Same physical connection isolates roles scoped reads and identifiers after commit and rollback",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_pooled_runtime_rechecks_the_owner_after_commit_and_rollback",
+    "function_sha256": "3014498033bddde24f8f0d8e4ed7fa528381b289d40b0e764241f9710c49ec77",
+    "expression": "missing.value.status == 404",
+    "variants": 1,
+    "parameters": [
+      "296e6a33f6bce868d70d8e8528d917386cc2be8aae955b21d83114f0572c5111"
+    ]
+  },
+  {
+    "scenario": "AC20-20",
+    "revision": "217f09793f6d6b9c0ad591ca38ab7c5a61cfb9261b04c1814f8d3f857ac1e555",
+    "contract": "C20-08",
+    "observer": "Same physical connection isolates roles scoped reads and identifiers after commit and rollback",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_pooled_runtime_rechecks_the_owner_after_commit_and_rollback",
+    "function_sha256": "3014498033bddde24f8f0d8e4ed7fa528381b289d40b0e764241f9710c49ec77",
+    "expression": "job is None",
+    "variants": 1,
+    "parameters": [
+      "296e6a33f6bce868d70d8e8528d917386cc2be8aae955b21d83114f0572c5111"
+    ]
+  },
+  {
+    "scenario": "AC20-20",
+    "revision": "217f09793f6d6b9c0ad591ca38ab7c5a61cfb9261b04c1814f8d3f857ac1e555",
+    "contract": "C20-08",
+    "observer": "Same physical connection isolates roles scoped reads and identifiers after commit and rollback",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_pooled_runtime_rechecks_the_owner_after_commit_and_rollback",
+    "function_sha256": "3014498033bddde24f8f0d8e4ed7fa528381b289d40b0e764241f9710c49ec77",
+    "expression": "accepted.turn is not None",
+    "variants": 1,
+    "parameters": [
+      "296e6a33f6bce868d70d8e8528d917386cc2be8aae955b21d83114f0572c5111"
+    ]
+  },
+  {
+    "scenario": "AC20-20",
+    "revision": "217f09793f6d6b9c0ad591ca38ab7c5a61cfb9261b04c1814f8d3f857ac1e555",
+    "contract": "C20-08",
+    "observer": "Same physical connection isolates roles scoped reads and identifiers after commit and rollback",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_pooled_runtime_rechecks_the_owner_after_commit_and_rollback",
+    "function_sha256": "3014498033bddde24f8f0d8e4ed7fa528381b289d40b0e764241f9710c49ec77",
+    "expression": "accepted.turn != a.origin.turn",
+    "variants": 1,
+    "parameters": [
+      "296e6a33f6bce868d70d8e8528d917386cc2be8aae955b21d83114f0572c5111"
+    ]
+  },
+  {
+    "scenario": "AC20-20",
+    "revision": "217f09793f6d6b9c0ad591ca38ab7c5a61cfb9261b04c1814f8d3f857ac1e555",
+    "contract": "C20-08",
+    "observer": "Same physical connection isolates roles scoped reads and identifiers after commit and rollback",
+    "path": "apps/backend/tests/integration/database/test_adaptation_sources.py",
+    "function": "test_pooled_runtime_rechecks_the_owner_after_commit_and_rollback",
+    "function_sha256": "3014498033bddde24f8f0d8e4ed7fa528381b289d40b0e764241f9710c49ec77",
+    "expression": "page.head == expected",
+    "variants": 1,
+    "parameters": [
+      "296e6a33f6bce868d70d8e8528d917386cc2be8aae955b21d83114f0572c5111"
+    ]
+  }
+]

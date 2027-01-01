@@ -1028,10 +1028,14 @@ def test_turn_catalogs_trace_each_decision_without_borrowing_another_variant() -
 
     cases = analyse(*load_sources())
     selectors: dict[str, tuple[str, ...]] = {}
-    groups = ix.inventories(("AC06", "AC07", "AC08"), selectors=selectors)
+    sizes = {"AC06": 16, "AC07": 16, "AC08": 40, "AC20": 20}
+    groups = ix.inventories(tuple(sizes), selectors=selectors)
+    assert selectors[
+        "apps/backend/tests/integration/database/test_home_chat.py::test_calendar_edits_verify_every_receipt"
+    ] == ("month",)
     for prefix, witnesses in groups.items():
         required = {c.identity for c in cases.values() if c.identity.startswith(prefix + "-")}
-        assert len(required) == (40 if prefix == "AC08" else 16)
+        assert len(required) == sizes[prefix]
         assert {(w.link.scenario, w.link.contract) for w in witnesses} == {
             (case, contract) for case in required for contract in cases[case].contracts
         }

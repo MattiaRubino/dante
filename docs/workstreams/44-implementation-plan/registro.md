@@ -6138,6 +6138,10 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 
 **Prima di AC08 su `577135381`.** Per i 40 casi di [continuità](../../architecture/ai/43-low-level-design/08-accettazione.md) verificare identità, ordine esposto, restrizioni per ramo, scelta non ricostruibile, disponibilità aggiornata, riduzione con vincoli obbligatori, ritiro e ripristino delle fonti. Controllare separatamente tutte le coppie scenario e contratto. Usare le prove dei proprietari, inclusa la persistenza reale isolata. La prova della ricevuta di visualizzazione è lato servizio, non una nuova misura del browser.
 
+**Primo tentativo AC08 su `03e7a1737`.** 80 PASS e 1 FAIL in 247,73 s (`temp/batch-08-03e7a1737.log`). Una lettura della prima variante di presentazione ha restituito HTTP 403 anziché 200. Le tre varianti rieseguite sulla stessa revisione sono passate in 31,37 s (`temp/regia-recheck-03e7a1737.log`). Causa non accertata. Escludere l’intero rapporto. Per AC08-13/14 la funzione di calendario aveva inoltre 31 varianti estranee al ramo mensile. Limitare il selettore a `month`, conservare le tre varianti della presentazione e ripetere il gruppo senza cambiare la politica di accesso.
+
+**Prima di AC20.** Verificare [i 20 scenari di accesso](../../architecture/ai/43-low-level-design/19-22-accettazione.md) con i proprietari dei controlli, PostgreSQL isolato, HTTP in processo e adattatori locali. Osservare sia i rami che ammettono l’operazione sia gli arresti, il risultato privato minimo, la consegna incerta, le risposte ritardate e la distinzione tra lettura e arresto. Per AC20-18 distinguere la nuova prova del servizio dalle [prove precedenti del client](#isolamento-sessioni).
+
 <a id="riscontri-decisioni"></a>
 
 ### Tappa 5 · Asserzioni sulle decisioni e sui loro effetti
