@@ -12,7 +12,7 @@ import httpx2
 import psycopg
 import pytest
 from sqlalchemy import select
-from tests.integration.database.watch_support import Scenario
+from tests.integration.database.watch_support import Scenario, continuous_read_clock
 from tests.integration.database.watch_support import scene as scene
 from tooling.ai_lab.dispatch import strategy
 from tooling.ai_lab.routes import candidate, tariff
@@ -4479,6 +4479,7 @@ async def test_home_presentation_proves_one_surface_without_approving_or_reading
     from dante.platform.config.settings import Environment
     from dante.platform.http.problem import install_problem_handlers
 
+    continuous_read_clock(monkeypatch)
     runtime = create_database_runtime(migrated_database.runtime_settings())
     service = DanteContextService(runtime.session_factory)
     owner, other = [
@@ -7850,3 +7851,41 @@ async def test_resource_loss_keeps_stop_and_withdrawal_without_dispatch(
         assert (row.status, row.question, row.answer, row.charge) == ("deleted", "", None, 0)
         assert not await attempts(db, row)
         assert await db.scalar(select(Turn).where(Turn.request_ref == fresh.request)) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("delta_us", [-141090, -1, 0, 141090])
+async def test_joint_private_read_rechecks_time_at_publication(
+    scene: Scenario, delta_us: int
+) -> None:
+    from unittest.mock import patch
+
+    from dante.modules.chat import access
+    from dante.modules.intelligence.application.private_read import ReadOperation
+
+    start = datetime.now(UTC)
+    finish = start + timedelta(microseconds=delta_us)
+    used = False
+
+    async def read() -> None:
+        nonlocal used
+        async with (
+            scene.factory.begin() as db,
+            access.private_read(
+                db, scene.ctx, 3600, uuid7(), ReadOperation.HISTORY, also=(ReadOperation.DAY,)
+            ) as decision,
+        ):
+            assert decision.evaluated_at == start
+            used = True
+
+    with patch.object(access, "datetime", wraps=datetime) as clock:
+        clock.now.side_effect = [start, finish]
+        if delta_us < 0:
+            with pytest.raises(ProblemError) as denied:
+                await read()
+            assert denied.value.status == 403
+            assert denied.value.code == "chat.session"
+        else:
+            await read()
+        assert used
+        assert clock.now.call_count == 2

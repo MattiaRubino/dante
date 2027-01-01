@@ -12,7 +12,7 @@ from uuid import UUID, uuid7
 import pytest
 from sqlalchemy import event as orm_event
 from sqlalchemy import select
-from tests.integration.database.watch_support import BASE, Scenario
+from tests.integration.database.watch_support import BASE, Scenario, continuous_read_clock
 from tests.integration.database.watch_support import scene as scene
 
 from dante.modules.chat import protected_intake as intake
@@ -1541,6 +1541,7 @@ async def test_isolation_summary_pause_single_exclusion_and_preference_pause_do_
 
     from dante.modules.memory import health_constraints as policy
 
+    continuous_read_clock(monkeypatch)
     s = scene
     second = await _second_session(s)
     keys = store.Keys(token_bytes(32), token_bytes(32))

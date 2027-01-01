@@ -96,6 +96,21 @@ class Scenario:
         return Observation("WINDOW", self.at, SPEC.starts, SPEC.starts + 45 * MIN)
 
 
+def continuous_read_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Share elapsed UTC across the three private read boundaries in a stable-clock scene."""
+    anchor = datetime.now(UTC).timestamp()
+    started = monotonic()
+
+    class ReadClock(datetime):
+        @classmethod
+        @override
+        def now(cls, tz: tzinfo | None = None) -> Self:
+            return cls.fromtimestamp(anchor + (monotonic() - started), tz)
+
+    monkeypatch.setattr(access, "datetime", ReadClock)
+    monkeypatch.setattr(temporal_gateway, "datetime", ReadClock)
+
+
 @pytest_asyncio.fixture
 async def scene(migrated_database: Any, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Scenario]:
     """Only clock and the future Temporal and independent authority ports are synthetic."""
@@ -176,20 +191,9 @@ async def owner_scene(
         else:
             # Bootstrap a positive chat receipt inside this session. Keep the
             # scenario's own clocks and all revocation tests independent.
-            anchor = datetime.now(UTC).timestamp()
-            started = monotonic()
-
-            class BootstrapClock(datetime):
-                @classmethod
-                @override
-                def now(cls, tz: tzinfo | None = None) -> Self:
-                    return cls.fromtimestamp(anchor + (monotonic() - started), tz)
-
             async with factory.begin() as db:
                 with monkeypatch.context() as clock:
-                    # Use the same timeline at grant, use and publication on the empty day.
-                    clock.setattr(access, "datetime", BootstrapClock)
-                    clock.setattr(temporal_gateway, "datetime", BootstrapClock)
+                    continuous_read_clock(clock)
                     receipt, job = await admit(db, actor, q, 3600, identity=ctx)
                 assert job is None
                 assert receipt.turn

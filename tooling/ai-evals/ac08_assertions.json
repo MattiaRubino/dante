@@ -12,7 +12,7 @@
       "observer": "Referenced display and original selection across weekdays",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "'Corso musica' not in answer",
       "variants": 3,
       "parameters": [
@@ -28,7 +28,7 @@
       "observer": "Referenced display and original selection across weekdays",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "'15:00' in answer",
       "variants": 3,
       "parameters": [
@@ -44,7 +44,7 @@
       "observer": "Referenced display and original selection across weekdays",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "'Nessuna prenotazione' in answer",
       "variants": 3,
       "parameters": [
@@ -60,7 +60,7 @@
       "observer": "Referenced display and original selection across weekdays",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "expected_text in selected_answer",
       "variants": 3,
       "parameters": [
@@ -151,7 +151,7 @@
       "observer": "Ambiguity persists across views",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "'A quale elenco' in ambiguous['turns'][-1]['answer']",
       "variants": 3,
       "parameters": [
@@ -167,7 +167,7 @@
       "observer": "Ambiguity persists across views",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "duplicate.status_code == 409",
       "variants": 3,
       "parameters": [
@@ -239,7 +239,7 @@
       "observer": "Browser without a matching display receipt",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "'verificare l’ordine' in unproven['turns'][-1]['answer']",
       "variants": 3,
       "parameters": [
@@ -367,7 +367,7 @@
       "observer": "Deleted source never replaced with a namesake",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "'non risulta più' in retired['turns'][-1]['answer']",
       "variants": 3,
       "parameters": [
@@ -383,7 +383,7 @@
       "observer": "Deleted source never replaced with a namesake",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "'sostitutivo' not in retired['turns'][-1]['answer']",
       "variants": 3,
       "parameters": [
@@ -455,7 +455,7 @@
       "observer": "Instance cannot alter fixed duration",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "'60 minuti' in duration['turns'][-1]['answer']",
       "variants": 3,
       "parameters": [
@@ -471,7 +471,7 @@
       "observer": "Instance cannot alter fixed duration",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "'45 minuti' in duration['turns'][-1]['answer']",
       "variants": 3,
       "parameters": [
@@ -487,7 +487,7 @@
       "observer": "Prior context remains unchanged",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "result.json()['timeline_changed'] == changed",
       "variants": 3,
       "parameters": [
@@ -503,7 +503,7 @@
       "observer": "Prior context remains unchanged",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "after_work['turns'][-1]['answer'] == before_work['turns'][-1]['answer']",
       "variants": 3,
       "parameters": [
@@ -519,7 +519,7 @@
       "observer": "Sibling projection not part of active branch",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "not sibling.json()['timeline_changed']",
       "variants": 3,
       "parameters": [
@@ -535,7 +535,7 @@
       "observer": "Sibling projection not part of active branch",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "sibling_view['turn'] == head",
       "variants": 3,
       "parameters": [
@@ -551,7 +551,7 @@
       "observer": "Sibling projection not part of active branch",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "sibling_view['turn'] not in [row['id'] for row in response['turns']]",
       "variants": 3,
       "parameters": [
@@ -567,7 +567,7 @@
       "observer": "Current branch resolution",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "(await client.post('presented', json=sibling_view, headers=phone)).status_code == 204",
       "variants": 3,
       "parameters": [
@@ -583,7 +583,7 @@
       "observer": "Current branch resolution",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "not resumed.json()['timeline_changed']",
       "variants": 3,
       "parameters": [
@@ -599,7 +599,7 @@
       "observer": "Current branch resolution",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "response['head'] == head",
       "variants": 3,
       "parameters": [
@@ -615,7 +615,7 @@
       "observer": "Cross branch citation denied",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "forbidden.status_code == 409",
       "variants": 3,
       "parameters": [
@@ -631,7 +631,7 @@
       "observer": "Cross branch citation denied",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "sibling_view['turn'] not in [row['id'] for row in response['turns']]",
       "variants": 3,
       "parameters": [
@@ -1030,7 +1030,7 @@
       "observer": "Indirect selection from current timeline",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "'16:00' in indirect['turns'][-1]['answer']",
       "variants": 3,
       "parameters": [
@@ -1102,7 +1102,7 @@
       "observer": "Preference and price remain distinct",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "'preferenza salvata' not in neutral_answer",
       "variants": 3,
       "parameters": [
@@ -1118,7 +1118,7 @@
       "observer": "Preference and price remain distinct",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "neutral_answer.index('Laboratorio pittura') < neutral_answer.index('Corso musica')",
       "variants": 3,
       "parameters": [
@@ -1134,7 +1134,7 @@
       "observer": "Preference and price remain distinct",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "'Quanto costano' in offered['turns'][-1]['answer']",
       "variants": 3,
       "parameters": [
@@ -1150,7 +1150,7 @@
       "observer": "Preference and price remain distinct",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "'mattina' in offered['turns'][-1]['answer']",
       "variants": 3,
       "parameters": [
@@ -1166,7 +1166,7 @@
       "observer": "Preference and price remain distinct",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "'corso 1 costa 15.10 EUR in meno' in answer",
       "variants": 3,
       "parameters": [
@@ -1182,7 +1182,7 @@
       "observer": "Preference and price remain distinct",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "answer.index('Laboratorio pittura') < answer.index('19.90 EUR') < answer.index('Corso musica') < answer.index('35.00 EUR')",
       "variants": 3,
       "parameters": [
@@ -1198,7 +1198,7 @@
       "observer": "Preference and price remain distinct",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "'mattina' in answer",
       "variants": 3,
       "parameters": [
@@ -1214,7 +1214,7 @@
       "observer": "Preference and price remain distinct",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "'19.90' not in decline['turns'][-1]['answer']",
       "variants": 3,
       "parameters": [
@@ -1454,7 +1454,7 @@
       "observer": "Civil date remains unresolved",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "'fuso' in dst['turns'][-1]['answer']",
       "variants": 3,
       "parameters": [
@@ -1470,7 +1470,7 @@
       "observer": "Civil date remains unresolved",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "'presentation' not in dst",
       "variants": 3,
       "parameters": [
@@ -1486,7 +1486,7 @@
       "observer": "Civil date remains unresolved",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "'data' in question['turns'][-1]['answer']",
       "variants": 3,
       "parameters": [
@@ -1502,7 +1502,7 @@
       "observer": "Ambiguous weekly reference",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "'A quale elenco' in ambiguous['turns'][-1]['answer']",
       "variants": 3,
       "parameters": [
@@ -1729,7 +1729,7 @@
       "observer": "Recheck on inserted occupancy",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "'sovrapposizione' in answer",
       "variants": 3,
       "parameters": [
@@ -1745,7 +1745,7 @@
       "observer": "Recheck on inserted occupancy",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "'Impegno sopraggiunto' not in answer",
       "variants": 3,
       "parameters": [
@@ -1761,7 +1761,7 @@
       "observer": "Recheck on inserted occupancy",
       "path": "apps/backend/tests/integration/database/test_home_chat.py",
       "function": "test_home_presentation_proves_one_surface_without_approving_or_reading",
-      "function_sha256": "015006dec04b1494f96d261a10d468529cee1fdbc81b7fab94c6bde194c06ceb",
+      "function_sha256": "86c3c067a7e7308a3dcda537d6451c91b754329fb24f593075fd8923b83366c6",
       "expression": "'45 minuti' in duration['turns'][-1]['answer']",
       "variants": 3,
       "parameters": [

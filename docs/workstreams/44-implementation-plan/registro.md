@@ -6150,6 +6150,10 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 
 **Prima del riepilogo G30.** Aggiungere al laboratorio un conteggio statico riproducibile su tutti i cataloghi. Rifiutare omissioni anche di un catalogo intero. Distinguere le coppie normative, i collegamenti agli osservatori, i parametri e i punti di asserzione condivisi. Non avviare esecuzioni o attribuire esiti alle dichiarazioni dell’indice.
 
+**Secondo gruppo AC09–10 su `e2507a0d6`.** 112 PASS e 1 FAIL in 302,39 s (`temp/batch-09-e2507a0d6.log`). AC09-39 passa. In AC09-38 HTTP 403 `chat.session` nel controllo di pubblicazione di `private_read`. Esclusi entrambi i rapporti. Una misura indipendente in WSL con Python del backend ha confrontato campioni di `time.time_ns()` ogni 2 ms per 125 secondi misurati da `time.monotonic_ns()`. Rilevati quattro salti all’indietro di 136,9, 130,1, 141,1 e 139,4 ms. Questo non prova la causa dei due 403.
+
+**Prima della ripetizione.** Per le sole prove di presentazione AC08 e di esclusione AC09-38 condividere l’orologio già usato all’avvio della scena fra concessione, uso e pubblicazione. Provare autonomamente su PostgreSQL la regressione fra accesso e pubblicazione per cronologia e giornata, con esito 403 obbligatorio per un arretramento e pubblicazione ammessa a parità di istante o in avanti. Lasciare intatti codice applicativo, sessioni, scadenze, politiche e permessi. Ripetere tutti i cataloghi modificati.
+
 <a id="riscontri-decisioni"></a>
 
 ### Tappa 5 · Asserzioni sulle decisioni e sui loro effetti

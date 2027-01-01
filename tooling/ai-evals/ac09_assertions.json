@@ -3786,7 +3786,7 @@
       "observer": "Exclude before lookup",
       "path": "apps/backend/tests/integration/database/test_personal_memory.py",
       "function": "test_isolation_summary_pause_single_exclusion_and_preference_pause_do_not_merge",
-      "function_sha256": "f40c8eaf22c8fc60268850c1510c2b650cc3913d0cc93e72a30f9bf6f1f95c0c",
+      "function_sha256": "690254a2318c97461fb797fe2f61a98a778745c4ed77affcdcd3acc9509eafa3",
       "expression": "'Inglese' in excluded",
       "variants": 1,
       "parameters": [
@@ -3800,7 +3800,7 @@
       "observer": "Exclude before lookup",
       "path": "apps/backend/tests/integration/database/test_personal_memory.py",
       "function": "test_isolation_summary_pause_single_exclusion_and_preference_pause_do_not_merge",
-      "function_sha256": "f40c8eaf22c8fc60268850c1510c2b650cc3913d0cc93e72a30f9bf6f1f95c0c",
+      "function_sha256": "690254a2318c97461fb797fe2f61a98a778745c4ed77affcdcd3acc9509eafa3",
       "expression": "'45 min' not in excluded",
       "variants": 1,
       "parameters": [
@@ -3814,7 +3814,7 @@
       "observer": "Single response exclusion leaves revision unchanged",
       "path": "apps/backend/tests/integration/database/test_personal_memory.py",
       "function": "test_isolation_summary_pause_single_exclusion_and_preference_pause_do_not_merge",
-      "function_sha256": "f40c8eaf22c8fc60268850c1510c2b650cc3913d0cc93e72a30f9bf6f1f95c0c",
+      "function_sha256": "690254a2318c97461fb797fe2f61a98a778745c4ed77affcdcd3acc9509eafa3",
       "expression": "(await view(second)).revision == before.revision",
       "variants": 1,
       "parameters": [
