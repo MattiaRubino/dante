@@ -30,7 +30,16 @@ from dante.modules.watches.authority import WorkError
 from dante.modules.watches.resumption import check_clocks
 from dante.platform.database.mappings.chat import ChatConversationRow
 from dante.platform.database.mappings.plan_move import PlanMoveReceiptRow
+from dante.platform.recovery.cutover import (
+    Barrier,
+    Boundary,
+    Cutover,
+    Exclusion,
+    Promotion,
+    Transition,
+)
 from dante.platform.recovery.incident import Timeline, measure
+from dante.platform.recovery.reopening import REQUIRED, Decision, Opening, Phase, Release, Target
 from dante.platform.recovery.restore_catalog import ACCESS_QUERY, CATALOG_QUERY, RECOVERY_EVIDENCE
 from dante.platform.recovery.restore_manifest import (
     Backup,
@@ -518,3 +527,283 @@ async def test_recovery_requires_independent_role_evidence_with_unchanged_object
                 )
                 assert evidence() == (catalog, access)
             assert evidence() == (catalog, access)
+
+
+# No network listener, no streaming from the former writer and no copy of
+# client access rules in force. Test-only role names are validated below.
+_STANDBY = """
+umask 077
+data=$(mktemp -d /tmp/cutover.XXXXXXXX)
+pg_basebackup -U postgres -D "$data" -X stream -c fast
+pg_verifybackup "$data" >&2
+touch "$data/standby.signal"
+printf '%s\\n' 'local all postgres peer' 'local all all reject' > "$data/pg_hba.conf"
+cat >> "$data/postgresql.auto.conf" <<CONFIG
+listen_addresses = ''
+unix_socket_directories = '$data'
+archive_mode = off
+hot_standby = on
+shared_preload_libraries = 'pg_stat_statements'
+CONFIG
+pg_ctl -D "$data" -l "$data/server.log" -w start >&2
+echo "$data"
+"""
+
+_STANDBY_STATE = """
+data=$1
+db=$2
+role=$3
+if psql -X -w -U "$role" -h "$data" -d "$db" -c 'SELECT 1' > /dev/null 2>"$data/check.log"; then
+    exit 1
+fi
+grep -Fq 'pg_hba.conf rejects connection' "$data/check.log"
+psql -X -U postgres -h "$data" -d "$db" -qAt -v ON_ERROR_STOP=1 <<'SQL'
+SELECT pg_is_in_recovery(),current_setting('listen_addresses')='',
+       NOT EXISTS (SELECT FROM pg_stat_activity WHERE backend_type='client backend' AND pid<>pg_backend_pid()),
+       (SELECT string_agg(marker,',' ORDER BY marker) FROM cutover_rehearsal.probe);
+SQL
+"""
+
+_PROMOTE = """
+pg_ctl -D "$1" -w promote >&2
+psql -X -U postgres -h "$1" -d "$2" -qAt -v ON_ERROR_STOP=1 -c 'SELECT pg_is_in_recovery()'
+"""
+
+
+async def _deliver(
+    reader: asyncio.StreamReader, writer: asyncio.StreamWriter, marker: bytes
+) -> bool:
+    writer.write(marker)
+    await writer.drain()
+    return await asyncio.wait_for(reader.readexactly(1), 5) == b"+"
+
+
+async def test_surviving_writer_cannot_commit_or_deliver_after_physical_promotion(
+    migrated_database: Any,
+) -> None:
+    """A surviving client has both an in-flight write and an established connection."""
+    import secrets
+
+    import psycopg
+    from psycopg import sql
+
+    db = migrated_database
+    cluster = db.cluster
+    assert cluster.host == "127.0.0.1"
+    assert re.fullmatch(r"dante-pytest-[0-9a-f]{12}", cluster.container_name)
+    assert re.fullmatch(r"dante_test_[0-9a-f]{16}", db.name)
+    principal = "cutover_" + uuid7().hex
+    role = sql.Identifier(principal)
+    credentials = db.connection_kwargs(principal, secrets.token_urlsafe(32))
+    with psycopg.connect(
+        **db.connection_kwargs(cluster.admin_user, cluster.admin_password), autocommit=True
+    ) as admin:
+        admin.execute(
+            sql.SQL("CREATE ROLE {} LOGIN PASSWORD {}").format(
+                role, sql.Literal(credentials["password"])
+            )
+        )
+        try:
+            admin.execute(
+                sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(sql.Identifier(db.name), role)
+            )
+            admin.execute("CREATE SCHEMA cutover_rehearsal")
+            admin.execute(sql.SQL("GRANT USAGE ON SCHEMA cutover_rehearsal TO {}").format(role))
+            admin.execute("CREATE TABLE cutover_rehearsal.probe(marker text PRIMARY KEY)")
+            admin.execute(sql.SQL("GRANT INSERT ON cutover_rehearsal.probe TO {}").format(role))
+            with psycopg.connect(**credentials, autocommit=True) as previous:
+                previous.execute("INSERT INTO cutover_rehearsal.probe VALUES ('before')")
+                data = await asyncio.to_thread(_inside, cluster.container_name, _STANDBY)
+                assert re.fullmatch(r"/tmp/cutover\.[A-Za-z0-9]{8}", data)  # noqa: S108 - validate mktemp output only
+                try:
+                    await _exercise_cutover(db, principal, data, admin, previous, credentials)
+                finally:
+                    await asyncio.to_thread(
+                        _inside, cluster.container_name, 'pg_ctl -D "$1" -w -m fast stop', data
+                    )
+        finally:
+            admin.execute(
+                sql.SQL("REVOKE CONNECT ON DATABASE {} FROM {}").format(
+                    sql.Identifier(db.name), role
+                )
+            )
+            admin.execute("DROP TABLE IF EXISTS cutover_rehearsal.probe")
+            admin.execute("DROP SCHEMA IF EXISTS cutover_rehearsal")
+            admin.execute(sql.SQL("DROP ROLE {}").format(role))
+
+
+async def _exercise_cutover(
+    db: Any, principal: str, data: str, admin: Any, previous: Any, credentials: dict[str, Any]
+) -> None:
+    import psycopg
+    from psycopg import sql
+
+    old = Target(uuid7(), uuid7(), uuid7(), uuid7(), 1, 1, uuid7(), 1)
+    target = replace(old, history=uuid7(), epoch=2, generation=2)
+    transition = Transition(uuid7(), uuid7(), old, target, uuid7())
+    points = {kind: Barrier(kind, uuid7(), uuid7()) for kind in Boundary}
+    gate = Cutover(transition, frozenset(points.values()))
+    evidence: dict[Boundary, Exclusion] = {}
+    end = datetime.now(UTC) + timedelta(minutes=3)
+
+    def acknowledge(kind: Boundary, admission: bool, existing: bool) -> None:
+        evidence[kind] = Exclusion(
+            transition, points[kind], datetime.now(UTC), end, admission, existing
+        )
+
+    def sample() -> Opening:
+        decision = Decision(
+            target,
+            transition.operator,
+            Phase.ISOLATED,
+            transition.isolation_proof,
+            None,
+            datetime.now(UTC),
+            end,
+            REQUIRED[Phase.ISOLATED],
+        )
+        return Opening(((Release(target, transition.operator, (decision,)), ()),), False)
+
+    def permitted(opening: Opening) -> bool:
+        return gate.permits(
+            target, opening, tuple(evidence.values()), datetime.now(UTC), Phase.ISOLATED
+        )
+
+    async def standby(script: str) -> str:
+        return await asyncio.to_thread(
+            _inside, db.cluster.container_name, script, data, db.name, principal
+        )
+
+    assert old.pool == target.pool
+    old_key, new_key = uuid7(), uuid7()
+    identities = {old_key: old, new_key: target}
+    active: Target | None = old
+    attempts: list[Transition] = []
+
+    async def promote(approved: Transition) -> Transition:
+        attempts.append(approved)
+        assert approved == transition
+        assert await standby(_PROMOTE) == "f"
+        return approved
+
+    async def transfer(opening: Opening) -> Promotion:
+        return await gate.promote(
+            lambda: (opening, tuple(evidence.values())), lambda: datetime.now(UTC), promote
+        )
+
+    delivered: list[bytes] = []
+
+    async def receiver(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        try:
+            # Opaque synthetic credentials. Recheck on each frame even if
+            # this connection was admitted before the old pool was fenced.
+            sender = identities.get(UUID(bytes=await reader.readexactly(16)))
+            while marker := await reader.read(1):
+                if (
+                    active is not None
+                    and sender is not None
+                    and (
+                        (active == old and sender == old)
+                        or (
+                            active == target
+                            and gate.permits(
+                                sender,
+                                opening,
+                                tuple(evidence.values()),
+                                datetime.now(UTC),
+                                Phase.ISOLATED,
+                            )
+                        )
+                    )
+                ):
+                    delivered.append(marker)
+                    writer.write(b"+")
+                else:
+                    writer.write(b"-")
+                await writer.drain()
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+    async with await asyncio.start_server(receiver, "127.0.0.1", 0) as server:
+        port = server.sockets[0].getsockname()[1]
+
+        async def connect(key: UUID) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
+            reader, writer = await asyncio.open_connection("127.0.0.1", port)
+            writer.write(key.bytes)
+            return reader, writer
+
+        async def fresh(key: UUID, marker: bytes) -> bool:
+            reader, writer = await connect(key)
+            try:
+                return await _deliver(reader, writer, marker)
+            finally:
+                writer.close()
+                await writer.wait_closed()
+
+        reader, writer = await connect(old_key)
+        try:
+            assert await _deliver(reader, writer, b"a")
+            previous.execute("BEGIN")
+            previous.execute("INSERT INTO cutover_rehearsal.probe VALUES ('pending')")
+            pid = previous.info.backend_pid
+            assert await standby(_STANDBY_STATE) == "t|t|t|before"
+            acknowledge(Boundary.REPLICA_ACCESS, True, True)
+            assert await transfer(sample()) is Promotion.BLOCKED
+            admin.execute(sql.SQL("ALTER ROLE {} NOLOGIN").format(sql.Identifier(principal)))
+            with pytest.raises(psycopg.OperationalError, match="not permitted to log in"):
+                psycopg.connect(**credentials)
+            assert previous.execute("SELECT 1").fetchone() == (1,)
+            acknowledge(Boundary.SOURCE_WRITES, True, False)
+            active = None
+            assert not await fresh(old_key, b"b")
+            assert not await _deliver(reader, writer, b"c")
+            acknowledge(Boundary.EGRESS, True, True)
+            premature = sample()
+            assert await transfer(premature) is Promotion.BLOCKED
+            assert await standby(_STANDBY_STATE) == "t|t|t|before"
+
+            # Only this test's own disposable connection, database and unique role.
+            stopped = admin.execute(
+                """SELECT pg_terminate_backend(pid,5000) FROM pg_stat_activity
+                WHERE pid=%s AND datname=current_database() AND usename=%s AND state='idle in transaction'""",
+                (pid, principal),
+            ).fetchone()
+            assert stopped == (True,)
+            acknowledge(Boundary.SOURCE_WRITES, True, True)
+            assert await transfer(premature) is Promotion.BLOCKED
+            assert not attempts
+            opening = sample()
+            assert await transfer(opening) is Promotion.ISOLATED
+            assert attempts == [transition]
+            assert await standby(_STANDBY_STATE) == "f|t|t|before"
+            # A technical verification write, with application traffic still closed.
+            assert (
+                await standby("""psql -X -U postgres -h "$1" -d "$2" -qAt -v ON_ERROR_STOP=1 <<'SQL'
+INSERT INTO cutover_rehearsal.probe VALUES ('replacement') RETURNING marker;
+SQL""")
+                == "replacement"
+            )
+            active = target
+            with pytest.raises(psycopg.OperationalError):
+                previous.execute("COMMIT")
+            with pytest.raises(psycopg.OperationalError, match="not permitted to log in"):
+                psycopg.connect(**credentials)
+            assert not await _deliver(reader, writer, b"d")
+            assert not await fresh(old_key, b"e")
+            assert await fresh(new_key, b"f")
+            assert delivered == [b"a", b"f"]
+            assert admin.execute("SELECT marker FROM cutover_rehearsal.probe").fetchall() == [
+                ("before",)
+            ]
+            assert await standby(_STANDBY_STATE) == "f|t|t|before,replacement"
+            assert not gate.permits(
+                target, opening, tuple(evidence.values()), datetime.now(UTC), Phase.READABLE
+            )
+            del evidence[Boundary.EGRESS]
+            assert not permitted(opening)
+            assert not await fresh(new_key, b"g")
+            assert delivered == [b"a", b"f"]
+        finally:
+            writer.close()
+            await writer.wait_closed()

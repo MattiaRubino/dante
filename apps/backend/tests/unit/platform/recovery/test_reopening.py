@@ -7,6 +7,14 @@ from uuid import uuid7
 
 import pytest
 
+from dante.platform.recovery.cutover import (
+    Barrier,
+    Boundary,
+    Cutover,
+    Exclusion,
+    Promotion,
+    Transition,
+)
 from dante.platform.recovery.incident import Failure, FailureKind
 from dante.platform.recovery.reopening import (
     REQUIRED,
@@ -266,3 +274,149 @@ def test_separate_pools_on_one_generation_keep_their_own_revisions() -> None:
         graph = Opening(((base, ()), (peer, ())), True)
         for lane in (base, peer):
             assert graph.permits(lane.target, lane.authority, AT, Phase.OPERATIONAL)
+
+
+def test_primary_promotion_needs_every_current_barrier_even_with_only_one_visible_grant() -> None:
+    release = chain()
+    target = release.target
+    old = replace(target, history=uuid7(), epoch=target.epoch - 1, generation=target.generation - 1)
+    change = Transition(uuid7(), release.authority, old, target, release.decisions[0].proof)
+    points = tuple(Barrier(kind, uuid7(), uuid7()) for kind in (*Boundary, Boundary.EGRESS))
+    gate = Cutover(change, frozenset(points))
+    opening = Opening(((release, ()),), True)
+    observations = tuple(Exclusion(change, point, AT, END, True, True) for point in points)
+    assert opening.permits(target, release.authority, AT, Phase.ISOLATED)
+    assert gate.permits(target, opening, observations, AT, Phase.ISOLATED)
+    for former in (
+        old,
+        replace(target, generation=old.generation),
+        replace(target, pool=uuid7()),
+        replace(target, epoch=old.epoch),
+        replace(target, revision=old.revision + 1),
+        replace(target, history=old.history),
+    ):
+        assert not gate.permits(former, opening, observations, AT, Phase.ISOLATED)
+    assert gate.permits(target, opening, observations[::-1], AT, Phase.OPERATIONAL)
+    assert not gate.permits(target, opening, None, AT, Phase.ISOLATED)
+    for i, proof in enumerate(observations):
+        others = observations[:i] + observations[i + 1 :]
+        assert not gate.permits(target, opening, others, AT, Phase.ISOLATED)
+        for invalid in (
+            others[0],
+            replace(proof, barrier=replace(proof.barrier, issuer=uuid7())),
+            replace(proof, barrier=replace(proof.barrier, endpoint=uuid7())),
+            replace(proof, transition=replace(change, incident=uuid7())),
+            replace(proof, transition=replace(change, operator=uuid7())),
+            replace(proof, transition=replace(change, predecessor=replace(old, pool=uuid7()))),
+            replace(proof, transition=replace(change, successor=replace(target, revision=99))),
+            replace(proof, transition=replace(change, isolation_proof=uuid7())),
+            replace(proof, admission_blocked=False),
+            replace(proof, sessions_fenced=False),
+            replace(proof, until=AT + timedelta(seconds=1)),
+            replace(proof, observed=AT + timedelta(seconds=1)),
+        ):
+            assert not gate.permits(
+                target, opening, (*others, invalid), AT + timedelta(seconds=1), Phase.ISOLATED
+            )
+    wrong = replace(release, decisions=(replace(release.decisions[0], proof=uuid7()),))
+    assert not gate.permits(target, Opening(((wrong, ()),), True), observations, AT, Phase.ISOLATED)
+    dependent = Opening(((release, (Dependency(old, Phase.READABLE, Phase.ISOLATED),)),), True)
+    assert not gate.permits(target, dependent, observations, AT, Phase.ISOLATED)
+    previous = replace(
+        release, target=old, decisions=tuple(replace(d, target=old) for d in release.decisions)
+    )
+    assert not gate.permits(
+        target, Opening(((release, ()), (previous, ())), True), observations, AT, Phase.ISOLATED
+    )
+    for kind in Boundary:
+        with pytest.raises(ValueError, match="invalid_barrier_inventory"):
+            Cutover(change, frozenset(p for p in points if p.boundary != kind))
+    with pytest.raises(ValueError, match="invalid_barrier_inventory"):
+        replace(gate, required=gate.required | {replace(points[0], issuer=uuid7())})
+    for invalid_target in (
+        replace(old, generation=target.generation),
+        replace(old, epoch=target.epoch),
+        replace(old, epoch=target.epoch + 1),
+        replace(old, account=uuid7()),
+        replace(old, person=uuid7()),
+        replace(old, capability=uuid7()),
+    ):
+        with pytest.raises(ValueError, match="invalid_primary_transition"):
+            replace(change, predecessor=invalid_target)
+    for clocks in (
+        (AT, AT),
+        (END, AT),
+        (AT.replace(tzinfo=None), END),
+        (AT, END.replace(tzinfo=None)),
+    ):
+        with pytest.raises(ValueError, match="invalid_exclusion_time"):
+            Exclusion(change, points[0], *clocks, True, True)
+    with pytest.raises(ValueError, match="invalid_exclusion"):
+        replace(observations[0], sessions_fenced=cast(bool, 1))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("event", "expected"),
+    [
+        ("blocked", Promotion.BLOCKED),
+        ("before_disconnect", Promotion.BLOCKED),
+        ("after_disconnect", Promotion.CONTAIN),
+        ("lost", Promotion.UNCERTAIN),
+        ("unrelated", Promotion.UNCERTAIN),
+        ("timeout", Promotion.UNCERTAIN),
+        ("expired", Promotion.CONTAIN),
+        ("rollback", Promotion.CONTAIN),
+        ("withdrawn", Promotion.CONTAIN),
+        ("detached", Promotion.CONTAIN),
+        ("stable", Promotion.ISOLATED),
+    ],
+)
+async def test_cutover_never_repeats_a_command_after_uncertainty_or_loss_of_isolation(
+    event: str, expected: Promotion
+) -> None:
+    lane = chain()
+    target = lane.target
+    transition = Transition(
+        uuid7(),
+        lane.authority,
+        replace(target, generation=target.generation - 1),
+        target,
+        lane.decisions[0].proof,
+    )
+    points = frozenset(Barrier(kind, uuid7(), uuid7()) for kind in Boundary)
+    control = Cutover(transition, points)
+    graph = Opening(((lane, ()),), False)
+    evidence = tuple(Exclusion(transition, point, AT, END, True, True) for point in points)
+    current: tuple[Opening, tuple[Exclusion, ...]] | None = (
+        None if event == "blocked" else (graph, evidence)
+    )
+    now = AT + timedelta(seconds=5)
+    attempts: list[Transition] = []
+
+    async def perform(command: Transition) -> Transition | None:
+        nonlocal current, now
+        attempts.append(command)
+        if event == "timeout":
+            raise TimeoutError
+        if event == "lost":
+            return None
+        if event == "unrelated":
+            return replace(command, incident=uuid7())
+        if event == "withdrawn":
+            current = (graph, evidence[:-1])
+        if event == "detached":
+            current = None
+        if event == "expired":
+            now = END
+        if event == "rollback":
+            now = AT
+        return command
+
+    def read() -> tuple[Opening, tuple[Exclusion, ...]] | None:
+        if event == "before_disconnect" or (attempts and event == "after_disconnect"):
+            raise ConnectionError
+        return current
+
+    assert await control.promote(read, lambda: now, perform) is expected
+    assert attempts == ([] if expected is Promotion.BLOCKED else [transition])
