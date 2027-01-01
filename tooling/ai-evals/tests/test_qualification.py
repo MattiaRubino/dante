@@ -520,3 +520,67 @@ def test_catalogue_export_is_exclusive_and_reversible(
     with pytest.raises(FileExistsError):
         catalogue.main()
     assert target.read_bytes() == raw
+
+
+def test_execution_inventory_requires_reviewed_assertions_and_qualified_owners() -> None:
+    import execution_index as ix
+    from acceptance_catalog import analyse, load_sources
+
+    witnesses = ix.inventory()
+    assert {w.link.scenario for w in witnesses} == {f"AC25-{n:02}" for n in range(1, 21)}
+    assert len({w.link.path for w in witnesses}) == 7
+    assert len({w.link.target for w in witnesses}) < len(witnesses)
+    assert all(w.line > 0 and w.suite and w.owner for w in witnesses)
+    link = witnesses[0].link
+    cases = analyse(*load_sources())
+    registry = json.loads(ix.REGISTRY.read_bytes())["tests"]
+    owners = [r for r in registry if r["path"] == link.path]
+    for altered in (
+        replace(link, revision="old"),
+        replace(link, contract="C25-09"),
+        replace(link, expression="True"),
+        replace(link, function="test_unknown"),
+        replace(link, function_sha256="changed"),
+        replace(link, variants=0),
+        replace(link, observer=" "),
+        replace(link, path="../outside"),
+    ):
+        with pytest.raises(ValueError):
+            ix.resolve((altered,), cases, registry)
+    for entries in ([], owners * 2, [dict(owners[0], status="UNREVIEWED")]):
+        with pytest.raises(ValueError):
+            ix.resolve((link,), cases, entries)
+    with pytest.raises(ValueError):
+        ix.resolve((link, link), cases, registry)
+
+
+def test_one_parameter_cannot_supply_another_parameters_witness() -> None:
+    import execution_index as ix
+
+    witness = next(w for w in ix.inventory() if w.link.variants == 2)
+    observer = ix.Observation((witness,))
+    success = [(phase, "passed") for phase in ("setup", "call", "teardown")]
+    for name in ("left", "right"):
+        observer.nodes[name] = witness.link.target
+        observer.phases[name] = success
+        observer.lines[name] = {witness.line}
+        assert observer.report(0)["complete"] is (name == "right")
+    assert not observer.report(1)["complete"]
+    assert "left" not in json.dumps(observer.report(0))
+    observer.lines["left"] = set()
+    assert not observer.report(0)["complete"]
+    observer.lines["left"] = {witness.line}
+    for bad in (
+        success[:-1],
+        success * 2,
+        success[::-1],
+        *[
+            [success[0], ("call", outcome), success[-1]]
+            for outcome in ("skipped", "xfail", "failed")
+        ],
+    ):
+        observer.phases["right"] = bad
+        assert not observer.report(0)["complete"]
+    observer.phases["right"] = success
+    observer.deselected = True
+    assert not observer.report(0)["complete"]
