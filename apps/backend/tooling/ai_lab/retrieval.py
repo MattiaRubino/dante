@@ -9,9 +9,12 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 from fractions import Fraction
+from hashlib import sha256
 from itertools import groupby
 from pathlib import Path
+from struct import Struct
 from threading import Lock
+from time import monotonic_ns
 from typing import Any
 from uuid import UUID
 
@@ -359,10 +362,16 @@ class VectorGeneration:
     model: str
     dimensions: int
     normalization: str
+    segmentation: str = "passage-v1"
+    metric: str = "cosine"
 
     def __post_init__(self) -> None:
+        if self.metric != "cosine":
+            raise ValueError("unsupported vector metric")
         if (
-            type(self.epoch) is not int
+            type(self.segmentation) is not str
+            or not self.segmentation.strip()
+            or type(self.epoch) is not int
             or self.epoch < 1
             or type(self.dimensions) is not int
             or self.dimensions < 1
@@ -386,6 +395,49 @@ class VectorBatch:
     rows: tuple[tuple[Unit, list[float]], ...]
 
 
+@dataclass(frozen=True, slots=True)
+class ProjectionReview:
+    """Independent laboratory approval in this process's monotonic clock domain."""
+
+    previous: VectorGeneration
+    target: VectorGeneration
+    manifest: str
+    expires_ns: int
+
+    def __post_init__(self) -> None:
+        if self.previous.corpus != self.target.corpus:
+            raise ValueError("different projection scope")
+        if self.previous.epoch >= self.target.epoch:
+            raise ValueError("obsolete vector generation")
+        if type(self.expires_ns) is not int or type(self.manifest) is not str:
+            raise ValueError("invalid projection review")
+
+
+def _manifest(generation: VectorGeneration, rows: dict[Unit, tuple[float, ...]]) -> str:
+    """Bind the normalized index to its exact source cut, independently of batch order."""
+    scope = generation.corpus
+    header = (
+        "exact-index-v1",
+        generation.epoch,
+        scope.query.hex,
+        scope.version.hex,
+        scope.permission.hex,
+        generation.model,
+        generation.dimensions,
+        generation.metric,
+        generation.normalization,
+        generation.segmentation,
+        len(rows),
+    )
+    digest = sha256(json.dumps(header, separators=(",", ":")).encode())
+    if rows:
+        pack = Struct(f">{generation.dimensions}d").pack
+        for item in sorted(rows):
+            digest.update(item.origin.bytes + item.version.bytes + item.passage.bytes)
+            digest.update(pack(*rows[item]))
+    return digest.hexdigest()
+
+
 class VectorIndex:
     """Offline exact cosine control. Fail closed during replacement, including old readers."""
 
@@ -398,14 +450,16 @@ class VectorIndex:
         with self._lock:
             if generation.epoch <= self._current.epoch:
                 raise ValueError("obsolete vector generation")
+            retired = self._active
             self._current = generation
             self._active = None
+        # Release large dictionaries outside the publication lock.
+        del retired
 
-    def install(self, generation: VectorGeneration, batches: Iterable[VectorBatch]) -> None:
-        """Stage privately. An owner revision during the scan requires a fresh build."""
-        with self._lock:
-            if self._current != generation:
-                raise ValueError("obsolete vector generation")
+    @staticmethod
+    def _stage(
+        generation: VectorGeneration, batches: Iterable[VectorBatch]
+    ) -> dict[Unit, tuple[float, ...]]:
         staged: dict[Unit, tuple[float, ...]] = {}
         for batch in batches:
             if batch.generation != generation:
@@ -418,6 +472,50 @@ class VectorIndex:
                     raise ValueError("conflicting vector")
         if staged.keys() != generation.corpus.allowed:
             raise ValueError("incomplete vector generation")
+        return staged
+
+    def manifest(self, generation: VectorGeneration) -> str:
+        """A fingerprint for a qualified fixture, never an authorization by itself."""
+        with self._lock:
+            active = self._active
+            if generation != self._current or active is None:
+                raise ValueError("unavailable vector generation")
+        result = _manifest(generation, active)
+        with self._lock:
+            if self._active is not active:
+                raise ValueError("obsolete vector generation")
+            return result
+
+    def _check_review(self, review: ProjectionReview) -> None:
+        if self._current != review.previous or self._active is None:
+            raise ValueError("obsolete vector generation")
+        if monotonic_ns() >= review.expires_ns:
+            raise ValueError("expired projection review")
+
+    def switch(self, review: ProjectionReview, batches: Iterable[VectorBatch]) -> None:
+        """Publish a qualified rebuild without mixing spaces or reviving an obsolete reader.
+
+        The trusted owner must advance on any change to the authorized population.
+        A return to a previous formulation needs a new epoch on the current source.
+        """
+        with self._lock:
+            self._check_review(review)
+        staged = self._stage(review.target, batches)
+        if _manifest(review.target, staged) != review.manifest:
+            raise ValueError("unqualified projection manifest")
+        with self._lock:
+            self._check_review(review)
+            retired = self._active
+            self._current = review.target
+            self._active = staged
+        del retired
+
+    def install(self, generation: VectorGeneration, batches: Iterable[VectorBatch]) -> None:
+        """Stage privately. An owner revision during the scan requires a fresh build."""
+        with self._lock:
+            if self._current != generation:
+                raise ValueError("obsolete vector generation")
+        staged = self._stage(generation, batches)
         with self._lock:
             if self._current != generation:
                 raise ValueError("obsolete vector generation")

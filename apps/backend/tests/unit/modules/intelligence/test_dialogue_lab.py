@@ -1798,3 +1798,140 @@ def test_paired_retrieval_protects_ties_subsets_and_shared_dependencies() -> Non
                 budget=budget,
                 offset=1,
             )
+
+
+def test_qualified_projection_switch_preserves_live_reader_and_rechecks_at_publication(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from collections.abc import Iterator
+    from dataclasses import replace
+
+    from tooling.ai_lab import retrieval as lab
+
+    a, b = (lab.Unit(uuid7(), uuid7(), uuid7()) for _ in range(2))
+    corpus = lab.Corpus(uuid7(), uuid7(), uuid7(), frozenset({a, b}))
+    old = lab.VectorGeneration(1, corpus, "alpha", 2, "raw")
+    live = lab.VectorIndex(old)
+    first = lab.VectorBatch(old, ((a, [1.0, 0.0]), (b, [0.0, 1.0])))
+    live.install(old, [first])
+    candidate = replace(old, epoch=2, model="beta", segmentation="passage-v2")
+    other = lab.VectorBatch(candidate, ((b, [1.0, 0.0]), (a, [0.0, 1.0])))
+    control = lab.VectorIndex(candidate)
+    control.install(candidate, [other])
+    assert control.rank(candidate, [1.0, 0.0])[0] == {b}
+    clock = 1
+    monkeypatch.setattr(lab, "monotonic_ns", lambda: clock)
+    approval = lab.ProjectionReview(old, candidate, control.manifest(candidate), 10)
+    retry = replace(other, rows=tuple(reversed(other.rows)))
+    with pytest.raises(ValueError, match="metric"):
+        replace(candidate, metric="euclidean")
+    with pytest.raises(ValueError, match="manifest"):
+        live.switch(approval, [replace(first, generation=candidate)])
+    with pytest.raises(ValueError, match="incomplete"):
+        live.switch(approval, [replace(other, rows=other.rows[:1])])
+    with pytest.raises(ValueError, match="incompatible"):
+        live.switch(approval, [replace(other, generation=replace(candidate, segmentation="v3"))])
+    for changed in (
+        replace(corpus, permission=uuid7()),
+        replace(corpus, version=uuid7()),
+        replace(corpus, query=uuid7()),
+        replace(corpus, allowed=frozenset({b})),
+    ):
+        with pytest.raises(ValueError, match="scope"):
+            live.switch(replace(approval, target=replace(candidate, corpus=changed)), [other])
+
+    def expiring() -> Iterator[lab.VectorBatch]:
+        nonlocal clock
+        yield other
+        clock = 10
+
+    with pytest.raises(ValueError, match="expired"):
+        live.switch(approval, expiring())
+    assert live.rank(old, [1.0, 0.0])[0] == {a}
+    current = replace(approval, expires_ns=20)
+    live.switch(current, [retry])
+    assert live.rank(candidate, [1.0, 0.0])[0] == {b}
+    with pytest.raises(ValueError, match="obsolete"):
+        live.switch(current, [other])
+    with pytest.raises(ValueError, match="unavailable"):
+        live.rank(old, [1.0, 0.0])
+
+    # The old formulation needs a new epoch and a separately checked population.
+    restored = replace(old, epoch=3)
+    recovered = replace(first, generation=restored)
+    fallback = lab.VectorIndex(restored)
+    fallback.install(restored, [recovered])
+    back = lab.ProjectionReview(candidate, restored, fallback.manifest(restored), 20)
+    live.switch(back, [recovered])
+    assert live.rank(restored, [1.0, 0.0])[0] == {a}
+
+    later = replace(candidate, epoch=4)
+    following = replace(other, generation=later)
+    control.advance(later)
+    control.install(later, [following])
+    reviewed = lab.ProjectionReview(restored, later, control.manifest(later), 20)
+    retired = replace(
+        restored, epoch=5, corpus=replace(corpus, allowed=frozenset({b}), permission=uuid7())
+    )
+
+    def withdraw() -> Iterator[lab.VectorBatch]:
+        yield following
+        live.advance(retired)
+
+    with pytest.raises(ValueError, match="obsolete"):
+        live.switch(reviewed, withdraw())
+    for version in (restored, later, retired):
+        with pytest.raises(ValueError, match="unavailable"):
+            live.rank(version, [1.0, 0.0])
+
+
+def test_projection_competing_publications_have_one_winner_without_blocking_readers() -> None:
+    from collections.abc import Iterator
+    from concurrent.futures import ThreadPoolExecutor
+    from dataclasses import replace
+    from threading import Barrier
+    from time import monotonic_ns
+
+    from tooling.ai_lab import retrieval as lab
+
+    unit = lab.Unit(uuid7(), uuid7(), uuid7())
+    old = lab.VectorGeneration(
+        1, lab.Corpus(uuid7(), uuid7(), uuid7(), frozenset({unit})), "base", 1, "raw"
+    )
+    live = lab.VectorIndex(old)
+    first = lab.VectorBatch(old, ((unit, [1.0]),))
+    live.install(old, [first])
+    ready = Barrier(3, timeout=5)
+    publish = Barrier(3, timeout=5)
+
+    def compete(name: str) -> lab.VectorGeneration | None:
+        target = replace(old, epoch=2, model=name)
+        control = lab.VectorIndex(target)
+        next_batch = replace(first, generation=target)
+        control.install(target, [next_batch])
+        approval = lab.ProjectionReview(
+            old, target, control.manifest(target), monotonic_ns() + 30_000_000_000
+        )
+
+        def stage() -> Iterator[lab.VectorBatch]:
+            yield next_batch
+            ready.wait()
+            publish.wait()
+
+        try:
+            live.switch(approval, stage())
+        except ValueError as exc:
+            if "obsolete" not in str(exc):
+                raise
+            return None
+        return target
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        paths = [pool.submit(compete, name) for name in ("left", "right")]
+        ready.wait()
+        assert live.rank(old, [1.0]) == (frozenset({unit}),)
+        publish.wait()
+        (winner,) = [result for path in paths if (result := path.result()) is not None]
+    assert live.rank(winner, [1.0]) == (frozenset({unit}),)
+    with pytest.raises(ValueError, match="unavailable"):
+        live.manifest(old)
