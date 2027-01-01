@@ -23,6 +23,7 @@ from dante.modules.memory.admission import (
     series_name,
     starts_on,
 )
+from dante.modules.memory.owner import current_knowledge
 from dante.modules.memory.rules import BANDS, Resolution, resolve, segments
 from dante.modules.temporal.availability import Question, Window, assess
 from dante.platform.database.mappings.application_context import (
@@ -198,6 +199,10 @@ async def answer(
     if len(matches) != 1:
         return series_question(it, clarify=len(matches) > 1)
     (series,) = matches
+    # A pause suppresses both optional dimensions. The calendar and the
+    # request for an explicit duration remain independent of profile time.
+    if not owner.memory_paused and not await current_knowledge(db, owner, now):
+        return unknown
     try:
         rules = await targets.proposal_fields(
             db,

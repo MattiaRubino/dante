@@ -3,6 +3,7 @@
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -124,7 +125,13 @@ def _require(decision: ReadDecision) -> None:
 
 @asynccontextmanager
 async def private_read(
-    db: AsyncSession, ctx: DanteContext, idle: int, work: UUID, operation: ReadOperation
+    db: AsyncSession,
+    ctx: DanteContext,
+    idle: int,
+    work: UUID,
+    operation: ReadOperation,
+    *,
+    also: tuple[ReadOperation, ...] = (),
 ) -> AsyncIterator[ReadDecision]:
     request = PrivateRead(
         work=work,
@@ -134,25 +141,35 @@ async def private_read(
         subject=ctx.self_person_ref,
         recipient=ctx.self_person_ref,
     )
-    admission = decide_read(
-        request,
-        PolicyBoundary.CONTEXT_EXPOSURE,
-        await current_access(db, ctx.principal, idle, publishing=False),
-        datetime.now(UTC),
-    )
-    _require(admission)
+    # All required operations share this work and recipient. Each keeps its
+    # own admission and must pass both boundaries. Only the primary grant
+    # is exposed to the caller.
+    access = await current_access(db, ctx.principal, idle, publishing=False)
+    observed = datetime.now(UTC)
+    admissions = [decide_read(request, PolicyBoundary.CONTEXT_EXPOSURE, access, observed)]
+    _require(admissions[0])
+    for extra in also:
+        decision = decide_read(
+            replace(request, operation=extra), PolicyBoundary.CONTEXT_EXPOSURE, access, observed
+        )
+        _require(decision)
+        admissions.append(decision)
     try:
-        yield admission
+        yield admissions[0]
     except Exception:
         record(Signal.FAILED)
         raise
     record(Signal.USED)
     # Hold the final owner and session locks through the caller's short commit.
-    publication = decide_read(
-        request,
-        PolicyBoundary.PUBLICATION,
-        await current_access(db, ctx.principal, idle, publishing=True),
-        datetime.now(UTC),
-        admission=admission,
-    )
-    _require(publication)
+    current = await current_access(db, ctx.principal, idle, publishing=True)
+    delivered = datetime.now(UTC)
+    for admission in admissions:
+        _require(
+            decide_read(
+                admission.request,
+                PolicyBoundary.PUBLICATION,
+                current,
+                delivered,
+                admission=admission,
+            )
+        )

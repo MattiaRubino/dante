@@ -1,7 +1,7 @@
 """Private memory on disposable PostgreSQL. Administrator for seeding and isolated database maintenance only."""
 
 import asyncio
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -8837,6 +8837,29 @@ async def test_series_detail_is_bound_to_the_live_branch_and_original_fields(
     }
 
 
+def _ordered_chat_time(monkeypatch: pytest.MonkeyPatch) -> Callable[[], datetime]:
+    """Positive scenarios need increasing instants within the live session."""
+    from datetime import tzinfo
+    from time import monotonic
+
+    from dante.modules.chat import access, preference_reason, presentation, series_reason, service
+
+    anchor = datetime.now(UTC)
+    start = monotonic()
+
+    def now() -> datetime:
+        return anchor + timedelta(seconds=monotonic() - start)
+
+    class Clock:
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> datetime:
+            return now().astimezone(tz)
+
+    for module in (access, preference_reason, presentation, series_reason, service):
+        monkeypatch.setattr(module, "datetime", Clock)
+    return now
+
+
 @pytest.mark.parametrize("event", [False, True])
 async def test_additional_series_slot_is_private_read_only_and_respects_free_time(
     scene: Scenario, event: bool, monkeypatch: pytest.MonkeyPatch
@@ -8844,6 +8867,7 @@ async def test_additional_series_slot_is_private_read_only_and_respects_free_tim
     from dante.modules.temporal.authoring import TemporalAuthoringApplication
     from dante.modules.temporal.schedule import NamedZoneLocalIntervalPlacement
 
+    now = _ordered_chat_time(monkeypatch)
     s = scene
     title = "Quartetto" if event else "Modellismo"
     from datetime import date
@@ -8920,7 +8944,7 @@ async def test_additional_series_slot_is_private_read_only_and_respects_free_tim
         title="Privato",
         placement=NamedZoneLocalIntervalPlacement(start, start + timedelta(minutes=23), ZONE),
     )
-    profile = await view(s, at=datetime.now(UTC))
+    profile = await view(s, at=now())
     await stale_subject()
     # An explicit length replaces only the proposed slot's default duration.
     for locale, request_text in (
@@ -8960,7 +8984,7 @@ async def test_additional_series_slot_is_private_read_only_and_respects_free_tim
                 slot_receipt,
                 None,
             )
-        assert await view(s, at=datetime.now(UTC)) == profile
+        assert await view(s, at=now()) == profile
     for language, phrase, end, expected_minutes in (
         (
             "it",
@@ -9036,7 +9060,7 @@ async def test_additional_series_slot_is_private_read_only_and_respects_free_tim
             correction = edit(ref, profile.revision, duration(29)).model_copy(
                 update={"series": "event" if event else "routine"}
             )
-            await apply(db, s.ctx, correction, datetime.now(UTC))
+            await apply(db, s.ctx, correction, now())
             updated = await window(
                 db,
                 s.ctx.principal.account_ref,
@@ -9053,7 +9077,7 @@ async def test_additional_series_slot_is_private_read_only_and_respects_free_tim
                 profile.revision,
                 FieldChange(weekly=False, dimension="period", operation="RETIRE_BASE"),
             ).model_copy(update={"series": "event" if event else "routine"})
-            await apply(db, s.ctx, correction, datetime.now(UTC))
+            await apply(db, s.ctx, correction, now())
             removed = await window(
                 db,
                 s.ctx.principal.account_ref,
@@ -9065,8 +9089,9 @@ async def test_additional_series_slot_is_private_read_only_and_respects_free_tim
             assert removed.turns[-1].answer
             assert "verif" in removed.turns[-1].answer
             await db.rollback()
+        # A question about one field survives correction of the other field.
         # A supplied number, even when equal to a preference, is not derived from it.
-        for explicit in (False, True):
+        for explicit, band in ((False, True), (False, False), (True, False)):
             new_chat = uuid7()
             slot_prompt = (
                 (
@@ -9093,7 +9118,11 @@ async def test_additional_series_slot_is_private_read_only_and_respects_free_tim
                     "request": uuid7(),
                     "parent": proposal.turn,
                     "head": proposal.turn,
-                    "question": "Perché 47 minuti?" if language == "it" else "Why 47 minutes?",
+                    "question": (
+                        ("Perché questa fascia?" if language == "it" else "Why this time of day?")
+                        if band
+                        else ("Perché 47 minuti?" if language == "it" else "Why 47 minutes?")
+                    ),
                 }
             )
             async with s.factory.begin() as db:
@@ -9110,14 +9139,33 @@ async def test_additional_series_slot_is_private_read_only_and_respects_free_tim
                 )
                 text_now = page_now.turns[-1].answer
                 assert text_now
-                if explicit:
+                if band:
+                    expected = (
+                        "Hai indicato la sera." if language == "it" else "You selected the evening."
+                    )
+                    assert text_now == expected
+                    change = edit(ref, profile.revision, duration(29)).model_copy(
+                        update={"series": "event" if event else "routine"}
+                    )
+                    await apply(db, s.ctx, change, now())
+                    after = await window(
+                        db,
+                        s.ctx.principal.account_ref,
+                        ChatWindow(id=new_chat),
+                        session=s.ctx.principal.auth_session_ref,
+                        ctx=s.ctx,
+                        idle=3600,
+                    )
+                    assert after.turns[-1].answer == expected
+                    await db.rollback()
+                elif explicit:
                     assert text_now == fallback_reason
                 else:
                     assert "47 minut" in text_now
                     assert title not in text_now
                     assert "sera" not in text_now
                     assert "evening" not in text_now
-    assert await view(s, at=datetime.now(UTC)) == profile
+    assert await view(s, at=now()) == profile
     await issue(
         s, MemoryChange(request=uuid7(), expected=profile.revision, action="PAUSE", zone=ZONE)
     )
@@ -9166,7 +9214,7 @@ async def test_additional_series_slot_is_private_read_only_and_respects_free_tim
         )
         assert current.turns[-1].id == reason_turn
         assert current.turns[-1].answer == "Era il primo spazio libero adatto."
-    assert (await view(s, at=datetime.now(UTC))).paused
+    assert (await view(s, at=now())).paused
     with s.admin() as conn:
         assert conn.execute("SELECT count(*) FROM dante.occurrence_generation").fetchone() == (
             6 if event else 3,
@@ -11095,8 +11143,12 @@ async def test_profile_cursor_tracks_only_visible_native_titles_across_large_pag
 @pytest.mark.parametrize("kind", [None, "routine", "event"])
 @pytest.mark.parametrize("lang", ["it", "en"])
 async def test_preference_reason_uses_only_the_decisive_version(
-    scene: Scenario, kind: str | None, lang: str
+    scene: Scenario, kind: str | None, lang: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from datetime import tzinfo
+
+    from dante.modules.chat import preference_reason, service
+
     s = scene
     it = lang == "it"
     title = "Ceramica"
@@ -11106,7 +11158,21 @@ async def test_preference_reason_uses_only_the_decisive_version(
         activity(s, title)
     subject = (("la serie " if it else "the series ") if kind else "") + title
 
+    _ordered_chat_time(monkeypatch)
+
+    # This scenario requires causally ordered turns within one civil week.
+    # Drive their instants explicitly. The clock regression case below uses
+    # the same PostgreSQL boundary with deliberately inverted instants.
+    class Clock:
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> datetime:
+            return s.at.astimezone(tz)
+
+    monkeypatch.setattr(service, "datetime", Clock)
+    monkeypatch.setattr(preference_reason, "datetime", Clock)
+
     async def ask(text: str, chat: UUID, parent: UUID | None = None) -> tuple[UUID, str]:
+        s.at += timedelta(seconds=1)
         q = ChatSend(
             id=chat,
             request=uuid7(),
@@ -11152,7 +11218,7 @@ async def test_preference_reason_uses_only_the_decisive_version(
         uuid7(),
     )
     assert "31 min" in changed
-    profile = await view(s, at=datetime.now(UTC))
+    profile = await view(s, at=s.at)
     assert len(profile.entries) == 1
     assert [(f.dimension, f.minutes, f.effective) for f in profile.entries[0].fields] == [
         ("minutes", 31, True),
@@ -11180,6 +11246,24 @@ async def test_preference_reason_uses_only_the_decisive_version(
     )
     chat = uuid7()
     read, answer = await ask(query, chat)
+    # Verify visibility at the actual turn, independently of the rendered answer.
+    async with s.factory.begin() as db:
+        source_turn = await db.get(Turn, read)
+        assert source_turn
+        owner = await locked(db, s.ctx)
+        assert owner.memory_generation == profile.generation
+        visible = await selected_rules(
+            db,
+            owner,
+            [profile.entries[0].target],
+            source_turn.created_at,
+            inspect=True,
+            series=profile.entries[0].series,
+        )
+        assert resolve(visible, source_turn.created_at, source_turn.created_at).values == (
+            31,
+            "evening",
+        )
     assert "31 min" in answer
     assert "47 min" not in answer
     assert "sera" not in answer
@@ -11195,6 +11279,16 @@ async def test_preference_reason_uses_only_the_decisive_version(
     assert ("questa settimana" if it else "this week") in explained
     assert "sera" not in explained
     assert "evening" not in explained
+    # The weekly field can expire while its source is read. Do not swap
+    # in the base or deliver the old value at the exact upper boundary.
+    from unittest.mock import patch
+
+    from dante.modules.memory.rules import expiry
+
+    checked = s.at
+    with patch.object(preference_reason, "datetime", wraps=datetime) as clock:
+        clock.now.side_effect = (checked, expiry(checked, ZONE))
+        assert await last(chat) == fallback
     async with s.factory.begin() as db:
         history = await window(db, s.ctx.principal.account_ref, ChatWindow(id=chat))
         assert history.turns[-1].answer == fallback
@@ -11208,7 +11302,7 @@ async def test_preference_reason_uses_only_the_decisive_version(
     question, _ = await ask(query, other)
     await ask("Perché 47 minuti?" if it else "Why 47 minutes?", other, question)
     assert await last(other) == fallback
-    assert (await view(s, at=datetime.now(UTC))).generation == profile.generation
+    assert (await view(s, at=s.at)).generation == profile.generation
     await ask(
         f"Per {subject} preferisco la mattina" if it else f"For {subject} I prefer mornings",
         uuid7(),
@@ -11221,6 +11315,10 @@ async def test_preference_reason_uses_only_the_decisive_version(
         uuid7(),
     )
     assert await last(chat) == fallback
+    # A clock rollback cannot make the just-superseded explanation live.
+    with patch.object(preference_reason, "datetime", wraps=datetime) as clock:
+        clock.now.return_value = s.at - timedelta(microseconds=1)
+        assert await last(chat) == fallback
 
     period_chat = uuid7()
     period_query = (
@@ -11234,7 +11332,7 @@ async def test_preference_reason_uses_only_the_decisive_version(
     assert ("la mattina" if it else "the morning") in explanation
     assert "29" not in explanation
     assert title not in explanation
-    current = await view(s, at=datetime.now(UTC))
+    current = await view(s, at=s.at)
     entry = current.entries[0]
     assert entry.series == kind
     remove_period = MemoryChange(
@@ -11250,25 +11348,25 @@ async def test_preference_reason_uses_only_the_decisive_version(
     pause = await issue(
         s,
         MemoryChange(request=uuid7(), expected=current.revision, action="PAUSE", zone=ZONE),
-        datetime.now(UTC),
+        s.at,
     )
-    paused = await view(s, at=datetime.now(UTC))
+    paused = await view(s, at=s.at)
     assert paused.paused
     assert not any(f.effective for f in paused.entries[0].fields)
     assert await last(period_chat) == fallback
     resumed = await issue(
         s,
         MemoryChange(request=uuid7(), expected=pause.applied, action="RESUME", zone=ZONE),
-        datetime.now(UTC),
+        s.at,
     )
     with pytest.raises(MemoryConflictError):
-        await issue(s, remove_period, datetime.now(UTC))
+        await issue(s, remove_period, s.at)
     await issue(
         s,
         remove_period.model_copy(update={"expected": resumed.applied, "request": uuid7()}),
-        datetime.now(UTC),
+        s.at,
     )
-    remaining = await view(s, at=datetime.now(UTC))
+    remaining = await view(s, at=s.at)
     assert [(f.dimension, f.minutes, f.effective) for f in remaining.entries[0].fields] == [
         ("minutes", 29, True),
         ("minutes", 47, False),
@@ -11278,7 +11376,7 @@ async def test_preference_reason_uses_only_the_decisive_version(
         f"Per {subject} preferisco la mattina" if it else f"For {subject} I prefer mornings",
         uuid7(),
     )
-    current = await view(s, at=datetime.now(UTC))
+    current = await view(s, at=s.at)
     assert [f.period for f in current.entries[0].fields if f.period] == ["morning"]
     assert await last(period_chat) == fallback
     assert await last(chat) == fallback
@@ -11293,10 +11391,10 @@ async def test_preference_reason_uses_only_the_decisive_version(
             confirm_erasure=True,
             zone=ZONE,
         ),
-        at=datetime.now(UTC),
+        at=s.at,
     )
     assert await last(period_chat) == fallback
-    assert not (await view(s, at=datetime.now(UTC))).entries
+    assert not (await view(s, at=s.at)).entries
 
 
 async def test_recovery_replays_only_confirmed_personal_preference_erasure(scene: Scenario) -> None:
@@ -14074,8 +14172,11 @@ async def test_weekly_source_reads_are_bounded_and_each_derived_clause_is_checke
     )
     request = parse(question, now.date())
     queries: list[str] = []
+    cuts: list[str] = []
 
     def track(_connection: object, _cursor: object, statement: str, *args: object) -> None:
+        if "memory_receipt" in statement:
+            cuts.append(statement)
         if (
             "activity_intention" in statement and "casefold" in statement
         ) or "activity_preference" in statement:
@@ -14096,6 +14197,8 @@ async def test_weekly_source_reads_are_bounded_and_each_derived_clause_is_checke
     option = ws.audit(snap.week, starts)
     assert len(week.commands(snap, option)) == 10
     assert len(queries) == 2
+    assert len(cuts) == 1
+    assert "generation" in cuts[0]
 
     for other in (
         replace(jobs[0], minutes=17),
@@ -14160,6 +14263,54 @@ async def test_weekly_source_open_dimensions_and_ambiguous_restrictions(scene: S
     assert len(snap.civil[1].fields) == 1
     assert len(snap.civil[0].fields) == 3
     assert len(snap.civil[2].fields) == 2
+
+    # The same two days and permissions require one resolution per day
+    # and dimension, even for ten distinct positions in the request.
+    from unittest.mock import patch
+
+    from dante.modules.memory.rules import segments
+    from dante.modules.temporal import week_solver as ws
+    from dante.platform.time import local_day_utc_bounds
+
+    with (
+        patch.object(week, "segments", wraps=segments) as cuts,
+        patch.object(week, "local_day_utc_bounds", wraps=local_day_utc_bounds) as dates,
+    ):
+        repeated = await read(", ".join(["Ceramica"] * 10))
+        assert [c.position for c in repeated.civil] == list(range(10))
+        assert cuts.call_count == 4
+        assert dates.call_count == 2
+
+    # Same subject and same duration, supplied for only one request.
+    # The second morning is occupied. Removing the saved band favors
+    # spreading the load, instead of keeping both starts in the morning.
+    pair = await read("Ceramica, CERAMICA 24 minutes")
+    days = (
+        replace(pair.week.days[0], occupied=((720, 900),)),
+        replace(pair.week.days[1], occupied=((540, 720),)),
+    )
+    pair = replace(pair, week=replace(pair.week, days=days))
+    solved = ws.solve(pair.week)
+    assert solved.compared
+    assert len(solved.options) == 2
+    primary, balanced = solved.options
+    assert primary.missed == 0
+    assert balanced.missed == 1
+    assert max(primary.loads) > max(balanced.loads)
+    (affected,) = [i for i, t in enumerate(balanced.starts) if t is not None and t >= ws.DAY]
+    saved = week.personal_use(pair, solved.options, compared=True)
+    assert saved == (week.PersonalUse((0,), (affected,)), week.PersonalUse((0,), ()))
+    assert str(ref) not in repr(saved)
+    for partial in (None, False):
+        assert not week.personal_use(pair, solved.options, compared=partial)[0].band
+    assert week.personal_use(pair, (primary,), compared=True) == (week.PersonalUse((0,), ()),)
+    # A preference miss with identical remaining costs is not decisive.
+    neutral = ws.audit(pair.week, (540, 910))
+    assert neutral.missed == 1
+    assert not week.personal_use(pair, (primary, neutral), compared=True)[0].band
+    # An explicit start and an Event are never a remembered band or duration.
+    mixed = ws.audit(snap.week, (540, 800, 900, 600))
+    assert week.personal_use(snap, (mixed,), compared=True) == (week.PersonalUse((0,), ()),)
     for alias in ("CERAMICA", "ceramica", "CeRamica"):
         activity(scene, alias)
     with pytest.raises(RefusalError):
@@ -14395,3 +14546,157 @@ async def test_personal_tables_effective_privileges_match_the_owner_contract(
                 else set()
             )
             assert set(columns) == permitted, (table, role, privilege)
+
+
+@pytest.mark.parametrize("explicit", [False, True])
+async def test_plan_personal_use_needs_a_current_acknowledged_version(
+    scene: Scenario, explicit: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dante.modules.chat import presentation, week
+
+    now = _ordered_chat_time(monkeypatch)
+    s = scene
+    surface, chat = uuid7(), uuid7()
+    title = "Incisione"
+    ref = activity(s, title)
+    initial = await issue(
+        s,
+        edit(
+            ref,
+            None,
+            duration(29),
+            FieldChange(weekly=False, dimension="period", operation="SET", period="morning"),
+        ),
+        now(),
+    )
+    command = ChatSend(
+        id=chat,
+        request=uuid7(),
+        question=f"Organizza il 2090-03-07 dalle 9 alle 18: {title}"
+        + (" 29 minuti" if explicit else ""),
+    )
+    async with s.factory.begin() as db:
+        result, job = await admit(
+            db, s.ctx.principal, command, 3600, identity=s.ctx, surface=surface
+        )
+        assert not job
+        assert result.turn
+    async with s.factory.begin() as db:
+        page_now = await window(
+            db,
+            s.ctx.principal.account_ref,
+            ChatWindow(id=chat),
+            ctx=s.ctx,
+            session=s.ctx.principal.auth_session_ref,
+            surface=surface,
+        )
+        event = page_now.presentation
+        assert event
+        assert await presentation.explain_week(db, s.ctx, 3600, event) is None
+        await presentation.acknowledge(db, s.ctx, 3600, event)
+    async with s.factory.begin() as db:
+        reviewed = await presentation.explain_week(db, s.ctx, 3600, event)
+        assert reviewed
+        assert reviewed.personal == (week.PersonalUse(() if explicit else (0,), ()),)
+        assert reviewed.jobs[0].minutes == 29
+        assert not reviewed.jobs[0].preferred_starts
+    from dante.modules.chat.change_basis import Run
+    from dante.modules.intelligence.application.week_intent import parse
+    from dante.modules.temporal.personal_plan import ProtectedPlanError
+
+    changed = await issue(s, edit(ref, initial.applied, duration(37)), now())
+    async with s.factory.begin() as db:
+        after = await presentation.explain_week(db, s.ctx, 3600, event)
+        async with db.begin_nested():
+            instant = now()
+            snap = await week.snapshot(
+                await Run.bind(db, s.ctx, instant, True), parse(command.question, instant.date())
+            )
+            turn = await db.get(Turn, event.turn)
+            assert turn
+            assert turn.timeline_action
+            proposal = week.Proposal.model_validate_json(turn.timeline_action)
+            assert proposal.explanation_basis
+            assert proposal.stamp != snap.stamp
+            with pytest.raises(ProtectedPlanError):
+                week.review_choices(snap, proposal, event.revision)
+            assert (proposal.explanation_basis == snap.explanation_basis) is explicit
+            legacy = proposal.model_copy(update={"explanation_basis": None})
+            assert "explanation_basis" not in legacy.model_dump_json()
+            assert not legacy.matches(turn)
+        if explicit:
+            assert after == reviewed
+        else:
+            assert after is None
+
+    # A fresh adoption of the same original duration is not the historical field.
+    # An explicit duration is still independent of either adoption.
+    reverted = await issue(s, edit(ref, changed.applied, duration(29)), now())
+    async with s.factory.begin() as db:
+        assert await presentation.explain_week(db, s.ctx, 3600, event) == (
+            reviewed if explicit else None
+        )
+    await issue(
+        s,
+        edit(
+            ref,
+            reverted.applied,
+            FieldChange(weekly=False, dimension="period", operation="SET", period="afternoon"),
+        ),
+        now(),
+    )
+    async with s.factory.begin() as db:
+        assert await presentation.explain_week(db, s.ctx, 3600, event) is None
+
+
+@pytest.mark.parametrize("kind", [None, "routine", "event"])
+async def test_live_preference_read_cannot_cross_a_committed_clock_boundary(
+    scene: Scenario, kind: Literal["routine", "event"] | None
+) -> None:
+    from unittest.mock import patch
+
+    from dante.modules.chat import service
+
+    title = "Acquerello"
+    ref = (
+        await _existing_series(scene, event=kind == "event", title=title)
+        if kind
+        else activity(scene, title)
+    )
+    at = datetime.now(UTC)
+    subject = ("la serie " if kind else "") + title
+    with patch.object(service, "datetime", wraps=datetime) as clock:
+        clock.now.return_value = at
+        await _save_time(scene, f"Per {subject} preferisco 47 minuti", uuid7())
+    first = await view(scene, at=at)
+    assert first.entries[0].target == ref
+    question = f"Quanto tempo preferisco per {subject}?"
+
+    async def read(instant: datetime) -> str:
+        q = ChatSend(id=uuid7(), request=uuid7(), question=question)
+        with patch.object(service, "datetime", wraps=datetime) as clock:
+            clock.now.return_value = instant
+            async with scene.factory.begin() as db:
+                receipt, job = await admit(db, scene.ctx.principal, q, 3600, identity=scene.ctx)
+                assert not job
+                assert receipt.turn
+                row = await db.get(Turn, receipt.turn)
+                assert row
+                assert row.answer
+                assert not row.timeline_action
+                return row.answer
+
+    # An already committed field cannot become "missing" on a live read.
+    with pytest.raises(ProblemError, match="conflict"):
+        await read(at - timedelta(milliseconds=611))
+    assert "47 min" in await read(at)
+    later = at + timedelta(seconds=1)
+    await issue(
+        scene, edit(ref, first.revision, duration(31)).model_copy(update={"series": kind}), later
+    )
+    # A clock step must not resurrect the previous version, either.
+    with pytest.raises(ProblemError, match="conflict"):
+        await read(later - timedelta(microseconds=1))
+    assert "31 min" in await read(later)
+    past = await view(scene, at=at)
+    assert [f.minutes for f in past.entries[0].fields if f.effective] == [47]

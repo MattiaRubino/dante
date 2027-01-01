@@ -174,12 +174,39 @@ async def test_real_wire_preserves_the_home_catalog_and_all_platform_instruments
         for point in Checkpoint:
             checkpoint(point, estimated=27, observed=25, parts=3)
         with measure(AIStage.ACQUIRE, AIStageTelemetry(runtime.meter)):
-            ExplanationTelemetry(runtime.meter).record(ExplanationFamily.HABIT, True, 0.1)
+            explanation = ExplanationTelemetry(runtime.meter)
+            for family in ExplanationFamily:
+                explanation.record(family, True, 0.1)
+                explanation.record(family, False, 0.2)
     await runtime.aclose()
     messages = b"".join(payload for _, payload in collector.received)
     assert MARKER.encode() not in messages
     traces = b"".join(payload for kind, payload in collector.received if kind == "/v1/traces")
     assert traces.count(b"chat.turn.checkpoint") == len(Checkpoint)
+    # Inspect the actual exported histogram, not strings from unrelated instruments.
+    observed = set()
+    for path_seen, payload in collector.received:
+        if path_seen != "/v1/metrics":
+            continue
+        batch = ExportMetricsServiceRequest.FromString(payload)
+        for resource in batch.resource_metrics:
+            for scope in resource.scope_metrics:
+                for metric in scope.metrics:
+                    if metric.name != "dante.personal.explanation.duration":
+                        continue
+                    assert metric.unit == "s"
+                    for point in metric.histogram.data_points:
+                        labels = {a.key: a.value.string_value for a in point.attributes}
+                        assert set(labels) == {"family", "basis"}
+                        assert point.count == 1
+                        assert point.sum == (0.1 if labels["basis"] == "verified" else 0.2)
+                        assert not any(e.trace_id or e.span_id for e in point.exemplars)
+                        observed.add((labels["family"], labels["basis"]))
+    assert observed == {
+        (family.value, basis)
+        for family in ExplanationFamily
+        for basis in ("verified", "unavailable")
+    }
     for name in (
         "GET " + path,
         "chat.authority.context",

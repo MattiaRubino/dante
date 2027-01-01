@@ -106,6 +106,27 @@ async def locked(db: AsyncSession, ctx: DanteContext) -> Owner:
     return owner
 
 
+async def current_knowledge(db: AsyncSession, owner: Owner, at: datetime) -> bool:
+    """A live read cannot precede the generation it observed.
+
+    Do not advance the caller's effective time or expose future fields.
+    The unique owner/generation index bounds this check independently of
+    history size. Historical reads have their own explicit knowledge cut.
+    """
+    if owner.memory_generation == 1:
+        return True
+    return (
+        await db.scalar(
+            select(Receipt.recorded_at <= at).where(
+                Receipt.account_ref == owner.account_ref,
+                Receipt.self_person_ref == owner.self_person_ref,
+                Receipt.generation == owner.memory_generation,
+            )
+        )
+        is True
+    )
+
+
 async def _record(
     db: AsyncSession,
     owner: Owner,

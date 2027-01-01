@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from dante.context.contracts import DanteContext
 from dante.modules.memory import targets
 from dante.modules.memory.admission import normalized
-from dante.modules.memory.owner import locked
+from dante.modules.memory.owner import current_knowledge, locked
 from dante.modules.memory.rules import Resolution, SeriesKind, resolve
 from dante.platform.database.mappings.chat import ActivityPreferenceRow as Rule
 
@@ -26,7 +26,9 @@ _QUESTION = re.compile(
     r"(?:perch[éeè]|come mai|per quale motivo|why)"
     r"(?: (?:proprio |exactly )?(?:(?P<number>\d{1,4}) (?:minut[io]|minutes?|min)"
     r"|(?P<duration>questa durata|this duration|that duration)"
-    r"|(?P<period>questa fascia|this time of day|that time of day)"
+    r"|(?P<period>(?:hai (?:scelto|proposto|suggerito) )?(?:proprio )?"
+    r"(?:questa|quella|tale) fascia|(?:(?:did you (?:choose|suggest|pick|propose)|suggest|pick|choose) )?"
+    r"(?:this|that) time of day)"
     r"|(?P<name>(?:la )?(?:mattina|sera)|(?:il )?pomeriggio|(?:the )?(?:morning|afternoon|evening)s?)))?"
 )
 
@@ -88,7 +90,6 @@ class Proof(BaseModel):
         db: AsyncSession,
         ctx: DanteContext,
         turn: UUID,
-        now: datetime,
         it: bool,
         question: str,
         *,
@@ -106,6 +107,9 @@ class Proof(BaseModel):
             return missing
         owner = await locked(db, ctx)
         if owner.memory_paused:
+            return missing
+        now = datetime.now(UTC)
+        if not await current_knowledge(db, owner, now):
             return missing
         if self.kind:
             if not self.state:
@@ -131,10 +135,13 @@ class Proof(BaseModel):
                 open_start=period,
                 planning=False,
             )
-        effective = resolve(rules, at or now, now)
+        delivered = datetime.now(UTC)
+        if delivered < now:
+            return missing
+        effective = resolve(rules, at or delivered, now)
         actual = Proof.capture(ctx, turn, self.ref, self.kind, self.state, effective, at=at)
         row = effective.minutes if duration else effective.period
-        if not actual or not row or (row.ends_at and row.ends_at <= now):
+        if not actual or not row or (row.ends_at and row.ends_at <= delivered):
             return missing
         if duration:
             if (

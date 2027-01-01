@@ -758,7 +758,6 @@ async def window(
                             db,
                             ctx,
                             binding.reason_for,
-                            datetime.now(UTC),
                             head.request_language == "it",
                         )
                     elif previous.preference_proof:
@@ -767,7 +766,6 @@ async def window(
                             db,
                             ctx,
                             binding.reason_for,
-                            datetime.now(UTC),
                             head.request_language == "it",
                             head.question,
                             at=previous.slot_proof.start if previous.slot_proof else None,

@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from datetime import UTC, date, datetime
+from time import perf_counter
 from typing import Literal
 from uuid import UUID, uuid5
 
@@ -11,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
 
 from dante.context.contracts import DanteContext
+from dante.modules.intelligence.application.private_read import ReadOperation
 from dante.modules.intelligence.application.turn_graph import (
     DisplayAck,
     PresentedView,
@@ -21,9 +23,14 @@ from dante.modules.temporal.personal_plan import ProtectedPlanError
 from dante.modules.temporal.placement_read import HistoricalPlacementSession
 from dante.platform.database.mappings.chat import ChatConversationRow as Conversation
 from dante.platform.database.mappings.chat import ChatTurnRow as Turn
+from dante.platform.observability.metrics import (
+    EXPLANATION_TELEMETRY,
+    ExplanationFamily,
+    ExplanationTelemetry,
+)
 
 from . import week
-from .access import require_interactive
+from .access import private_read, require_interactive
 from .activity_time import Scope as ActivityTimeScope
 from .change_basis import Run
 from .contracts import PresentationV1, problem
@@ -300,12 +307,28 @@ async def explain_week(
         try:
             if event not in stored(turn.presentation_state).events:
                 return None
-            run = await Run.bind(db, ctx, datetime.now(UTC), turn.request_language == "it")
-            evidence = await week.explain_choices(run, turn, event.revision)
-        except ProtectedPlanError, RefusalError, ValueError:
+        except ValueError:
             return None
-        await require_interactive(db, ctx, idle, lock=True)
-        return evidence
+        started = perf_counter()
+        async with private_read(
+            db,
+            ctx,
+            idle,
+            event.turn,
+            ReadOperation.HISTORY,
+            also=(ReadOperation.DAY, ReadOperation.AVAILABILITY, ReadOperation.SESSIONS),
+        ):
+            try:
+                run = await Run.bind(db, ctx, datetime.now(UTC), turn.request_language == "it")
+                evidence = await week.explain_choices(run, turn, event.revision)
+            except ProtectedPlanError, RefusalError, ValueError:
+                evidence = None
+    telemetry = db.info.get(EXPLANATION_TELEMETRY)
+    if isinstance(telemetry, ExplanationTelemetry):
+        telemetry.record(
+            ExplanationFamily.WEEK_PLAN, evidence is not None, perf_counter() - started
+        )
+    return evidence
 
 
 async def resolve(

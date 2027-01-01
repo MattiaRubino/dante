@@ -37,6 +37,7 @@ from dante.modules.memory.owner import (
     MemoryConflictError,
     adopt_exclusion,
     apply_chat,
+    current_knowledge,
     existing_series,
     inventory,
     period_subject,
@@ -833,6 +834,8 @@ async def _single_preference(
             "Non conserverò preferenze per questa attività. La cronologia resta invariata.",
             "No preferences retained for this activity. History is unchanged.",
         )
+    if not await current_knowledge(db, owner, now):
+        raise MemoryConflictError
     if (
         selected
         and target

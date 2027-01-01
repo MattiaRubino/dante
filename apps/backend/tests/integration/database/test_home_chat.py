@@ -7051,18 +7051,38 @@ async def test_quota_sparse_window_bounds_work_over_pre_revision_and_current_his
 async def test_plan_explanation_retires_when_an_acknowledged_slot_becomes_occupied(
     migrated_database: Any, monkeypatch: pytest.MonkeyPatch, comparison: bool
 ) -> None:
+    from dataclasses import replace
     from time import monotonic
+    from typing import override
+    from unittest.mock import patch
 
+    from opentelemetry.metrics import NoOpMeter
     from tests.integration.database.chat_delivery_support import clients
     from tests.integration.database.watch_support import owner_scene
     from tests.integration.temporal.support.life_area import ensure_test_life_area
 
-    from dante.modules.chat import presentation, week
+    from dante.modules.chat import access, presentation, week
     from dante.modules.chat.contracts import PresentationV1
+    from dante.modules.intelligence.application.private_read import InteractiveAccess, Projection
     from dante.modules.temporal import week_solver
     from dante.modules.temporal.activity import TemporalActivityApplication
     from dante.modules.temporal.schedule import AbsoluteIntervalPlacement
+    from dante.platform.observability.metrics import (
+        EXPLANATION_TELEMETRY,
+        ExplanationFamily,
+        ExplanationTelemetry,
+    )
 
+    signals: list[tuple[ExplanationFamily, bool]] = []
+
+    class Recorded(ExplanationTelemetry):
+        @override
+        def record(self, family: ExplanationFamily, verified: bool, elapsed: float) -> None:
+            super().record(family, verified, elapsed)
+            assert elapsed >= 0
+            signals.append((family, verified))
+
+    meter = Recorded(NoOpMeter("test"))
     monkeypatch.setenv("DANTE_UAT_CHAT_ENABLED", "0")
     async with owner_scene(migrated_database, monkeypatch) as s, clients(s) as (client, _):
         viewer = await _view_context(s, client)
@@ -7091,8 +7111,11 @@ async def test_plan_explanation_retires_when_an_acknowledged_slot_becomes_occupi
         monkeypatch.setattr(week_solver, "solve", forbidden)
         monkeypatch.setattr(week_solver, "solve_if_needed", forbidden)
         async with s.factory.begin() as db:
+            db.info[EXPLANATION_TELEMETRY] = meter
             review = await presentation.explain_week(db, viewer, 3600, event)
             assert review
+            assert review.personal == (week.PersonalUse((), ()),)
+            assert signals == [(ExplanationFamily.WEEK_PLAN, True)]
             assert len(review.options) == 1
             assert not review.equivalent
             assert review.compared is comparison
@@ -7103,6 +7126,39 @@ async def test_plan_explanation_retires_when_an_acknowledged_slot_becomes_occupi
             assert '"compared"' not in legacy
             assert week.Proposal.model_validate_json(legacy).compared is None
 
+        # Both negative cases leave the real session, plan and page intact.
+        # The two page checks and the two read phases must not fan out per projection.
+        original_access = access.current_access
+        phases: list[bool] = []
+
+        async def at_boundary(*args: Any, **kwargs: Any) -> InteractiveAccess:
+            current = await original_access(*args, **kwargs)
+            assert current
+            phases.append(kwargs["publishing"])
+            if comparison and phases == [False, True, False, True]:
+                return replace(
+                    current,
+                    sources=tuple(
+                        replace(source, denied=source.denied | {Projection.OCCUPANCY})
+                        for source in current.sources
+                    ),
+                )
+            return current
+
+        now = datetime.now(UTC)
+        delivery = now if comparison else now - timedelta(microseconds=1)
+        with (
+            patch.object(access, "current_access", at_boundary),
+            patch.object(access, "datetime", wraps=datetime) as clock,
+        ):
+            clock.now.side_effect = (now, now, now, delivery)
+            async with s.factory.begin() as db:
+                db.info[EXPLANATION_TELEMETRY] = meter
+                with pytest.raises(ProblemError, match=r"^chat\.session$"):
+                    await presentation.explain_week(db, viewer, 3600, event)
+        assert phases == [False, True, False, True]
+        assert signals == [(ExplanationFamily.WEEK_PLAN, True)]
+
         start = datetime(2090, 5, 4, 14, tzinfo=UTC)
         await TemporalActivityApplication(s.factory).create_activity_with_schedule(
             self_person_ref=viewer.self_person_ref,
@@ -7112,7 +7168,12 @@ async def test_plan_explanation_retires_when_an_acknowledged_slot_becomes_occupi
             placement=AbsoluteIntervalPlacement(start, start + timedelta(minutes=10)),
         )
         async with s.factory.begin() as db:
+            db.info[EXPLANATION_TELEMETRY] = meter
             assert await presentation.explain_week(db, viewer, 3600, event) is None
+            assert signals == [
+                (ExplanationFamily.WEEK_PLAN, True),
+                (ExplanationFamily.WEEK_PLAN, False),
+            ]
             assert (
                 await db.scalar(select(Turn.timeline_action).where(Turn.turn_ref == event.turn))
                 == raw

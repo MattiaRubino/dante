@@ -5,7 +5,7 @@ A later explanation checks the decisive versions under the memory owner lock.
 """
 
 import re
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import override
 from uuid import UUID, uuid5
 
@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from dante.context.contracts import DanteContext
 from dante.modules.memory import targets
 from dante.modules.memory.admission import normalized
-from dante.modules.memory.owner import locked
+from dante.modules.memory.owner import current_knowledge, locked
 from dante.modules.memory.rules import Resolution, SeriesKind, resolve
 
 
@@ -25,7 +25,7 @@ def requested(text: str) -> bool:
     return bool(
         re.fullmatch(
             r"(?:(?:perch[éeè]|come mai|per quale motivo)(?: (?:hai (?:scelto|proposto|suggerito) )?"
-            r"(?:(?:proprio )?(?:quest[oa]|quell[oa]|quell'|quest'|tale) ?(?:orario|ora|fascia|proposta)))?"
+            r"(?:(?:proprio )?(?:quest[oa]|quell[oa]|quell'|quest'|tale) ?(?:orario|ora|proposta)))?"
             r"|why(?: (?:(?:did you (?:choose|suggest|pick|propose)|suggest|pick|choose) )?(?:that|this) (?:time|slot|time slot|suggestion))?)",
             normalized(text),
         )
@@ -96,13 +96,14 @@ class Proof(BaseModel):
             basis=uuid5(turn, repr(("slot-reason/v1", key))),
         )
 
-    async def project(
-        self, db: AsyncSession, ctx: DanteContext, turn: UUID, now: datetime, it: bool
-    ) -> str:
+    async def project(self, db: AsyncSession, ctx: DanteContext, turn: UUID, it: bool) -> str:
         missing = unavailable(it)
         owner = await locked(db, ctx)
         state = await targets.current(db, owner.self_person_ref, self.kind, self.ref)
         if state is None:
+            return missing
+        now = datetime.now(UTC)
+        if (self.uses_duration or self.preferred) and not await current_knowledge(db, owner, now):
             return missing
         rules = await targets.proposal_fields(
             db,
@@ -129,7 +130,18 @@ class Proof(BaseModel):
             )
         except ValueError:
             return missing
-        if actual != self:
+        delivered = datetime.now(UTC)
+        if (
+            delivered < now
+            or actual != self
+            or any(
+                needed and row and row.ends_at and row.ends_at <= delivered
+                for needed, row in (
+                    (self.uses_duration, effective.minutes),
+                    (self.preferred, effective.period),
+                )
+            )
+        ):
             return missing
         if not self.preferred:
             return (

@@ -265,6 +265,7 @@ class ExplanationFamily(Enum):
     HABIT = "habit"
     PREFERENCE = "preference"
     SERIES_SLOT = "series_slot"
+    WEEK_PLAN = "week_plan"
 
 
 def _valid_observation(family: object, verified: object) -> bool:

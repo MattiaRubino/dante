@@ -2,7 +2,7 @@
 
 import asyncio
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
 from hashlib import sha256
 from time import monotonic
@@ -19,7 +19,7 @@ from dante.modules.intelligence.application.criteria import Alternative, exact, 
 from dante.modules.intelligence.application.turn_policy import memory_exclusion
 from dante.modules.intelligence.application.week_intent import Request, option_ref, parse
 from dante.modules.memory import targets
-from dante.modules.memory.owner import turn_memory_boundary
+from dante.modules.memory.owner import current_knowledge, turn_memory_boundary
 from dante.modules.memory.rules import BANDS, exclusions, segments
 from dante.modules.temporal import application as cal
 from dante.modules.temporal import availability, personal_plan
@@ -87,6 +87,10 @@ class Proposal(TurnAction):
     equivalent: bool = False
     # Retain the original turn fingerprint for previews issued before comparison evidence.
     compared: bool | None = Field(default=None, strict=True, exclude_if=lambda value: value is None)
+    # Optional on older turns. Never accepted by adoption or execution.
+    explanation_basis: str | None = Field(
+        default=None, pattern=r"^[0-9a-f]{64}$", exclude_if=lambda value: value is None
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,6 +115,8 @@ class CivilClause:
     forbidden: tuple[ws.Span, ...]
     preferred: tuple[ws.Span | None, ...]
     fields: tuple[str, ...]
+    # Ephemeral linkage for repeated uses, never serialized into the plan.
+    bands: tuple[UUID | None, ...] = field(default=(), repr=False)
 
     def fingerprint(self) -> str:
         # Keep the existing week/v2 wire identity, including list spellings.
@@ -130,6 +136,7 @@ class Snapshot:
     floor: int = 0
     inventory: tuple[tuple[UUID, UUID, int, int, int], ...] = ()
     civil: tuple[CivilClause, ...] = ()
+    explanation_basis: str | None = field(default=None, repr=False)
 
 
 def clock(n: int) -> str:
@@ -148,6 +155,7 @@ async def _civil_rules(
     request: Request,
     sources: dict[int, UUID],
     instance: personal_plan.Source | None,
+    bounds: list[tuple[datetime, datetime]],
 ) -> tuple[CivilClause, ...]:
     """Bind each move by identity. A new task can use only an unambiguous active title."""
     owner = await run.db.get(Owner, run.ctx.principal.account_ref, populate_existing=True)
@@ -183,6 +191,8 @@ async def _civil_rules(
         bound[i] = subject, use_duration, use_start
         groups.setdefault((use_duration, use_start), set()).add(subject)
 
+    if bound and not await current_knowledge(run.db, owner, run.now):
+        raise personal_plan.ProtectedPlanError
     # A repeated subject can be requested with different open dimensions.
     # Batch only equal permissions. Explicit choices must never inherit fields.
     inputs: dict[tuple[bool, bool], dict[targets.Key, list[ActivityPreferenceRow]]] = {}
@@ -200,19 +210,25 @@ async def _civil_rules(
             )
         )
     evidence: list[CivilClause] = []
+    # Reuse only within this snapshot, after the common authorized read.
+    # An occurrence must resolve its own governing series separately.
+    shared: dict[tuple[UUID, bool, bool, int | None, ws.Span], CivilClause] = {}
     for i, (subject, use_duration, use_start) in bound.items():
         item = request.items[i]
+        key = subject, use_duration, use_start, item.due, item.only
+        if not item.single_instance and key in shared:
+            evidence.append(replace(shared[key], position=i))
+            continue
         rules = inputs[use_duration, use_start].get((subject, None), [])
         minutes: int | None = None
         if use_duration:
             # One job has one duration. A horizon with different applicable
             # values cannot be resolved by sampling just its first morning.
             durations: set[int | None] = set()
+            lo = max(request.window[0], item.only[0])
+            hi = min(request.window[1], item.only[1])
             for d in range(request.days if item.due is None else item.due + 1):
-                day = request.first + timedelta(days=d)
-                start, _ = local_day_utc_bounds(day, run.zone)
-                lo = max(request.window[0], item.only[0])
-                hi = min(request.window[1], item.only[1])
+                start, _ = bounds[d]
                 left = max(run.now, start + timedelta(minutes=lo))
                 right = start + timedelta(minutes=hi)
                 if left < right:
@@ -245,18 +261,18 @@ async def _civil_rules(
             continue
         forbidden = tuple(sorted(BANDS[key] for key in exclusions(rules, run.now, run.now)))
         preferred: list[ws.Span | None] = []
-        if not owner.memory_paused and not item.prefer:
-            for d in range(request.days):
-                start, end = local_day_utc_bounds(request.first + timedelta(days=d), run.zone)
+        bands: list[UUID | None] = []
+        if use_start:
+            periods = [r for r in rules if r.dimension == "period"]
+            for start, end in bounds:
                 left = max(run.now, start)
-                windows = segments(
-                    [r for r in rules if r.dimension == "period"], left, end, run.now
-                )
+                windows = segments(periods, left, end, run.now)
                 # A decision (including a mask) on the instance wins. A
                 # change within a day cannot be reduced to a day-wide score.
                 if series_rules and len(windows) == 1 and windows[0][2].period is None:
                     windows = segments(series_rules, left, end, run.now)
                 period = windows[0][2].period if len(windows) == 1 else None
+                bands.append(period.field_ref if period and period.period else None)
                 preferred.append(
                     next(
                         (span for key, span in BANDS.items() if period and period.period == key),
@@ -278,8 +294,11 @@ async def _civil_rules(
                             if use_duration or r.dimension != "minutes"
                         )
                     ),
+                    tuple(bands),
                 )
             )
+            if not item.single_instance:
+                shared[key] = evidence[-1]
     return tuple(evidence)
 
 
@@ -287,6 +306,7 @@ async def snapshot(run: Run, request: Request) -> Snapshot:
     zone = ZoneInfo(run.zone)
     now = run.now.astimezone(zone)
     days = []
+    bounds = []
     root = await read_root(run.db, run.actor)
     evidence = []
     release = None
@@ -298,6 +318,7 @@ async def snapshot(run: Run, request: Request) -> Snapshot:
     for d in range(request.days):
         day = request.first + timedelta(days=d)
         left, right = local_day_utc_bounds(day, run.zone)
+        bounds.append((left, right))
         if right - left != timedelta(days=1):
             raise RefusalError(
                 "La finestra include un cambio d'ora. Scegli un intervallo senza cambio d'ora.",
@@ -386,7 +407,7 @@ async def snapshot(run: Run, request: Request) -> Snapshot:
         )
         for item in request.items
     ]
-    civil = await _civil_rules(run, request, sources, instance)
+    civil = await _civil_rules(run, request, sources, instance, bounds)
     if civil:
         evidence.append([rule.fingerprint() for rule in civil])
     for rule in civil:
@@ -425,8 +446,28 @@ async def snapshot(run: Run, request: Request) -> Snapshot:
         conditional = ("week/conditional-v1", request.protected_move, stamp, week, release)
         basis = ("week/instance-v1", conditional, instance) if instance else conditional
         stamp = sha256(repr(basis).encode()).hexdigest()
+    placements = tuple(sorted(inventory))
+    explanation_basis = None
+    if civil and request.protected_move is None:
+        # A profile edit advances the shared availability root, even for
+        # fields the request explicitly supplied. Bind the read-only review
+        # to the observed inputs, across the complete window and all jobs.
+        # Both issuance and review still require a stable *current* root.
+        material = (
+            "week/explanation-v1",
+            root.person,
+            root.membership,
+            root.epoch,
+            request,
+            week,
+            release,
+            placements,
+            evidence,
+            tuple(c.bands for c in civil),
+        )
+        explanation_basis = sha256(repr(material).encode()).hexdigest()
     snap = Snapshot(
-        request, week, stamp, release, root, instance, floor, tuple(sorted(inventory)), civil
+        request, week, stamp, release, root, instance, floor, placements, civil, explanation_basis
     )
     require(_clauses(snap))
     return snap
@@ -774,27 +815,28 @@ def verified_options(
     checked = tuple(ws.audit(snap.week, option.starts) for option in options)
     if checked != options:
         raise ValueError("inconsistent plan")
-    return _rank(snap, checked, session, revision)
+    return _rank(snap.week, snap.stamp, checked, session, revision)
+
+
+def _costs(week: ws.Week, option: ws.Option) -> tuple[int, ...]:
+    empty = sum(
+        free == day.window[1] - day.window[0]
+        for free, day in zip(option.free, week.days, strict=True)
+    )
+    return option.moves, option.shift, option.missed, max(option.loads), -empty
 
 
 def _rank(
-    snap: Snapshot, options: tuple[ws.Option, ...], session: UUID, revision: int
+    week: ws.Week, stamp: str, options: tuple[ws.Option, ...], session: UUID, revision: int
 ) -> tuple[ws.Option, ...]:
     by_ref = {}
     candidates = []
     for position, checked in enumerate(options):
         if checked.covered != options[0].covered:
             raise ValueError("inconsistent plan")
-        key = option_ref(session, snap.stamp, revision, checked.starts)
+        key = option_ref(session, stamp, revision, checked.starts)
         by_ref[key] = checked
-        empty = sum(
-            n == d.window[1] - d.window[0]
-            for n, d in zip(checked.free, snap.week.days, strict=True)
-        )
-        costs = tuple(
-            exact(n)
-            for n in (checked.moves, checked.shift, checked.missed, max(checked.loads), -empty)
-        )
+        costs = tuple(exact(n) for n in _costs(week, checked))
         candidates.append(Alternative(key, None, costs, position))
     menu = order(tuple(candidates))
     return tuple(by_ref[item.ref] for item in menu.verified)
@@ -1127,15 +1169,20 @@ async def preview(
         origin_schedule=snap.release,
         equivalent=equivalent,
         compared=result.compared,
+        explanation_basis=snap.explanation_basis,
     )
 
 
 def review_choices(snap: Snapshot, proposal: Proposal, revision: int) -> tuple[ws.Option, ...]:
+    """Action path: the complete root-bound stamp must still match."""
+    require(proposal.stamp == snap.stamp)
+    return _audit_menu(snap, proposal, revision)
+
+
+def _audit_menu(snap: Snapshot, proposal: Proposal, revision: int) -> tuple[ws.Option, ...]:
     """Reconstruct the acknowledged menu without searching for substitutes."""
     choices = proposal.choices
-    require(
-        1 <= len(choices) <= 2 and revision >= 1 and proposal.stamp == snap.stamp and _clauses(snap)
-    )
+    require(1 <= len(choices) <= 2 and revision >= 1 and _clauses(snap))
     first = choices[0].bundle
     reviewed = []
     for choice in choices:
@@ -1160,10 +1207,73 @@ def review_choices(snap: Snapshot, proposal: Proposal, revision: int) -> tuple[w
         reviewed.append(option)
     options = tuple(reviewed)
     try:
-        require(_rank(snap, options, first.session, revision) == options)
+        require(_rank(snap.week, proposal.stamp, options, first.session, revision) == options)
     except ValueError as exc:
         raise personal_plan.ProtectedPlanError from exc
     return options
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class PersonalUse:
+    """Job positions in a single shown option. No subject, title or rule identifiers."""
+
+    duration: tuple[int, ...]
+    band: tuple[int, ...]
+
+
+def personal_use(
+    snap: Snapshot, options: tuple[ws.Option, ...], *, compared: bool | None
+) -> tuple[PersonalUse, ...]:
+    """Explain only audited options. Neither presentation order nor a tie proves causality."""
+    uses = tuple(
+        PersonalUse(
+            tuple(
+                c.position
+                for c in snap.civil
+                if c.minutes and option.starts[c.position] is not None
+            ),
+            (),
+        )
+        for option in options
+    )
+    if compared is not True or len(options) != 2 or not snap.civil:
+        return uses
+    primary, alternative = options
+    # Compare the same work, including omissions. Never credit a preference
+    # for dropping a task or changing the number of moves.
+    if any(
+        (a is None) != (b is None) for a, b in zip(primary.starts, alternative.starts, strict=True)
+    ):
+        return uses
+    left, right = _costs(snap.week, primary), _costs(snap.week, alternative)
+    if left[:2] != right[:2] or primary.missed >= alternative.missed:
+        return uses
+    # Neutralize all uses of the same version together, including repeated
+    # subjects. Opposing contributions cancel. Do not equate equal clock
+    # bands with the same rule across days, subjects or weekly exceptions.
+    deltas: dict[UUID, int] = {}
+    hits: list[tuple[int, UUID]] = []
+    for clause in snap.civil:
+        i = clause.position
+        first, second = primary.starts[i], alternative.starts[i]
+        if first is None or second is None or not clause.bands:
+            continue
+        d, start = divmod(first, ws.DAY)
+        other_day, other_start = divmod(second, ws.DAY)
+        key = clause.bands[d]
+        band = clause.preferred[d]
+        other = clause.preferred[other_day]
+        other_key = clause.bands[other_day]
+        if key and band and not band[0] <= start < band[1]:
+            deltas[key] = deltas.get(key, 0) - 1
+        if other_key and other and not other[0] <= other_start < other[1]:
+            deltas[other_key] = deltas.get(other_key, 0) + 1
+            if key == other_key and band and band[0] <= start < band[1]:
+                hits.append((i, key))
+    # Only a strict reversal between these two audited plans is proof.
+    # No claims about unseen solutions or neutral ties.
+    decisive = tuple(i for i, key in hits if (left[2] + deltas[key], *left[3:]) > right[2:])
+    return replace(uses[0], band=decisive), uses[1]
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -1184,6 +1294,7 @@ class PlanEvidence:
     focus_limit: int
     jobs: tuple[ws.Job, ...]
     options: tuple[ws.Option, ...]
+    personal: tuple[PersonalUse, ...]
 
 
 async def explain_choices(run: Run, parent: ChatTurnRow, revision: int) -> PlanEvidence:
@@ -1197,7 +1308,11 @@ async def explain_choices(run: Run, parent: ChatTurnRow, revision: int) -> PlanE
     await lock_roots(run.db, run.actor)
     snap = await snapshot(run, request)
     require(snap.release == proposal.origin_schedule)
-    options = review_choices(snap, proposal, revision)
+    if proposal.explanation_basis is None:
+        options = review_choices(snap, proposal, revision)
+    else:
+        require(proposal.explanation_basis == snap.explanation_basis)
+        options = _audit_menu(snap, proposal, revision)
     if proposal.equivalent:
         pair = equivalent_pair(snap, options[0])
         # A previous tie breaker can change the order, never the displayed identities.
@@ -1218,8 +1333,11 @@ async def explain_choices(run: Run, parent: ChatTurnRow, revision: int) -> PlanE
         week.limit,
         week.free_days,
         week.focus_limit,
-        week.jobs,
+        tuple(
+            replace(job, preferred_starts=()) if job.preferred_starts else job for job in week.jobs
+        ),
         options,
+        personal_use(snap, options, compared=proposal.compared),
     )
 
 
