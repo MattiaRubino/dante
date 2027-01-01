@@ -90,7 +90,7 @@ class Inventory:
 
     @property
     def digest(self) -> str:
-        value = sha256(b"home-charges:v4:usd_nano")
+        value = sha256(b"home-charges:v5:usd_nano")
         value.update(bytes.fromhex(self.quota_digest))
         value.update(bytes([self.busy]))
         for row in self.debits:
@@ -142,6 +142,14 @@ async def _control(db: AsyncSession) -> Control:
 
 async def isolate(db: AsyncSession, recovery: UUID, *, expected: int) -> Quarantine:
     """Commit this transaction before inspecting a restored database."""
+    # The next generation must still fit PostgreSQL bigint.
+    if (
+        not isinstance(recovery, UUID)
+        or not recovery.int
+        or type(expected) is not int
+        or not 0 <= expected < 2**63 - 1
+    ):
+        raise RecoveryError("stale_generation")
     control = await _control(db)
     if control.recovery_ref == recovery and control.isolated and control.generation == expected + 1:
         return Quarantine(recovery, control.generation)
@@ -221,13 +229,15 @@ def _verify_movement(
     held = max(a.reserved, confirmed) if m.kind == "partial" else confirmed
     if (confirmed, held) != (m.confirmed, m.held):
         raise RecoveryError("inconsistent_proof")
-    return _digest(m.identity, m.ordinal, m.kind, confirmed, held, m.amount)
+    return _digest(
+        m.identity, m.ordinal, m.kind, confirmed, held, m.amount, m.recorded_at.astimezone(UTC)
+    )
 
 
 async def inventory(db: AsyncSession) -> Inventory:
     """Fence policy changes and include technical usage even at zero charge."""
     await lock_budget(db)
-    limits = sha256(b"home-quotas:v2")
+    limits = sha256(b"home-quotas:v3")
     policies = (await db.execute(select(Policy.__table__).order_by(Policy.revision))).all()
     if not policies:
         raise RecoveryError("missing_quota_policy")
@@ -296,7 +306,14 @@ async def inventory(db: AsyncSession) -> Inventory:
                 limits.update(
                     bytes.fromhex(
                         _digest(
-                            account, turn, revision, ceiling, tokens, tariff, at.astimezone(UTC)
+                            account,
+                            person,
+                            turn,
+                            revision,
+                            ceiling,
+                            tokens,
+                            tariff,
+                            at.astimezone(UTC),
                         )
                     )
                 )
@@ -346,6 +363,12 @@ async def inventory(db: AsyncSession) -> Inventory:
                     bytes.fromhex(
                         _digest(
                             entry.attempt_ref,
+                            # A monetary settlement may normalize a refusal.
+                            # The original decision and its deadline basis
+                            # remain independently significant at recovery.
+                            entry.outcome,
+                            entry.created_at.astimezone(UTC),
+                            entry.finished_at.astimezone(UTC) if entry.finished_at else None,
                             entry.quota_revision,
                             entry.quota_ceiling,
                             entry.quota_tokens,
@@ -441,7 +464,13 @@ async def reconcile_copy(
     if not control.isolated:
         raise RecoveryError("isolation_required")
     if (
-        proof is None
+        not isinstance(proof, Attestation)
+        or type(release) is not bool
+        or not isinstance(proof.quarantine, Quarantine)
+        or type(proof.quarantine.generation) is not int
+        or not isinstance(proof.quarantine.recovery, UUID)
+        or not proof.quarantine.recovery.int
+        or not isinstance(proof.valid_until, datetime)
         or proof.quarantine != (control.recovery_ref, control.generation)
         or proof.exhaustive is not True
         or proof.prior_workers_fenced is not True

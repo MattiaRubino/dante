@@ -161,7 +161,7 @@ class _Decision(_Receipt):
 
 
 class _Coverage(_Envelope):
-    inventory: Literal["home-charges:v4:usd_nano"]
+    inventory: Literal["home-charges:v5:usd_nano"]
     digest: _Digest
     exhaustive: bool
     prior_workers_fenced: bool

@@ -130,7 +130,7 @@ async def _decide(
     *,
     restored: UUID | None,
 ) -> HealthPermissionState:
-    if restored is not None and command.decision != "revoke":
+    if restored is not None and command.decision not in {"pause", "revoke"}:
         raise MemoryConflictError
     row = await _current(db, ctx)
     current = _project(row)

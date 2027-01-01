@@ -5,14 +5,20 @@ checkpoints and intervening withdrawals. Historical receipt keys are supplied
 by the isolated writer, never included with chat text or old values in the feed. Unsupported changes keep the restored family in quarantine.
 """
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from uuid import UUID
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from dante.context.contracts import DanteContext
+from dante.platform.database.mappings.application_context import (
+    AccountApplicationContextRow as Owner,
+)
+from dante.platform.database.mappings.chat import MemoryReceiptRow as Receipt
 
 from . import health_permission, owner
 from .evidence import Checkpoint, manifest, rebuild
@@ -41,22 +47,26 @@ class Withdrawal:
             or not isinstance(self.recorded, datetime)
             or self.recorded.utcoffset() is None
             or not isinstance(change, (MemoryChange, health_permission.HealthPermissionChoice))
-            or change.confirm_erasure is not True
         ):
             raise MemoryConflictError
         if isinstance(change, MemoryChange):
-            if not owner.restorable_erasure(change):
+            if not owner.restorable_restriction(change):
                 raise MemoryConflictError
             return
         # Internal copies can bypass Pydantic construction. A historical
-        # revocation must refer to an existing permission under this notice.
+        # restriction must refer to an existing permission under this notice.
         try:
             checked = health_permission.HealthPermissionChoice.model_validate(
                 dict(change), strict=True
             )
         except ValueError:
             raise MemoryConflictError from None
-        if checked.decision != "revoke" or checked.expected is None:
+        if (
+            checked.decision not in {"pause", "revoke"}
+            or checked.confirm_erasure != (checked.decision == "revoke")
+            or checked.expected is None
+            or checked.expected == self.revision
+        ):
             raise MemoryConflictError
 
 
@@ -65,6 +75,124 @@ class Recovery:
     base: Checkpoint
     latest: Checkpoint
     withdrawals: tuple[Withdrawal, ...]
+    # Ordered request IDs from the independently closed segment. Never
+    # reconstruct this coverage index from the imported commands or DB.
+    committed: tuple[UUID, ...] = ()
+
+
+def _validated(proof: Recovery | None, current: Owner, limit: int) -> Recovery:
+    if (
+        not isinstance(proof, Recovery)
+        or type(limit) is not int
+        or limit < 1
+        or not isinstance(proof.withdrawals, tuple)
+        or not isinstance(proof.committed, tuple)
+        or len(proof.withdrawals) > limit
+        or len(proof.committed) != len(proof.withdrawals)
+        or any(
+            not isinstance(c, Checkpoint)
+            or c.status != "COMMITTED"
+            or (c.account, c.person) != (current.account_ref, current.self_person_ref)
+            or type(c.generation) is not int
+            or c.generation < 1
+            or (c.revision is not None and not isinstance(c.revision, UUID))
+            or (c.generation > 1 and c.revision is None)
+            or not isinstance(c.manifest, str)
+            or re.fullmatch(r"[a-f0-9]{64}", c.manifest) is None
+            for c in (proof.base, proof.latest)
+        )
+        or (not proof.withdrawals and proof.base != proof.latest)
+        or (bool(proof.withdrawals) and proof.base.manifest == proof.latest.manifest)
+    ):
+        raise MemoryConflictError
+
+    # Health has its own revision lineage, independent of ordinary
+    # generations. Timestamps cannot order the two families.
+    generation, revision = proof.base.generation, proof.base.revision
+    health: Withdrawal | None = None
+    revisions: set[UUID] = set()
+    requests: set[UUID] = set()
+    for request, event in zip(proof.committed, proof.withdrawals, strict=True):
+        if (
+            not isinstance(event, Withdrawal)
+            or not isinstance(request, UUID)
+            or event.command.request != request
+            or request in requests
+            or event.revision in revisions
+        ):
+            raise MemoryConflictError
+        requests.add(request)
+        revisions.add(event.revision)
+        if isinstance(event.command, MemoryChange):
+            if event.command.expected != revision or event.revision == revision:
+                raise MemoryConflictError
+            generation += 1
+            revision = event.revision
+        else:
+            if health is not None and (
+                health.revision != event.command.expected
+                or not isinstance(health.command, health_permission.HealthPermissionChoice)
+                or health.command.decision != "pause"
+                or event.command.decision != "revoke"
+            ):
+                raise MemoryConflictError
+            health = event
+    if (generation, revision) != (proof.latest.generation, proof.latest.revision):
+        raise MemoryConflictError
+    return proof
+
+
+async def _verify_replay(
+    db: AsyncSession, ctx: DanteContext, current: Owner, proof: Recovery
+) -> None:
+    """A lost acknowledgement never waives checks on the supplied withdrawals."""
+    if proof.latest.generation > proof.base.generation:
+        expected = iter(w for w in proof.withdrawals if isinstance(w.command, MemoryChange))
+        rows = await db.stream_scalars(
+            select(Receipt)
+            .where(
+                Receipt.account_ref == current.account_ref,
+                Receipt.self_person_ref == current.self_person_ref,
+                Receipt.generation > proof.base.generation,
+                Receipt.generation <= proof.latest.generation,
+            )
+            .order_by(Receipt.generation)
+            .execution_options(populate_existing=True, yield_per=128)
+        )
+        try:
+            async for row in rows:
+                event = next(expected, None)
+                if (
+                    event is None
+                    or not isinstance(event.command, MemoryChange)
+                    or row.request_ref != event.command.request
+                    or row.action != event.command.action
+                    or row.revision != event.revision
+                    or row.recorded_at != event.recorded.astimezone(UTC)
+                    or (
+                        event.receipt_format is not None
+                        and owner.receipt_format(row.intent) != event.receipt_format
+                    )
+                ):
+                    raise MemoryConflictError
+                owner._verified_receipt(db, current, row, event.command, None, "SETTINGS", None)
+        finally:
+            await rows.close()
+        if next(expected, None) is not None:
+            raise MemoryConflictError
+    # Only the terminal permission survives a revocation. Never reconstruct
+    # protected data to prove that the earlier pause preceded it.
+    for event in reversed(proof.withdrawals):
+        if isinstance(event.command, health_permission.HealthPermissionChoice):
+            state = await health_permission.decision_receipt(db, ctx, event.command)
+            if (
+                state.revision != event.revision
+                or state.granted
+                or state.paused != (event.command.decision == "pause")
+                or state.changed_at != event.recorded.astimezone(UTC)
+            ):
+                raise MemoryConflictError
+            break
 
 
 async def reconcile(
@@ -78,25 +206,19 @@ async def reconcile(
     """Never expose the imported generation, even for an apparently complete queue."""
     async with db.begin_nested():
         current = await owner.locked(db, ctx)
-        trusted = authority()
-        if (
-            trusted is None
-            or type(limit) is not int
-            or limit < 1
-            or not isinstance(trusted.withdrawals, tuple)
-            or len(trusted.withdrawals) > limit
-            or any(
-                c.status != "COMMITTED"
-                or (c.account, c.person) != (current.account_ref, current.self_person_ref)
-                for c in (trusted.base, trusted.latest)
-            )
-            or len({w.revision for w in trusted.withdrawals}) != len(trusted.withdrawals)
-            or len({w.command.request for w in trusted.withdrawals}) != len(trusted.withdrawals)
+        trusted = _validated(authority(), current, limit)
+        # When only the permission changed, both ordinary headers match.
+        # Compare the manifest to disambiguate those cuts. Otherwise a
+        # replay needs just the single complete scan inside rebuild().
+        original = None
+        if trusted.withdrawals and trusted.base.matches(current):
+            original = await manifest(db, ctx)
+        if trusted.latest.matches(current) and (
+            original is None or original == trusted.latest.manifest
         ):
-            raise MemoryConflictError
-        original = await manifest(db, ctx)
-        if original != trusted.latest.manifest:
-            if original != trusted.base.manifest or not trusted.base.matches(current):
+            await _verify_replay(db, ctx, current, trusted)
+        else:
+            if original != trusted.base.manifest:
                 raise MemoryConflictError
             for event in trusted.withdrawals:
                 command = event.command
@@ -118,13 +240,13 @@ async def reconcile(
                     if (
                         permission.revision != event.revision
                         or permission.granted
-                        or permission.paused
+                        or permission.paused != (command.decision == "pause")
                     ):
                         raise MemoryConflictError
             await db.flush()
         # Verify the full final projection, including the absence of omitted
         # records and all scope revisions. A mismatch rolls back the savepoint.
         projection = await rebuild(db, ctx, now=now, independent=trusted.latest)
-        if authority() != trusted:
+        if _validated(authority(), current, limit) != trusted:
             raise MemoryConflictError
         return projection

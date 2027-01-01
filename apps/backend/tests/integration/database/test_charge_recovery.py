@@ -291,6 +291,9 @@ async def test_only_exact_fresh_operator_release_can_end_quarantine(scene: Scena
     second, b = _priced_attempt(s, 2)
     try:
         async with factory.begin() as db:
+            for ref, generation in ((uuid7(), False), (UUID(int=0), 0), (uuid7(), 2**63 - 1)):
+                with pytest.raises(recovery.RecoveryError, match="stale_generation"):
+                    await recovery.isolate(db, ref, expected=generation)
             ticket = await recovery.isolate(db, uuid7(), expected=0)
         async with s.factory.begin() as db:
             assert not await ledger.affordable(db, 0)
@@ -324,6 +327,16 @@ async def test_only_exact_fresh_operator_release_can_end_quarantine(scene: Scena
                 )
             corrected = await recovery.inventory(db)
             grant = replace(proof, digest=corrected.digest, release_approved=True)
+            for invalid in (
+                replace(grant, quarantine=recovery.Quarantine(ticket.recovery, True)),
+                replace(grant, valid_until=deadline.replace(tzinfo=None)),
+            ):
+                with pytest.raises(recovery.RecoveryError, match="unproven_history"):
+                    await recovery.reconcile_copy(db, corrected, invalid, release=True)
+            untyped_flag: Any = 1
+            with pytest.raises(recovery.RecoveryError, match="unproven_history"):
+                await recovery.reconcile_copy(db, corrected, grant, release=untyped_flag)
+            assert await db.scalar(select(Control.isolated))
             after = await recovery.reconcile_copy(db, corrected, grant, release=True)
             assert after.balance == Balance(confirmed=8)
         async with s.factory.begin() as db:
@@ -841,7 +854,7 @@ async def test_signed_exception_withdrawn_after_flush_cannot_leave_a_charge(
 
 def _coverage(final: recovery.Inventory, *, release: bool = False) -> dict[str, Any]:
     return {
-        "inventory": "home-charges:v4:usd_nano",
+        "inventory": "home-charges:v5:usd_nano",
         "digest": final.digest,
         "exhaustive": True,
         "prior_workers_fenced": True,
@@ -866,7 +879,7 @@ async def test_signed_release_must_remain_authorized_through_commit(scene: Scena
             ticket = await recovery.isolate(db, uuid7(), expected=0)
             cut = await recovery.inventory(db)
         fields = _coverage(cut, release=True)
-        grant, (approval, review, unfenced, future) = await _signed(
+        grant, (approval, review, unfenced, future, obsolete) = await _signed(
             Purpose.RELEASE,
             ticket,
             None,
@@ -874,6 +887,7 @@ async def test_signed_release_must_remain_authorized_through_commit(scene: Scena
             _coverage(cut),
             {**fields, "prior_workers_fenced": False},
             {**fields, "iat": int(datetime.now(UTC).timestamp()) + 600},
+            {**fields, "inventory": "home-charges:v4:usd_nano"},
         )
         live: Grant | None = grant
         authority = AccountingAuthority(lambda: live)
@@ -881,6 +895,7 @@ async def test_signed_release_must_remain_authorized_through_commit(scene: Scena
             (review, "unverified_inventory"),
             (unfenced, "unproven_history"),
             (future, "unverified_inventory"),
+            (obsolete, "unverified_inventory"),
         ):
             with pytest.raises(recovery.RecoveryError, match=code):
                 await authority.compare(factory, cut, document, release=True)
@@ -1543,3 +1558,71 @@ async def test_long_chain_uses_one_head_read_and_preserves_every_historical_link
         assert changed.debits[0].amount == debit.amount
         assert changed.digest != original.digest
         assert not changed.debits[0].follows(debit)
+
+
+async def test_release_requires_matching_attempt_deadline_outcome_and_movement_time(
+    scene: Scenario,
+) -> None:
+    """Equal paid amounts cannot substitute for the decision's actual time and source."""
+    from sqlalchemy import text
+
+    s = scene
+    invocation, receipt = _priced_attempt(s)
+    async with s.factory.begin() as db:
+        await reconcile(db, s.fence.owner.account, invocation, receipt)
+        await reconcile(
+            db,
+            s.fence.owner.account,
+            invocation,
+            replace(
+                receipt,
+                kind=Kind.SUBSTITUTE,
+                previous=receipt.ref,
+                ref="replacement",
+                nano=receipt.nano,
+            ),
+        )
+    operator = create_async_engine(
+        s.db.sqlalchemy_url(s.db.cluster.admin_user, s.db.cluster.admin_password)
+    )
+    factory = async_sessionmaker(operator)
+    try:
+        async with factory.begin() as db:
+            ticket = await recovery.isolate(db, uuid7(), expected=0)
+            original = await recovery.inventory(db)
+        deadline = datetime.now(UTC) + timedelta(days=1)
+        proof = recovery.Attestation(ticket, original.digest, deadline, True, True, True)
+        for sql, history in (
+            (
+                "UPDATE dante.chat_attempt SET finished_at=finished_at+interval '1 microsecond' WHERE attempt_ref=:ref",
+                False,
+            ),
+            ("UPDATE dante.chat_attempt SET outcome='refused' WHERE attempt_ref=:ref", False),
+            (
+                "UPDATE dante.chat_charge_proof SET recorded_at=recorded_at-interval '1 microsecond' WHERE attempt_ref=:ref AND ordinal=1",
+                True,
+            ),
+            (
+                "UPDATE dante.chat_charge_proof SET recorded_at=recorded_at+interval '1 second' WHERE attempt_ref=:ref AND ordinal=2",
+                True,
+            ),
+        ):
+            async with factory.begin() as db, db.begin_nested() as damaged:
+                await db.execute(text(sql), {"ref": receipt.attempt})
+                changed = await recovery.inventory(db)
+                assert changed.debits[0].amount == original.debits[0].amount == Balance(confirmed=3)
+                assert changed.debits[0].state == original.debits[0].state == "settled"
+                assert changed.digest != original.digest
+                with pytest.raises(
+                    recovery.RecoveryError,
+                    match="divergent_history" if history else "not_reconciled",
+                ):
+                    await recovery.reconcile_copy(db, original, proof, release=True)
+                assert await db.scalar(select(Control.isolated))
+                await damaged.rollback()
+        async with factory.begin() as db:
+            await db.execute(text("SET LOCAL TIME ZONE 'America/New_York'"))
+            assert await recovery.inventory(db) == original
+            assert (await recovery.reconcile_copy(db, original, proof, release=True)).aligned
+    finally:
+        await operator.dispose()

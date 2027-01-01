@@ -10257,13 +10257,18 @@ async def test_quarantined_copy_replays_only_attested_withdrawals_or_rolls_back(
             async with replica.session_factory.begin() as db:
                 db.info[RECEIPT_KEYS] = _ring(2)
                 missing_key = Recovery(
-                    base, latest, (first, Withdrawal(suspend, revoked.revision, BASE))
+                    base,
+                    latest,
+                    (first, Withdrawal(suspend, revoked.revision, BASE)),
+                    committed=(erase.request, suspend.request),
                 )
                 with pytest.raises(MemoryConflictError):
                     await reconcile(db, s.ctx, authority=lambda: missing_key, now=BASE, limit=2)
                 assert await manifest(db, s.ctx) == base.manifest
         second = Withdrawal(suspend, revoked.revision, BASE)
-        trusted = Recovery(base, latest, (first, second))
+        trusted = Recovery(
+            base, latest, (first, second), committed=(erase.request, suspend.request)
+        )
         with pytest.raises(MemoryConflictError):
             Withdrawal(erase.model_copy(update={"confirm_erasure": False}), uuid7(), BASE)
         with pytest.raises(MemoryConflictError):
@@ -10303,6 +10308,16 @@ async def test_quarantined_copy_replays_only_attested_withdrawals_or_rolls_back(
                 assert (saved.habit, saved.condition, saved.minute) == ("wake", "home", 420)
                 assert (await apply(db, s.ctx, erase, BASE)).replay
                 assert await manifest(db, s.ctx) == latest.manifest
+                for altered in ((first,), (second, first)):
+                    mismatch = replace(trusted, withdrawals=altered)
+                    with pytest.raises(MemoryConflictError):
+                        await reconcile(
+                            db,
+                            s.ctx,
+                            authority=iter((mismatch, mismatch)).__next__,
+                            now=BASE,
+                            limit=2,
+                        )
 
 
 @pytest.mark.parametrize("event", [False, True])
@@ -11444,11 +11459,13 @@ async def test_preference_reason_uses_only_the_decisive_version(
     assert not (await view(s, at=s.at)).entries
 
 
-async def test_recovery_replays_only_confirmed_personal_preference_erasure(scene: Scenario) -> None:
+async def test_recovery_replays_only_confirmed_personal_preference_erasure(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from dante.modules.memory.recovery import Recovery, Withdrawal, reconcile
 
     s = scene
-    now = datetime.now(UTC)
+    clock = _ordered_chat_time(monkeypatch)
     first = activity(s, "Legatoria")
     other = activity(s, "Restauro")
     routine = await _existing_series(s, event=False, title="Schizzi")
@@ -11469,7 +11486,7 @@ async def test_recovery_replays_only_confirmed_personal_preference_erasure(scene
             )
 
     base = await attestation()
-    assert {e.target for e in (await view(s, at=datetime.now(UTC))).entries} == {
+    assert {e.target for e in (await view(s, at=clock())).entries} == {
         first,
         other,
         routine,
@@ -11490,6 +11507,7 @@ async def test_recovery_replays_only_confirmed_personal_preference_erasure(scene
                     "confirm_erasure": True,
                 }
             )
+            now = clock()
             removed = await issue(s, cmd, now)
             assert removed.applied
             latest = await attestation()
@@ -11509,7 +11527,7 @@ async def test_recovery_replays_only_confirmed_personal_preference_erasure(scene
                     now,
                 )
             withdrawal = Withdrawal(cmd, removed.applied, now)
-            proof = Recovery(before, latest, (withdrawal,))
+            proof = Recovery(before, latest, (withdrawal,), committed=(cmd.request,))
             async with replica.session_factory.begin() as db:
                 invalid = replace(proof, latest=replace(latest, manifest=before.manifest))
                 with pytest.raises(MemoryConflictError):
@@ -11523,7 +11541,7 @@ async def test_recovery_replays_only_confirmed_personal_preference_erasure(scene
                         db, s.ctx, authority=iter((proof, proof)).__next__, now=now, limit=1
                     )
                     assert await manifest(db, s.ctx) == latest.manifest
-                    current = await page(db, s.ctx, MemoryQuery(), datetime.now(UTC))
+                    current = await page(db, s.ctx, MemoryQuery(), clock())
                     assert {e.target for e in current.entries} == remaining
             before = latest
 
@@ -14747,3 +14765,343 @@ async def test_live_preference_read_cannot_cross_a_committed_clock_boundary(
     assert "31 min" in await read(later)
     past = await view(scene, at=at)
     assert [f.minutes for f in past.entries[0].fields if f.effective] == [47]
+
+
+async def test_aligned_copy_requires_the_entire_ordered_withdrawal_history(scene: Scenario) -> None:
+    from dante.modules.memory.recovery import Recovery, Withdrawal, reconcile
+
+    s = scene
+    targets = [activity(s, f"Workshop {i}") for i in range(3)]
+    previous = None
+    for target in targets:
+        previous = (await issue(s, edit(target, previous, duration(47)))).applied
+    base = await _original_checkpoint(s)
+    withdrawals = []
+    committed = []
+    for i, target in enumerate(targets):
+        command = MemoryChange(
+            request=uuid7(),
+            expected=previous,
+            zone=ZONE,
+            action="FORGET",
+            target=target,
+            confirm_erasure=True,
+        )
+        at = BASE + timedelta(seconds=i)
+        previous = (await issue(s, command, at)).applied
+        committed.append(command.request)
+        withdrawals.append(Withdrawal(command, previous, at))
+    latest = await _original_checkpoint(s)
+    proof = Recovery(base, latest, tuple(withdrawals), committed=tuple(committed))
+    first, middle, last = withdrawals
+    assert isinstance(middle.command, MemoryChange)
+    async with _physical_copy(s) as replica:
+        # The copy already equals the destination. An acknowledgement lost
+        # after commit is not permission to skip the feed on the next boot.
+        for invalid in (
+            replace(proof, withdrawals=()),
+            replace(proof, withdrawals=(first, last)),
+            replace(proof, withdrawals=(middle, first, last)),
+            replace(proof, committed=()),
+            replace(proof, withdrawals=(first, last), committed=(committed[0], committed[2])),
+            replace(proof, committed=tuple(reversed(committed))),
+            replace(proof, base=replace(base, generation=True)),
+            replace(proof, base=replace(base, manifest=latest.manifest)),
+            replace(proof, base=replace(base, manifest="z" * 64)),
+            replace(proof, base=replace(base, revision=uuid7())),
+            *(
+                replace(proof, withdrawals=(first, changed, last))
+                for changed in (
+                    replace(middle, recorded=middle.recorded + timedelta(microseconds=1)),
+                    replace(middle, receipt_format="legacy"),
+                    replace(
+                        middle, command=middle.command.model_copy(update={"target": targets[0]})
+                    ),
+                    replace(middle, command=middle.command.model_copy(update={"request": uuid7()})),
+                )
+            ),
+        ):
+            async with replica.session_factory.begin() as db:
+                with pytest.raises(MemoryConflictError):
+                    await reconcile(
+                        db,
+                        s.ctx,
+                        authority=iter((invalid, invalid)).__next__,
+                        now=BASE + DAY,
+                        limit=3,
+                    )
+                assert await manifest(db, s.ctx) == latest.manifest
+        scans: list[str] = []
+
+        def observe(_conn: object, _cursor: object, sql: str, *args: object) -> None:
+            if "FROM dante.memory_receipt " in " ".join(sql.split()):
+                scans.append(sql)
+
+        async with replica.session_factory.begin() as db:
+            conn = (await db.connection()).sync_connection
+            orm_event.listen(conn, "before_cursor_execute", observe)
+            try:
+                assert not await reconcile(
+                    db, s.ctx, authority=lambda: proof, now=BASE + DAY, limit=3
+                )
+            finally:
+                orm_event.remove(conn, "before_cursor_execute", observe)
+            # One bounded receipt range and the canonical rebuild scan.
+            assert len(scans) == 2
+            assert await manifest(db, s.ctx) == latest.manifest
+
+
+async def test_health_pause_and_revocation_recover_without_restoring_use(scene: Scenario) -> None:
+    from dante.modules.memory.recovery import Recovery, Withdrawal, reconcile
+
+    s = scene
+    grant = await _health_choice(s, "grant", None)
+    keys = store.Keys(token_bytes(32), token_bytes(32))
+    await _persist(s, _protected_change(grant), keys)
+    retained = await _retained(s, grant, keys)
+    base = await _original_checkpoint(s)
+    async with _physical_copy(s) as replica:
+        previous = grant
+        for decision in ("pause", "revoke"):
+            erase = decision == "revoke"
+            command = permissions.HealthPermissionChoice.model_validate(
+                {
+                    "purpose": "health_proposals",
+                    "notice_version": 1,
+                    "decision": decision,
+                    "confirm_erasure": erase,
+                    "request": uuid7(),
+                    "expected": previous,
+                }
+            )
+            async with s.factory.begin() as db:
+                result = await permissions.decide(db, s.ctx, command, BASE)
+            assert result.revision
+            latest = await _original_checkpoint(s)
+            assert latest.generation == base.generation
+            event = Withdrawal(command, result.revision, BASE)
+            proof = Recovery(base, latest, (event,), committed=(command.request,))
+            for _ in range(2):
+                async with replica.session_factory.begin() as db:
+                    await reconcile(
+                        db, s.ctx, authority=iter((proof, proof)).__next__, now=BASE, limit=1
+                    )
+                async with replica.session_factory.begin() as db:
+                    assert await manifest(db, s.ctx) == latest.manifest
+                    state = await permissions.state(db, s.ctx)
+                    assert state == result
+                    assert not state.granted
+                    assert state.paused is not erase
+                    with pytest.raises(MemoryConflictError):
+                        await permissions.require_grant(db, s.ctx, grant)
+                    if erase:
+                        assert not await db.scalar(select(HealthStatement))
+                        assert not await db.scalar(select(HealthReceipt))
+                    else:
+                        assert (
+                            await store.review(db, s.ctx, 3600, result.revision, keys) == retained
+                        )
+            for invalid in (
+                replace(proof, withdrawals=()),
+                replace(proof, withdrawals=(replace(event, revision=uuid7()),)),
+                replace(proof, withdrawals=(replace(event, recorded=BASE - DAY),)),
+                replace(
+                    proof,
+                    withdrawals=(
+                        replace(event, command=command.model_copy(update={"request": uuid7()})),
+                    ),
+                ),
+            ):
+                async with replica.session_factory.begin() as db:
+                    with pytest.raises(MemoryConflictError):
+                        await reconcile(
+                            db,
+                            s.ctx,
+                            authority=iter((invalid, invalid)).__next__,
+                            now=BASE,
+                            limit=1,
+                        )
+            previous, base = result.revision, latest
+
+
+async def test_settings_restrictions_recover_as_one_ordered_batch(
+    scene: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import Mock
+
+    from dante.modules.chat import service
+    from dante.modules.memory.recovery import Recovery, Withdrawal, reconcile
+
+    s = scene
+    a, b = activity(s, "Letterpress"), activity(s, "Music")
+    saved = await issue(s, edit(a, None, duration(47)))
+    await issue(
+        s,
+        edit(
+            b,
+            saved.applied,
+            duration(61),
+            FieldChange(weekly=False, dimension="period", operation="SET", period="morning"),
+            FieldChange(weekly=True, dimension="period", operation="SET", period="evening"),
+        ),
+    )
+    # Both owners see the same synthetic civil week. Session validity
+    # continues to come from the disposable runtime.
+    clock = Mock(wraps=datetime)
+    clock.now.return_value = BASE + timedelta(minutes=1)
+    monkeypatch.setattr(service, "datetime", clock)
+    await _save_time(s, "A casa mi sveglio alle 7", uuid7())
+    original = await _original_checkpoint(s)
+    at = BASE + DAY
+    before = await view(s, at=at)
+    assert {e.target for e in before.entries} == {a, b}
+    assert before.declarations
+    assert len(before.declarations.items) == 1
+    async with _physical_copy(s) as replica:
+        events: list[Withdrawal] = []
+        committed: list[UUID] = []
+
+        async def restrict(command: MemoryChange) -> UUID:
+            result = await issue(s, command, at)
+            assert not result.replay
+            committed.append(command.request)
+            events.append(Withdrawal(command, result.applied, at))
+            return result.applied
+
+        revision = await restrict(
+            edit(
+                a,
+                original.revision,
+                FieldChange(weekly=False, dimension="minutes", operation="RETIRE_BASE"),
+            )
+        )
+        for operation in (
+            "REJECT",
+            "REJECT_PERIODS",
+            "BLOCK_PURCHASE",
+            "BLOCK_HABITS",
+            "BLOCK_PERIODS",
+        ):
+            revision = await restrict(
+                MemoryChange.model_validate(
+                    {
+                        "action": "DECLARATION",
+                        "zone": ZONE,
+                        "request": uuid7(),
+                        "expected": revision,
+                        "control": {"operation": operation},
+                        "confirm_erasure": operation in {"BLOCK_HABITS", "BLOCK_PERIODS"},
+                    }
+                )
+            )
+        for action in ("SUMMARIES_OFF", "PAUSE"):
+            revision = await restrict(
+                MemoryChange.model_validate(
+                    {
+                        "action": action,
+                        "request": uuid7(),
+                        "zone": ZONE,
+                        "expected": revision,
+                    }
+                )
+            )
+        latest = await _original_checkpoint(s)
+        proof = Recovery(original, latest, tuple(events), committed=tuple(committed))
+        limit = len(events)
+
+        async with replica.session_factory.begin() as db:
+            answers = iter((proof, None))
+            with pytest.raises(MemoryConflictError):
+                await reconcile(db, s.ctx, authority=answers.__next__, now=at, limit=limit)
+            assert await manifest(db, s.ctx) == original.manifest
+            with pytest.raises(MemoryConflictError):
+                await reconcile(db, s.ctx, authority=lambda: proof, now=at, limit=limit - 1)
+            assert await manifest(db, s.ctx) == original.manifest
+        for _ in range(2):
+            async with replica.session_factory.begin() as db:
+                assert not await reconcile(db, s.ctx, authority=lambda: proof, now=at, limit=limit)
+            async with replica.session_factory.begin() as db:
+                assert await manifest(db, s.ctx) == latest.manifest
+                profile = await page(db, s.ctx, MemoryQuery(), at)
+                assert profile.paused
+                assert profile.declarations
+                assert not profile.declarations.items
+                assert profile.declarations.habits_blocked
+                assert profile.declarations.periods_blocked
+                assert profile.declarations.rejected
+                assert profile.declarations.periods_rejected
+                (entry,) = profile.entries
+                (field,) = entry.fields
+                assert entry.target == b
+                assert field.minutes == 61
+                assert not field.effective
+
+
+async def test_recovery_never_promotes_settings_edits_or_relaxations_to_withdrawals() -> None:
+    from dante.modules.memory.recovery import Withdrawal
+
+    target, expected = uuid7(), uuid7()
+    common = {"zone": ZONE, "request": uuid7(), "expected": expected}
+    for action in ("RESUME", "SUMMARIES_ON"):
+        with pytest.raises(MemoryConflictError):
+            Withdrawal(MemoryChange.model_validate({**common, "action": action}), uuid7(), BASE)
+    for operation in (
+        "ALLOW_INFERENCE",
+        "UNBLOCK_HABITS",
+        "UNBLOCK_PERIODS",
+        "ALLOW_PERIODS",
+        "UNBLOCK_PURCHASE",
+    ):
+        change = MemoryChange.model_validate(
+            {
+                **common,
+                "action": "DECLARATION",
+                "control": {"operation": operation},
+                "confirm_erasure": True,
+            }
+        )
+        with pytest.raises(MemoryConflictError):
+            Withdrawal(change, uuid7(), BASE)
+    for command in (
+        edit(target, expected, duration(42)),
+        edit(target, expected, FieldChange(weekly=True, dimension="period", operation="MASK")),
+        edit(
+            target,
+            expected,
+            duration(19),
+            FieldChange(weekly=False, dimension="period", operation="RETIRE_BASE"),
+        ),
+        MemoryChange.model_validate(
+            {
+                **common,
+                "target": target,
+                "action": "EDIT",
+                "release": "morning",
+                "confirm_erasure": True,
+            }
+        ),
+    ):
+        with pytest.raises(MemoryConflictError):
+            Withdrawal(command, uuid7(), BASE)
+    for op in ("REMOVE_OVERRIDE", "RETIRE_BASE", "CANCEL_PENDING"):
+        field = FieldChange.model_validate(
+            {"dimension": "minutes", "weekly": op == "REMOVE_OVERRIDE", "operation": op}
+        )
+        valid = MemoryChange.model_validate(
+            {
+                **common,
+                "target": target,
+                "action": "EDIT",
+                "changes": (field,),
+                "week_end": expiry(BASE, ZONE) if field.weekly else None,
+                "scheduled_for": BASE + DAY if op == "CANCEL_PENDING" else None,
+                "confirm_erasure": True,
+            }
+        )
+        assert Withdrawal(valid, uuid7(), BASE).command == valid
+        with pytest.raises(MemoryConflictError):
+            Withdrawal(
+                valid.model_copy(update={"changes": (field.model_copy(update={"minutes": 51}),)}),
+                uuid7(),
+                BASE,
+            )
