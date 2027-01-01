@@ -752,3 +752,111 @@ def test_study_binding_requires_unambiguous_metadata_and_complete_immutable_pair
             {"ordinary": DEFAULT},
             baseline=BASELINE,
         )
+
+
+def test_history_cutoff_binds_known_revisions_to_both_arms_and_reviewer() -> None:
+    from evaluation_population import KnowledgeSnapshot, review_key
+
+    zone = ZoneInfo("Europe/Rome")
+    first = datetime(2026, 10, 25, 2, 30, tzinfo=zone, fold=0)
+    second = first.replace(fold=1)
+    with pytest.raises(ValueError, match="future"):
+        KnowledgeSnapshot(first, (("later", second),))
+    with pytest.raises(ValueError, match="ambiguous"):
+        KnowledgeSnapshot(second, (("same", first), ("same", second)))
+    with pytest.raises(ValueError, match="ambiguous"):
+        KnowledgeSnapshot(first, (("unknown", NOW.replace(tzinfo=None)),))
+    snapshot = KnowledgeSnapshot(second, (("new", second), ("old", first)))
+    assert snapshot == KnowledgeSnapshot(
+        second.astimezone(UTC),
+        (("old", first.astimezone(UTC)), ("new", second.astimezone(UTC))),
+    )
+    prior = KnowledgeSnapshot(first, (("old", first),))
+    sample = replace(SAMPLE, knowledge=snapshot)
+    known = replace(PASS, knowledge=snapshot)
+    criteria = {"ordinary": DEFAULT}
+    pair = Repetition(sample, 1, known, known)
+    reports = compare(BUILD, (sample,), (pair,), criteria, baseline=BASELINE)
+    assert attested(reports).study.replay() == reports
+    assert review_key(sample, 1) != review_key(replace(sample, knowledge=prior), 1)
+    assert review_key(sample, 1) != review_key(SAMPLE, 1)
+    for wrong in (PASS, replace(PASS, knowledge=prior)):
+        for mismatch in (replace(pair, baseline=wrong), replace(pair, candidate=wrong)):
+            with pytest.raises(ValueError, match="unpaired knowledge"):
+                compare(BUILD, (sample,), (mismatch,), criteria, baseline=BASELINE)
+        with pytest.raises(ValueError, match="review control"):
+            Review(review_key(sample, 1), V.PASS, known, wrong)
+    assert (
+        Review(review_key(sample, 1), V.PASS, known, known).outcome.knowledge
+        == snapshot
+    )
+
+
+def test_engineering_failures_survive_passing_prerequisites_and_exclusions_require_reasons() -> (
+    None
+):
+    with pytest.raises(ValueError, match="engineering"):
+        Check("server", BUILD, "NON_APPLICABILE")
+    excluded = Check("acceptance", BUILD, "NON_APPLICABILE", "no deployment")
+    assert decision(
+        checks=tuple(c for c in CHECKS if c.name != "acceptance") + (excluded,)
+    ) == {"acceptance"}
+    failed = Check("extra-isolation", BUILD, "FAIL")
+    assert decision(checks=(*CHECKS, failed)) == {"extra-isolation"}
+    assert not decision(checks=(*CHECKS, replace(failed, composition=BASELINE)))
+
+
+def test_owner_reference_detects_joint_replacement_of_attestation_and_replayed_evidence() -> (
+    None
+):
+    from evaluation_population import package_identity
+
+    identity = package_identity(PROOF, CHECKS)
+    assert package_identity(PROOF, CHECKS[::-1]) == identity
+
+    def gate(
+        proof: Attestation, checks: tuple[Check, ...] = CHECKS, at: datetime = NOW
+    ) -> frozenset[str]:
+        return blockers(
+            proof.composition,
+            proof,
+            at,
+            checks,
+            REQUIRED,
+            proof.study.replay(),
+            mandatory_strata=frozenset({"ordinary"}),
+            reviewer=None,
+            retained_identity=identity,
+        ).blockers
+
+    assert not gate(PROOF)
+    assert gate(PROOF, at=PROOF.expires) == {"outside_validity"}
+    study = PROOF.study
+    other_trial = replace(
+        next(iter(study.rows)), candidate=replace(PASS, elapsed_ms=11)
+    )
+    for other in (
+        replace(PROOF, decision_record="replacement"),
+        replace(PROOF, owner="new"),
+        replace(PROOF, stop_procedure="changed"),
+        replace(PROOF, expires=PROOF.expires + timedelta(days=1)),
+        replace(PROOF, last_eligible=None),
+        replace(PROOF, study=replace(study, judges=frozenset({"other"}))),
+        replace(PROOF, study=replace(study, limits="new scope")),
+        replace(PROOF, study=replace(study, rows=frozenset({other_trial}))),
+        replace(
+            PROOF,
+            study=replace(
+                study,
+                protocol=replace(
+                    study.protocol,
+                    design=frozenset({("ordinary", replace(DEFAULT, max_p95_ms=101))}),
+                ),
+            ),
+        ),
+    ):
+        assert gate(other) == {"evidence_package"}
+    assert gate(PROOF, (*CHECKS, CHECKS[0])) == {"P0", "evidence_package"}
+    assert gate(
+        PROOF, (*CHECKS, Check("additional", BUILD, "FAIL")), PROOF.expires
+    ) == {"outside_validity", "additional", "evidence_package"}

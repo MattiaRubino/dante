@@ -6134,6 +6134,10 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 
 **Piano su `bfb40f0f1` pulito.** G30, C25-01 e C25-02. Ricostruire dall’intero catalogo del 43 le condizioni, le conseguenze e i confini di ogni variante, compresi i rinvii del 44. Condividere solo l’esecuzione dello stesso parametro fisico, mantenendo identificabili tutti gli obblighi. Verificare contro cambi di versione, scambi, omissioni, guasti e riuso dello stato. Ripetere solo il laboratorio AC25 e una prova di isolamento PostgreSQL. Conservare fatti e valutazioni distinte per obbligo e ripetizione. Nessuna promozione, chiamata esterna o validazione B14.
 
+**Prima ripetizione su `644146a4c` pulito.** In WSL, `repeat_trials.py run` con `--repeat 2 --seed 71` poi `regrade` numero 2 con `--stable-order`. PASS limitato alle prove selezionate. AC25 con 23 parametri del laboratorio e 17 del backend per giro. AC20-20 con PostgreSQL 18.6, due cluster distinti e due basi migrate. AC23-17 con la sola verifica locale delle definizioni degli allarmi. Rapporti e registri sotto `temp/t5-644146a4c-AC*`. Nessuna qualificazione del servizio esterno.
+
+**Estensione prevista sullo stesso candidato.** C25-03/04/08. Confrontare le osservazioni prima e dopo una trasformazione del caso. Bloccare i confronti che usano una rettifica futura o riferimenti differenti per la stessa coppia e conservare separati gli esiti ostativi. Verificare anche la seconda occorrenza dell’ora locale al ritorno all’ora solare. Per C25-09 confrontare il pacchetto completo con quello conservato separatamente dal responsabile, anche se cambiano insieme riepilogo e coppie. Nessun giudizio umano o dato di produzione simulato vale per l’accettazione.
+
 <a id="riscontri-regia"></a>
 
 ### Tappa 5 · Regia del turno, comprensione e continuità

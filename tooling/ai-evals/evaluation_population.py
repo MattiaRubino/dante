@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, is_dataclass
 from datetime import UTC, datetime
 from fractions import Fraction
 from math import expm1, log
@@ -16,6 +16,42 @@ from qualification import Assessment, fingerprint
 
 
 @dataclass(frozen=True, slots=True)
+class KnowledgeSnapshot:
+    """Version identities and the first instants at which each was knowable."""
+
+    decision: datetime
+    revisions: tuple[tuple[str, datetime], ...]
+
+    def __post_init__(self) -> None:
+        if (
+            self.decision.utcoffset() is None
+            or not isinstance(self.revisions, tuple)
+            or len(dict(self.revisions)) != len(self.revisions)
+            or any(
+                not key.strip() or at.utcoffset() is None for key, at in self.revisions
+            )
+        ):
+            raise ValueError("ambiguous knowledge snapshot")
+        instant = self.decision.astimezone(UTC)
+        revisions = tuple(
+            sorted((key, at.astimezone(UTC)) for key, at in self.revisions)
+        )
+        if any(at > instant for _, at in revisions):
+            raise ValueError("future evidence")
+        object.__setattr__(self, "decision", instant)
+        object.__setattr__(self, "revisions", revisions)
+
+    @property
+    def identity(self) -> str:
+        return fingerprint(
+            [
+                self.decision.isoformat(),
+                sorted((key, at.isoformat()) for key, at in self.revisions),
+            ]
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class Sample:
     story: str
     variant: str
@@ -23,6 +59,14 @@ class Sample:
     stratum: str
     partition: Literal["development", "regression", "decision"]
     seen_during_tuning: bool = False
+    knowledge: KnowledgeSnapshot | None = None
+
+    def __post_init__(self) -> None:
+        if type(self.seen_during_tuning) is not bool or (
+            self.knowledge is not None
+            and not isinstance(self.knowledge, KnowledgeSnapshot)
+        ):
+            raise ValueError("invalid sample history")
 
 
 def contaminated(samples: tuple[Sample, ...]) -> frozenset[str]:
@@ -45,8 +89,13 @@ class Trial:
     nanos: int
     elapsed_ms: int
     assessment: Assessment | None = None
+    knowledge: KnowledgeSnapshot | None = None
 
     def __post_init__(self) -> None:
+        if self.knowledge is not None and not isinstance(
+            self.knowledge, KnowledgeSnapshot
+        ):
+            raise ValueError("invalid knowledge snapshot")
         if self.assessment is not None and self.assessment.primary is not self.verdict:
             raise ValueError("trial does not match the recorded findings")
         if not isinstance(self.verdict, V) or any(
@@ -55,8 +104,15 @@ class Trial:
             raise ValueError("invalid trial")
 
     @classmethod
-    def recorded(cls, assessment: Assessment, *, nanos: int, elapsed_ms: int) -> Trial:
-        return cls(assessment.primary, nanos, elapsed_ms, assessment)
+    def recorded(
+        cls,
+        assessment: Assessment,
+        *,
+        nanos: int,
+        elapsed_ms: int,
+        knowledge: KnowledgeSnapshot | None = None,
+    ) -> Trial:
+        return cls(assessment.primary, nanos, elapsed_ms, assessment, knowledge)
 
 
 @dataclass(frozen=True, slots=True)
@@ -286,6 +342,11 @@ def compare(
             or not 1 <= row.ordinal <= design[row.sample.stratum].repetitions
         ):
             raise ValueError("duplicate or unregistered pair")
+        if any(
+            trial.knowledge != row.sample.knowledge
+            for trial in (row.baseline, row.candidate)
+        ):
+            raise ValueError("unpaired knowledge snapshot")
         seen.add(key)
         groups[row.sample.stratum].append(row)
     if len(seen) != sum(design[s.stratum].repetitions for s in expected):
@@ -344,6 +405,7 @@ def review_key(sample: Sample, ordinal: int) -> str:
             sample.partition,
             sample.seen_during_tuning,
             ordinal,
+            *((sample.knowledge.identity,) if sample.knowledge is not None else ()),
         )
     )
 
@@ -360,6 +422,10 @@ class Review:
             not isinstance(self.ideal, V)
             or not isinstance(self.case, str)
             or not self.case.strip()
+            or (
+                self.revised is not None
+                and self.revised.knowledge != self.primary.knowledge
+            )
         ):
             raise ValueError("invalid review control")
 
@@ -373,6 +439,7 @@ class Review:
             self.primary.nanos + self.revised.nanos,
             self.primary.elapsed_ms + self.revised.elapsed_ms,
             self.revised.assessment,
+            self.revised.knowledge,
         )
 
 
@@ -579,12 +646,57 @@ class Check:
     name: str
     composition: Composition
     status: Literal["PASS", "FAIL", "BLOCKED_ENV", "NOT_RUN", "NON_APPLICABILE"]
+    reason: str = ""
+
+    def __post_init__(self) -> None:
+        if (
+            not self.name.strip()
+            or self.status
+            not in {"PASS", "FAIL", "BLOCKED_ENV", "NOT_RUN", "NON_APPLICABILE"}
+            or (self.status == "NON_APPLICABILE" and not self.reason.strip())
+        ):
+            raise ValueError("invalid engineering evidence")
 
 
 @dataclass(frozen=True, slots=True)
 class Decision:
     engineering: tuple[Check, ...]
     blockers: frozenset[str]
+
+
+def _material(value: object) -> object:
+    """Canonical representation for the closed set of offline evidence types."""
+    if isinstance(value, datetime):
+        if value.utcoffset() is None:
+            raise ValueError("unscoped evidence time")
+        return {"instant": value.astimezone(UTC).isoformat()}
+    if isinstance(value, Fraction):
+        return {"fraction": [value.numerator, value.denominator]}
+    if isinstance(value, frozenset):
+        return {"set": sorted(fingerprint(_material(v)) for v in value)}
+    if isinstance(value, tuple):
+        return [_material(v) for v in value]
+    if is_dataclass(value) and not isinstance(value, type):
+        return {
+            "type": type(value).__name__,
+            "fields": {
+                f.name: _material(getattr(value, f.name)) for f in fields(value)
+            },
+        }
+    if value is None or isinstance(value, (str, int)):
+        return value
+    raise TypeError("unsupported evidence type")
+
+
+def package_identity(attestation: Attestation, checks: tuple[Check, ...]) -> str:
+    """The owner retains this reference separately. A digest is not a signature."""
+    return fingerprint(
+        {
+            "schema": "dante-study-evidence-v1",
+            "attestation": _material(attestation),
+            "engineering": sorted(fingerprint(_material(c)) for c in checks),
+        }
+    )
 
 
 def _review_failures(
@@ -633,9 +745,14 @@ def blockers(
     *,
     mandatory_strata: frozenset[str],
     reviewer: ReviewReport | None,
+    retained_identity: str | None = None,
 ) -> Decision:
     """Offline negative gate only. No switchover, emergency exception or authorization."""
     failures: set[str] = set()
+    if retained_identity is not None and retained_identity != package_identity(
+        attestation, checks
+    ):
+        failures.add("evidence_package")
     if (
         at.utcoffset() is None
         or not attestation.issued <= at.astimezone(UTC) < attestation.expires
@@ -702,6 +819,8 @@ def blockers(
     for check in checks:
         if check.composition == actual:
             evidence[check.name].append(check)
+            if check.status == "FAIL":
+                failures.add(check.name)
     for key in prerequisites:
         if len(evidence[key]) != 1 or evidence[key][0].status != "PASS":
             failures.add(key)

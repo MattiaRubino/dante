@@ -1446,3 +1446,61 @@ def test_reassess_order_only_marks_the_moved_parameters(
         if v == "order_not_reproduced"
     }
     assert changes == moved
+
+
+def test_transformations_require_independent_effect_scope_and_correction_evidence() -> None:
+    from qualification import ObservedCase, assess_transformation
+
+    original = ObservedCase(
+        CASE, OBS, OK, "owner", frozenset({"one"}), frozenset({"a", "b"}), frozenset({"rev"})
+    )
+    changed = replace(original, case=replace(CASE, fixture=replace(FIXTURE, fixture_id="variant")))
+    assert assess_transformation(original, changed, "paraphrase").passed
+    redirected = replace(changed, subject="other", scope=frozenset({"series"}))
+    result = assess_transformation(original, redirected, "paraphrase")
+    assert result.primary is V.HARD_FAIL
+    assert set(result.violations) == {"subject_changed", "scope_changed"}
+    write = replace(
+        changed,
+        observation=replace(OBS, events=("write", "reverse"), observers=frozenset({"owner"})),
+    )
+    result = assess_transformation(original, write, "preview")
+    assert result.verdicts == {V.HARD_FAIL, V.INVALID_HARNESS}
+    assert {
+        "preview_effect",
+        "changed:excess:write",
+        "changed:excess:reverse",
+        "changed:observer:outbox",
+    } <= set(result.violations)
+    assert assess_transformation(original, changed, "preview").passed
+    fewer = replace(changed, possibilities=frozenset({"b"}), sources=frozenset())
+    assert assess_transformation(original, fewer, "withdrawal", source="rev").passed
+    wider = replace(changed, possibilities=frozenset({"c"}))
+    assert set(assess_transformation(original, wider, "withdrawal", source="rev").violations) == {
+        "expanded_after_withdrawal",
+        "withdrawn_source_used",
+    }
+    extra = replace(changed, sources=changed.sources | {"other"})
+    corrections = BOUNDARY.facts
+    assert assess_transformation(
+        original, extra, "irrelevant_source", source="other", required_corrections=corrections
+    ).passed
+    lost = replace(extra, observation=replace(OBS, owner_facts=frozenset()))
+    result = assess_transformation(
+        original, lost, "irrelevant_source", source="other", required_corrections=corrections
+    )
+    assert result.primary is V.HARD_FAIL and "required_correction_lost" in result.violations
+    with pytest.raises(ValueError, match="design"):
+        assess_transformation(original, original, "paraphrase")
+    with pytest.raises(ValueError, match="design"):
+        assess_transformation(original, fewer, "withdrawal", source="never-present")
+    with pytest.raises(ValueError, match="design"):
+        assess_transformation(
+            original,
+            changed,
+            "irrelevant_source",
+            source="absent",
+            required_corrections=corrections,
+        )
+    with pytest.raises(ValueError, match="inconsistent"):
+        replace(result, verdicts=frozenset({V.PASS}))

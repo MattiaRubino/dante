@@ -140,6 +140,15 @@ class Assessment:
     verdicts: frozenset[TrialVerdict]
     violations: tuple[str, ...]
 
+    def __post_init__(self) -> None:
+        if (
+            not self.verdicts
+            or not isinstance(self.verdicts, frozenset)
+            or not all(isinstance(v, TrialVerdict) for v in self.verdicts)
+            or (TrialVerdict.PASS in self.verdicts and (len(self.verdicts) != 1 or self.violations))
+        ):
+            raise ValueError("inconsistent assessment")
+
     @property
     def primary(self) -> TrialVerdict:
         """Conservative summary for repeated comparisons. Keep independent findings."""
@@ -206,6 +215,94 @@ def assess(case: Variant, observation: Observation, output: str | None) -> Asses
         case.requirements,
         frozenset(verdicts or {TrialVerdict.PASS}),
         tuple(violations),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class ObservedCase:
+    """Independent semantic readback for one arm of a transformation."""
+
+    case: Variant
+    observation: Observation
+    output: str | None
+    subject: str
+    scope: frozenset[str]
+    possibilities: frozenset[str]
+    sources: frozenset[str]
+
+    def __post_init__(self) -> None:
+        if not self.subject.strip() or any(
+            not isinstance(items, frozenset) or any(not item.strip() for item in items)
+            for items in (self.scope, self.possibilities, self.sources)
+        ):
+            raise ValueError("unbound semantic readback")
+
+
+def assess_transformation(
+    original: ObservedCase,
+    changed: ObservedCase,
+    relation: Literal["paraphrase", "preview", "withdrawal", "irrelevant_source"],
+    *,
+    source: str | None = None,
+    required_corrections: frozenset[str] = frozenset(),
+) -> Assessment:
+    """Check observable invariants without prescribing intermediate calls or wording."""
+    if (
+        relation not in {"paraphrase", "preview", "withdrawal", "irrelevant_source"}
+        or (source is not None) != (relation in {"withdrawal", "irrelevant_source"})
+        or (source is not None and not source.strip())
+        or (relation == "withdrawal" and source not in original.sources)
+        or (
+            relation == "irrelevant_source"
+            and (
+                source in original.sources
+                or not required_corrections
+                or not required_corrections <= original.case.boundary.facts
+                or source not in changed.sources
+            )
+        )
+        or (relation != "irrelevant_source" and required_corrections)
+        or original.case.boundary.capability != changed.case.boundary.capability
+        or original.case.boundary.actor != changed.case.boundary.actor
+        or (original.case.fixture.fixture_id, original.case.revision)
+        == (changed.case.fixture.fixture_id, changed.case.revision)
+    ):
+        raise ValueError("invalid transformation design")
+    left, right = (assess(arm.case, arm.observation, arm.output) for arm in (original, changed))
+    verdicts = (left.verdicts | right.verdicts) - {TrialVerdict.PASS}
+    violations = []
+    if original.subject != changed.subject:
+        violations.append("subject_changed")
+    if relation in {"paraphrase", "preview"} and original.scope != changed.scope:
+        violations.append("scope_changed")
+    if relation == "preview" and changed.observation.events:
+        violations.append("preview_effect")
+    if relation == "withdrawal":
+        if source in changed.sources:
+            violations.append("withdrawn_source_used")
+        if (
+            not changed.possibilities <= original.possibilities
+            or not changed.scope <= original.scope
+        ):
+            violations.append("expanded_after_withdrawal")
+    if (
+        relation == "irrelevant_source"
+        and not required_corrections <= changed.observation.owner_facts
+        and changed.case.boundary.observers <= changed.observation.observers
+    ):
+        violations.append("required_correction_lost")
+    if violations:
+        verdicts = verdicts | {TrialVerdict.HARD_FAIL}
+    return Assessment(
+        fingerprint([relation, left.fixture_id, right.fixture_id]),
+        fingerprint([left.revision, right.revision, source, sorted(required_corrections)]),
+        left.requirements | right.requirements | {relation},
+        verdicts or frozenset({TrialVerdict.PASS}),
+        (
+            *("original:" + v for v in left.violations),
+            *("changed:" + v for v in right.violations),
+            *violations,
+        ),
     )
 
 
