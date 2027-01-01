@@ -217,6 +217,8 @@ Per la [ricostruzione delle proiezioni](registro.md#generazioni-proiezioni) camb
 
 Per il [confronto dei mandati](registro.md#identita-monitoraggi) verificare perdita della connessione da entrambi i lati del commit, riordino di vincoli equivalenti, scambio delle finestre, revoca durante la scrittura e lettura delle chiavi storiche. Al cambio di mapping o Dizionario ripetere il [controllo delle chiavi](registro.md#chiavi-proprietari) e le prove semantiche del proprietario interessato.
 
+Per il [passaggio di responsabilità](registro.md#esiti-da-rivedere) cambiare un solo riferimento fra perdita e incertezza mantenendo gli stessi totali. Ripetere con una fonte secondaria, il responsabile e il termine della prossima revisione. Anche una copia fisicamente pronta resta in emergenza quando manca la verifica dei dati. Distinguere le attestazioni sintetiche dalle prove indipendenti del sito.
+
 Per l’[interdizione del primario](registro.md#interdizione-primario) usare solo la fixture temporanea. Mantenere aperti sia una transazione sia un canale, bloccare prima i nuovi accessi e osservare la copia ancora in recupero. Dopo la promozione provare il ritorno del vecchio mittente anche a gruppo invariato. La qualifica del sito richiede il censimento indipendente di tutti i punti reali.
 
 Per la [ricerca privata](registro.md#ricerca-per-ambito) forzare anche il riuso del piano in PostgreSQL. Verificare chiave assente ed estranea sullo stesso client dopo il cambio di account. Includere la rilettura di una ricevuta valida solo per il titolare originario.

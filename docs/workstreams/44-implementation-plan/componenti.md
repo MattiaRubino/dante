@@ -949,6 +949,8 @@ Quattro revisioni in catena con grant mirati. Cursori, turni, tentativi e prefer
 
 G03/G20/G24/G25. [Chiavi fisiche](registro.md#chiavi-proprietari) verificate sul catalogo e nei lettori dei documenti. Il [motore dei piani](../../../apps/backend/src/dante/modules/watches/plan_watch.py) e il [pannello](../../../apps/backend/src/dante/modules/watches/panel.py) delimitano le attese prima del commit. [Ripetizione](registro.md#identita-monitoraggi) vincolata al mandato e all’autorità corrente. Il calcolo del piano resta fuori dalla transazione.
 
+[Esiti da rivedere](registro.md#esiti-da-rivedere) · G26 conserva separatamente i riferimenti opachi di perdite ed esiti da accertare nel rapporto privato. Verifica le attestazioni sul medesimo rapporto e le responsabilità per ciascuna operazione incerta. Lo stato diagnostico non modifica le concessioni di G25.
+
 [Interdizione del primario](registro.md#interdizione-primario) · G25 verifica tutte le barriere esterne al campione delle concessioni prima e dopo la promozione. G26 distingue il riscontro tecnico dalla riapertura di una capacità.
 
 [Ricerca per ambito](registro.md#ricerca-per-ambito) · G01 risolve il titolare corrente anche dopo il cambio di sessione. G10 usa l’indice per titolare e chiave sulla singola conversazione e unisce attive e archiviate prima di paginare i risultati globali.
