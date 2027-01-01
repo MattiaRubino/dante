@@ -4,6 +4,7 @@ import argparse
 import json
 import sys
 import time
+from graphlib import TopologicalSorter
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -123,13 +124,36 @@ ALLOWED = {
 }
 
 
+class Interface(Record):
+    """One reachable format and trust scope, independent of the tested links."""
+
+    contract: Ref
+    producers: list[Ref] = Field(min_length=1)
+    consumers: list[Ref] = Field(min_length=1)
+
+
+class Partition(Record):
+    partition: Ref
+    manifest: Ref
+    count: Annotated[int, Field(ge=0)]
+    minimum_reader: Position
+
+
+class Readback(Partition):
+    verified_at: Position
+    proof: Ref
+
+
 class Inventory(Snapshot):
+    interfaces: list[Interface] = Field(default_factory=list)
+    partitions: list[Partition] = Field(default_factory=list)
     expected: dict[str, list[Dependency]]
     links: list[Link] = Field(default_factory=list)
     commitments: list[Commitment] = Field(default_factory=list)
 
 
 class Evidence(Snapshot):
+    partitions: list[Readback] = Field(default_factory=list)
     actual: dict[str, list[Outcome]]
     compatibility: list[Compatibility] = Field(default_factory=list)
     continuations: list[Continuation] = Field(default_factory=list)
@@ -154,6 +178,65 @@ def _index(
                 raise ValueError("duplicate")
             index[key] = row.minimum_reader
     return index
+
+
+def _transfers(rows: list[Outcome]) -> bool:
+    """A transfer must have an exit. Carry the highest required reader through joins."""
+    order: TopologicalSorter[str] = TopologicalSorter()
+    index = {row.identity: row for row in rows}
+    required = {key: row.minimum_reader for key, row in index.items()}
+    for row in rows:
+        if row.state == "transferred" and row.target in index:
+            order.add(row.target, row.identity)
+    # A cycle raises CycleError (ValueError), handled by the review boundary.
+    for key in order.static_order():
+        current = index[key]
+        if current.reader is not None and current.reader < required[key]:
+            return False
+        if current.state == "transferred" and current.target in required:
+            target = current.target
+            required[target] = max(required[target], required[key])
+    return True
+
+
+def _cutover(baseline: Inventory, live: Evidence) -> bool:
+    """Verify coverage without expanding the Cartesian product of endpoints."""
+    if not baseline.interfaces or not baseline.partitions or live.writers_drained is None:
+        return False
+    formats: dict[str, tuple[set[str], set[str]]] = {}
+    total = 0
+    for interface in baseline.interfaces:
+        writers, readers = set(interface.producers), set(interface.consumers)
+        if (
+            interface.contract in formats
+            or len(writers) != len(interface.producers)
+            or len(readers) != len(interface.consumers)
+        ):
+            return False
+        formats[interface.contract] = writers, readers
+        total += len(writers) * len(readers)
+    # _continuity checked uniqueness of links, endpoint inventory and each proof.
+    if len(baseline.links) != total:
+        return False
+    for edge in baseline.links:
+        endpoints = formats.get(edge.contract)
+        if not endpoints or edge.producer not in endpoints[0] or edge.consumer not in endpoints[1]:
+            return False
+
+    original = {entry.partition: entry for entry in baseline.partitions}
+    if len(original) != len(baseline.partitions):
+        return False
+    for readback in live.partitions:
+        source = original.pop(readback.partition, None)
+        if (
+            source is None
+            or source.manifest != readback.manifest
+            or source.count != readback.count
+            or source.minimum_reader != readback.minimum_reader
+            or not live.writers_drained < readback.verified_at <= baseline.cut.frontier
+        ):
+            return False
+    return not original
 
 
 def _continuity(baseline: Inventory, live: Evidence) -> bool:
@@ -217,18 +300,28 @@ class Review(Record):
 HOLD = Review(response="contain")
 
 
-def review(inventory: bytes, evidence: bytes, *, now: int) -> Review:
+def review(inventory: bytes, evidence: bytes, *, now: int, cutover: bool = False) -> Review:
     """Positions share a single ordered owner log. No inference from elapsed inactivity."""
     try:
         baseline = Inventory.model_validate(decode(inventory, LIMITS))
         live = Evidence.model_validate(decode(evidence, LIMITS))
         cut = baseline.cut
+        # A caller requesting a transition must not silently get a legacy
+        # retirement check if both extracts lose their transition sections.
+        strict = (
+            cutover
+            or bool({"interfaces", "partitions"} & baseline.model_fields_set)
+            or "partitions" in live.model_fields_set
+        )
         if (
-            type(now) is not int
+            type(cutover) is not bool
+            or type(now) is not int
             or live.cut != cut
             or not cut.observed_at <= now < cut.expires_at
             or _index(baseline.expected) != _index(live.actual)
             or not _continuity(baseline, live)
+            or (strict and not _cutover(baseline, live))
+            or not all(_transfers(rows) for rows in live.actual.values())
         ):
             return HOLD
     except ValueError:
@@ -253,6 +346,7 @@ def review(inventory: bytes, evidence: bytes, *, now: int) -> Review:
     readable = (
         first is None
         and live.previous_constraints_preserved
+        and all(part.minimum_reader <= cut.previous_reader for part in live.partitions)
         and all(
             row.minimum_reader <= cut.previous_reader
             for rows in live.actual.values()
@@ -284,9 +378,16 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--inventory", type=Path, required=True)
     parser.add_argument("--evidence", type=Path, required=True)
+    parser.add_argument(
+        "--cutover",
+        action="store_true",
+        help="Require a complete format matrix and post-drain partition readback.",
+    )
     args = parser.parse_args(argv)
     try:
-        result = review(_read(args.inventory), _read(args.evidence), now=int(time.time()))
+        result = review(
+            _read(args.inventory), _read(args.evidence), now=int(time.time()), cutover=args.cutover
+        )
     except OSError, ValueError:
         result = HOLD
     sys.stdout.write(json.dumps(result.model_dump()) + "\n")

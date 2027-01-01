@@ -1515,10 +1515,26 @@ async def test_upgrade_preserves_move_and_recovers_only_the_authorized_follow_up
     monkeypatch: pytest.MonkeyPatch,
     withdraw: bool,
 ) -> None:
+    from tooling.receipt_partition import capture
+
     await asyncio.to_thread(command.upgrade, alembic_config, "20261223_217")
     async with owner_scene(provisioned_database, monkeypatch, historical_turn=True) as s:
+        account = s.ctx.principal.account_ref
+        subject = s.ctx.self_person_ref
+        empty = await capture(s.factory, account, subject)
+        assert empty.count == 0
+        with pytest.raises(ValueError, match="unbound"):
+            await capture(s.factory, account, uuid7())
         plan, basis, committed = await _historical_commit(s)
         assert committed.notice == "PENDING"
+        pending = await capture(s.factory, account, subject)
+        assert pending.count == pending.minimum_reader == 1
+        assert pending.partition == empty.partition
+        assert pending.manifest != empty.manifest
+        assert all(
+            str(ref) not in pending.model_dump_json()
+            for ref in (account, subject, basis.turn, plan.proposal)
+        )
         async with s.factory.begin() as db:
             await change(
                 db,
@@ -1528,13 +1544,21 @@ async def test_upgrade_preserves_move_and_recovers_only_the_authorized_follow_up
             if withdraw:
                 stopped = await receipt.settle(db, s.ctx, 3600, committed.operation, withdraw=True)
                 assert stopped.notice == "WITHDRAWN"
+        before = await capture(s.factory, account, subject)
+        assert before.count == pending.count
+        assert (before == pending) is not withdraw
         await asyncio.to_thread(command.upgrade, alembic_config, "head")
+        assert await capture(s.factory, account, subject) == before
         await asyncio.to_thread(command.upgrade, alembic_config, "head")
+        assert await capture(s.factory, account, subject) == before
         a, b = await asyncio.gather(
             receipt.recover(s.factory, s.ctx, 3600), receipt.recover(s.factory, s.ctx, 3600)
         )
         assert len(a + b) == int(not withdraw)
         assert not await receipt.recover(s.factory, s.ctx, 3600)
+        delivered = await capture(s.factory, account, subject)
+        assert delivered.count == before.count
+        assert (delivered == before) is withdraw
         async with s.factory.begin() as db:
             result = await receipt.settle(db, s.ctx, 3600, committed.operation)
             assert result.notice == ("WITHDRAWN" if withdraw else "PUBLISHED")
@@ -2939,6 +2963,8 @@ async def test_retired_chat_keeps_only_original_move_notice_and_late_charge(
     monkeypatch: pytest.MonkeyPatch,
     withdraw: bool,
 ) -> None:
+    from tooling.receipt_partition import capture
+
     from dante.modules.chat import billing, retrieval
     from dante.modules.intelligence import home_gateway as gateway
     from dante.modules.intelligence.adapters.outbound.model import home
@@ -2951,6 +2977,7 @@ async def test_retired_chat_keeps_only_original_move_notice_and_late_charge(
         assess,
     )
     from dante.modules.intelligence.application.exposure import Kind, Proof
+    from dante.modules.temporal.personal_plan import ProtectedPlanError
     from dante.platform.database.mappings.billing import ChatChargeProofRow
     from dante.platform.database.mappings.chat import ChatAttemptRow
 
@@ -3062,6 +3089,22 @@ async def test_retired_chat_keeps_only_original_move_notice_and_late_charge(
 
         with pytest.raises(ValueError, match="unmatched_attempt"):
             await charge(uuid7())
+        # Exercise both sides of the committed boundary on the same migrated row.
+        # An inverted database clock must never be treated as a successful retry.
+        instant = at - timedelta.resolution
+
+        async def recovery_clock(db: object) -> datetime:
+            return instant
+
+        monkeypatch.setattr(receipt, "now", recovery_clock)
+        snapshot = await capture(s.factory, account, s.ctx.self_person_ref)
+        if withdraw:
+            assert not await receipt.recover(s.factory, s.ctx, 3600)
+        else:
+            with pytest.raises(ProtectedPlanError):
+                await receipt.recover(s.factory, s.ctx, 3600)
+        assert await capture(s.factory, account, s.ctx.self_person_ref) == snapshot
+        instant = at
         old_delivery, current, paid = await asyncio.gather(
             receipt.publish_requested(s.factory, s.ctx, 3600, basis.turn),
             receipt.recover(s.factory, s.ctx, 3600),

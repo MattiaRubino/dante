@@ -489,9 +489,15 @@ async def test_mixed_panel_recovers_proven_terminal_dispositions_atomically(
     grant = Fence(origin.owner, uuid7(), 3, 4, datetime.now(UTC) + timedelta(minutes=5))
     async with _operator(s.db) as source, source.begin() as db:
         final = await recovery.inventory(db, origin)
-    assert len(final.entries) == 10
+    from tooling.receipt_partition import capture
+
+    account, person = origin.owner.account, origin.owner.person
+    canonical = await capture(s.factory, account, person)
+    assert canonical.count == len(final.entries) == 10
+    assert canonical.minimum_reader == 2
     witness = Attestation(final.digest, Continuity(grant, True, True, True, True, False))
     async with _replica(s) as (replica, _runtime), _operator(replica) as operator:
+        assert await capture(_runtime, account, person) == canonical
         # Simulate the earlier delivery cut on this throwaway clone only.
         async with operator.begin() as db:
             await db.execute(
@@ -502,12 +508,16 @@ async def test_mixed_panel_recovers_proven_terminal_dispositions_atomically(
         async with operator.begin() as db:
             pending = await recovery.inventory(db, origin)
             assert all(item.state == "PENDING" for item in pending.entries)
+        stale = await capture(_runtime, account, person)
+        assert stale.count == canonical.count
+        assert stale.manifest != canonical.manifest
         async with operator.begin() as db:
             assert await recovery.reconcile(db, origin, final, _fixed(witness)) == 6
             await db.rollback()
         async with operator.begin() as db:
             assert await recovery.inventory(db, origin) == pending
             assert await recovery.reconcile(db, origin, final, _fixed(witness)) == 6
+        assert await capture(_runtime, account, person) == canonical
         async with operator.begin() as db:
             assert await recovery.inventory(db, origin) == final
             assert await recovery.reconcile(db, origin, final, _fixed(witness)) == 0
@@ -843,3 +853,109 @@ async def test_move_notice_session_must_survive_the_last_statement(
     async with s.factory.begin() as db:
         assert await receipt.unread(db, s.ctx, 3600) == 0
         assert await receipt.cards(db, s.ctx, 3600) == (card,)
+
+
+async def test_mixed_receipt_cutover_rechecks_batches_and_fences_old_reader(
+    scene: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Source and destination are independent reads. Operator positions are synthetic."""
+    import json
+
+    from tooling import transition_review as tr
+    from tooling.receipt_partition import capture
+
+    s = scene
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    account, person = s.fence.owner.account, s.fence.owner.person
+    await _historical_receipts(s, start, start + timedelta(days=1))
+    # Cross the stream's fetch boundary using application credentials.
+    async with s.factory.begin() as db:
+        await db.execute(
+            text("""
+            INSERT INTO dante.plan_move_receipt
+            (account_ref, self_person_ref, operation_id, native_operation, proposal_ref,
+             intent_fingerprint, occurrence_ref, schedule_ref, prior_state, result_state,
+             starts_at, ends_at, zone_id, committed_at, notice_state)
+            SELECT account_ref, self_person_ref, 'chat:'||uuidv7(), 'replan:'||uuidv7(),
+                   uuidv7(),intent_fingerprint,uuidv7(),uuidv7(),uuidv7(),uuidv7(),
+                   starts_at,ends_at,zone_id,committed_at,'NONE'
+            FROM dante.plan_move_receipt CROSS JOIN generate_series(1,270)
+            WHERE occurrence_ref IS NOT NULL AND notice_state='EXPIRED'
+        """)
+        )
+    original = await capture(s.factory, account, person)
+    assert original.count == 280
+    assert original.minimum_reader == 2
+    async with owner_scene(s.db, monkeypatch) as other:
+        foreign = await capture(other.factory, other.fence.owner.account, other.fence.owner.person)
+        assert foreign.partition != original.partition
+        assert not foreign.count
+    writer, reader, format_ref = "1" * 64, "2" * 64, "3" * 64
+    deps: dict[str, list[dict[str, Any]]] = {family: [] for family in tr.FAMILIES}
+    for family, key in (("producers", writer), ("consumers", reader)):
+        deps[family].append({"identity": key, "minimum_reader": 1})
+    link = {"producer": writer, "consumer": reader, "contract": format_ref}
+    proof = "4" * 64
+    cut = {
+        "owner": original.partition,
+        "release": "5" * 64,
+        "generation": 3,
+        "frontier": 90,
+        "observed_at": 30,
+        "expires_at": 100,
+        "previous_reader": 1,
+    }
+    source = {
+        "cut": cut,
+        "first_incompatible_write": None,
+        "expected": deps,
+        "links": [link],
+        "interfaces": [{"contract": format_ref, "producers": [writer], "consumers": [reader]}],
+        "partitions": [original.model_dump()],
+    }
+
+    def compare(observed: tr.Partition) -> tr.Review:
+        target = {
+            "cut": cut,
+            "first_incompatible_write": None,
+            "actual": {
+                family: [dict(row, state="drained", proof=proof) for row in rows]
+                for family, rows in deps.items()
+            },
+            "compatibility": [
+                dict(
+                    link,
+                    proof=proof,
+                    meaning_preserved=True,
+                    conditions_preserved=True,
+                    cardinality_preserved=True,
+                    round_trip_preserved=True,
+                )
+            ],
+            "actions_fenced": 40,
+            "writers_drained": 45,
+            "credentials_retired": 50,
+            "destinations_closed": 55,
+            "previous_constraints_preserved": True,
+            "recovery_proof": proof,
+            "partitions": [dict(observed.model_dump(), verified_at=60, proof=proof)],
+        }
+        return tr.review(
+            json.dumps(source).encode(), json.dumps(target).encode(), now=80, cutover=True
+        )
+
+    assert compare(foreign) == tr.HOLD
+    assert compare(await capture(s.factory, account, person)).response == "forward_only"
+    async with s.factory.begin() as db:
+        await db.execute(
+            text("""
+            UPDATE dante.plan_move_receipt SET notice_state='WITHDRAWN'
+            WHERE account_ref=:account AND self_person_ref=:person
+              AND notice_state='PENDING' AND occurrence_ref IS NULL
+        """),
+            {"account": account, "person": person},
+        )
+    corrected = await capture(s.factory, account, person)
+    assert corrected.count == original.count
+    assert compare(corrected) == tr.HOLD

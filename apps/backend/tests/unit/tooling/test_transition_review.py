@@ -317,3 +317,149 @@ def test_lost_reply_keeps_original_reconciliation_even_with_a_new_reader() -> No
     assert check(pair) == READY
     live["continuations"][0]["binding"] = "9" * 64
     assert check(pair) == tr.HOLD
+
+
+def cutover_documents() -> tuple[Item, Item]:
+    inventory, live = pair = transition()
+    inventory["interfaces"] = [
+        {
+            "contract": contract * 64,
+            "producers": [p * 64 for p in producers],
+            "consumers": [c * 64 for c in consumers],
+        }
+        for contract, producers, consumers in (("7", "12", "34"), ("8", "1", "3"), ("9", "2", "5"))
+    ]
+    inventory["partitions"] = [
+        {"partition": key * 64, "manifest": stamp * 64, "count": count, "minimum_reader": 1}
+        for key, stamp, count in (("5", "6", 2), ("6", "7", 2), ("7", "8", 0))
+    ]
+    live["partitions"] = [
+        dict(row, verified_at=96, proof="8" * 64) for row in reversed(inventory["partitions"])
+    ]
+    return pair
+
+
+def cutover(pair: tuple[Item, Item]) -> tr.Review:
+    return tr.review(
+        json.dumps(pair[0]).encode(), json.dumps(pair[1]).encode(), now=NOW, cutover=True
+    )
+
+
+def test_cutover_requires_both_sides_and_every_reachable_pair_per_format() -> None:
+    assert cutover(documents()) == tr.HOLD
+    assert cutover(transition()) == tr.HOLD
+    assert cutover(cutover_documents()) == READY
+    for family in ("producers", "consumers"):
+        inventory, live = pair = cutover_documents()
+        inventory["expected"][family] = []
+        live["actual"][family] = []
+        inventory["links"] = live["compatibility"] = []
+        inventory["commitments"] = live["continuations"] = []
+        inventory["interfaces"] = []
+        assert cutover(pair) == tr.HOLD
+    inventory, live = pair = cutover_documents()
+    inventory["links"].pop(0)
+    live["compatibility"].pop()
+    assert cutover(pair) == tr.HOLD
+    for key in ("producers", "consumers", "contract"):
+        inventory, live = pair = cutover_documents()
+        row = inventory["interfaces"][0]
+        if key == "contract":
+            row[key] = inventory["interfaces"][1][key]
+        else:
+            row[key].append(row[key][0])
+        assert cutover(pair) == tr.HOLD
+
+
+@pytest.mark.parametrize(
+    "field", ["partition", "manifest", "count", "minimum_reader", "verified_at", "proof"]
+)
+def test_cutover_checks_each_partition_after_drain_including_empty_ones(field: str) -> None:
+    _, live = pair = cutover_documents()
+    row = live["partitions"][0]
+    for value in (
+        None,
+        {
+            "partition": "9" * 64,
+            "manifest": "f" * 64,
+            "count": 1,
+            "minimum_reader": 2,
+            "verified_at": 54,
+            "proof": "",
+        }[field],
+    ):
+        row[field] = value
+        assert cutover(pair) == tr.HOLD
+        assert check(pair) == tr.HOLD
+    _, live = pair = cutover_documents()
+    live["partitions"][0]["verified_at"] = 100
+    assert cutover(pair) == tr.HOLD
+    _, live = pair = cutover_documents()
+    live["partitions"].pop(0)
+    assert cutover(pair) == tr.HOLD
+    _, live = pair = cutover_documents()
+    a, b = live["partitions"][1:]
+    a["partition"], b["partition"] = b["partition"], a["partition"]
+    assert cutover(pair) == tr.HOLD
+
+
+def test_new_reader_and_irreversible_boundary_survive_an_exact_data_comparison() -> None:
+    inventory, live = pair = cutover_documents()
+    inventory["partitions"][0]["minimum_reader"] = live["partitions"][-1]["minimum_reader"] = 3
+    assert cutover(pair).response == "forward_only"
+    assert check(pair) == cutover(pair)
+    inventory, live = pair = cutover_documents()
+    live["first_incompatible_write"] = 40
+    assert cutover(pair).response == "forward_only"
+    assert (
+        tr.review(
+            json.dumps(inventory).encode(), json.dumps(live).encode(), now=NOW + 1, cutover=True
+        )
+        == tr.HOLD
+    )
+
+
+@pytest.mark.parametrize("family", sorted(tr.FAMILIES))
+def test_retirement_rejects_circular_transfers_and_lost_reader_requirements(family: str) -> None:
+    inventory, live = pair = documents()
+    for identity, target in (("c", "d"), ("d", "e"), ("e", "f")):
+        row = {"identity": identity * 64, "minimum_reader": 2 if identity == "c" else 1}
+        inventory["expected"][family].append(row)
+        live["actual"][family].append(
+            dict(row, state="transferred", target=target * 64, reader=2, proof="3" * 64)
+        )
+    chain = live["actual"][family]
+    assert check(pair) == READY
+    chain[-1]["target"] = "c" * 64
+    assert check(pair) == tr.HOLD
+    chain[-1].update(target="f" * 64, reader=1)
+    assert check(pair) == tr.HOLD
+    chain[-1]["reader"] = 2
+    chain.reverse()
+    assert check(pair) == READY
+
+
+def test_cutover_cli_cannot_fall_back_to_a_retirement_only_review(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr("time.time", lambda: NOW)
+    source, target = tmp_path / "inventory", tmp_path / "evidence"
+    args = ["--inventory", str(source), "--evidence", str(target), "--cutover"]
+    for (inventory, live), decision in (
+        (documents(), tr.HOLD),
+        (transition(), tr.HOLD),
+        (cutover_documents(), READY),
+    ):
+        source.write_text(json.dumps(inventory))
+        target.write_text(json.dumps(live))
+        assert tr.main(args) == (0 if decision == READY else 1)
+        assert json.loads(capsys.readouterr().out) == decision.model_dump()
+
+
+def test_large_reachable_matrix_rejects_missing_pairs_with_bounded_work() -> None:
+    inventory, _ = pair = cutover_documents()
+    # Both sides fit in the input byte budget. Their full product does not.
+    members = [f"{i:064x}" for i in range(2500)]
+    inventory["interfaces"][0].update(producers=members, consumers=members)
+    assert len(json.dumps(inventory)) < tr.LIMITS.size
+    assert cutover(pair) == tr.HOLD
