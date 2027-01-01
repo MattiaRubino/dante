@@ -896,7 +896,18 @@ async def test_partial_day_and_live_session_cannot_reuse_apparently_free_slot(
 
 
 @pytest.mark.parametrize(
-    "case", ["commit", "explicit", "alternative", "during", "session", "rollback"]
+    "case",
+    [
+        "commit",
+        "explicit",
+        "alternative",
+        "during",
+        "correction",
+        "timezone",
+        "zone_lock",
+        "session",
+        "rollback",
+    ],
 )
 async def test_conditional_week_protects_the_whole_occurrence_and_other_days(
     scene: Scenario, case: str, monkeypatch: pytest.MonkeyPatch
@@ -906,6 +917,22 @@ async def test_conditional_week_protects_the_whole_occurrence_and_other_days(
     s = scene
     surface = uuid7()
     await seed(s)
+    recorded = None
+    if case == "correction":
+        previous = await TemporalAuthoringApplication(s.factory).create_activity(
+            self_person_ref=s.ctx.self_person_ref,
+            operation_id="study:history",
+            title="Laboratorio",
+            session_capture_mode="record_and_live",
+        )
+        end = datetime.now(UTC).replace(microsecond=0) - timedelta(days=1)
+        recorded = await SessionApplication(s.factory).record_manual(
+            self_person_ref=s.ctx.self_person_ref,
+            operation_id="study:past",
+            activity_ref=previous.item.subject_native_ref,
+            started_at=end - timedelta(minutes=40),
+            ended_at=end,
+        )
     third = NEXT + timedelta(days=1)
     start = datetime.combine(third, time(10))
     meeting = await TemporalAuthoringApplication(s.factory).create_event(
@@ -1010,17 +1037,61 @@ async def test_conditional_week_protects_the_whole_occurrence_and_other_days(
         question="Confermo piano 1",
         presentation_ref=display.event_ref,
     )
-    if case == "during":
+    if case == "timezone":
+        with s.admin() as conn:
+            updated = conn.execute(
+                """UPDATE dante.account_application_context
+                  SET timezone_mode='fixed',fixed_zone_id='Europe/London',
+                      preferences_revision=preferences_revision+1
+                  WHERE account_ref=%s RETURNING fixed_zone_id""",
+                (account,),
+            ).fetchone()
+            assert updated == ("Europe/London",)
+        s.ctx = replace(s.ctx, effective_zone_id="Europe/London")
+    concurrent = case in {"during", "correction", "zone_lock"}
+    if concurrent:
+        from dante.modules.temporal.availability_guard import read_root
+
+        async with s.factory.begin() as db:
+            before_check = await read_root(db, actor)
         from dante.modules.temporal import week_solver
         from dante.modules.temporal.schedule import TemporalScheduleApplication
 
         # The worker is deliberately stopped after acquiring the old input.
-        # Release a separate day using a second real transaction.
+        # The owner context is locked, but the availability root must stay
+        # writable by Temporal for the entire CPU-bound search.
         loop = asyncio.get_running_loop()
         check = week_solver.necessity
         proved: list[str] = []
 
-        async def release_other_day() -> None:
+        async def revise() -> None:
+            if case == "zone_lock":
+                from psycopg.errors import LockNotAvailable
+
+                with pytest.raises(LockNotAvailable), s.admin() as conn:
+                    conn.execute(
+                        "SELECT fixed_zone_id FROM dante.account_application_context WHERE account_ref=%s FOR UPDATE NOWAIT",
+                        (account,),
+                    )
+                return
+            if case == "correction":
+                assert recorded
+                assert recorded.ended_at
+                corrected = await SessionApplication(s.factory).write_editor(
+                    self_person_ref=actor,
+                    operation_id="study:correct",
+                    activity_ref=recorded.subject_native_ref,
+                    planned_schedule_ref=None,
+                    session_ref=recorded.session_ref,
+                    expected_material_state_ref=recorded.timing_material_state_ref,
+                    started_at=recorded.started_at,
+                    ended_at=recorded.ended_at - timedelta(minutes=10),
+                    pause_ranges=(),
+                )
+                assert corrected.session_ref == recorded.session_ref
+                assert corrected.timing_material_state_ref != recorded.timing_material_state_ref
+                assert corrected.ended_at == recorded.started_at + timedelta(minutes=30)
+                return
             assert meeting.schedule
             await TemporalScheduleApplication(s.factory).unschedule(
                 self_person_ref=actor,
@@ -1030,16 +1101,21 @@ async def test_conditional_week_protects_the_whole_occurrence_and_other_days(
             )
 
         def during(*args: Any, **kwargs: Any) -> str:
-            asyncio.run_coroutine_threadsafe(release_other_day(), loop).result(timeout=10)
+            asyncio.run_coroutine_threadsafe(revise(), loop).result(timeout=10)
             status = check(*args, **kwargs)
             proved.append(status)
             return status
 
         monkeypatch.setattr(week_solver, "necessity", during)
-    committed = case in {"commit", "explicit"}
+    committed = case in {"commit", "explicit", "zone_lock"}
     result = await send(choice, changed=committed)
-    if case == "during":
-        assert proved == ["necessary"]
+    if concurrent:
+        assert proved == ["necessary"], result.answer
+        async with s.factory.begin() as db:
+            after_check = await read_root(db, actor)
+        if case in {"correction", "during"}:
+            assert after_check != before_check
+            assert not result.timeline_action
     async with s.factory.begin() as db:
         current = await personal_day(db, s.ctx, DAY)
         other_day = await personal_day(db, s.ctx, NEXT)

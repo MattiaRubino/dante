@@ -287,15 +287,16 @@ def test_schedule_repair_trials_keep_real_protections_and_count_false_negatives(
         w = ws.Week((ws.Day((0, size)), ws.Day((0, 5), ((0, 3),))), jobs, resources=(room,))
         # Count alternatives and minimize moved identities, displacement and
         # last-resort tie-break. All optimal plans include the fourth task.
-        oracle = [
-            (int(x != 0) + int(y != 3), abs(x) + abs(y - 3), x + y)
+        oracle = {
+            (x, y, 3, 1443): (int(x != 0) + int(y != 3), abs(x) + abs(y - 3), x + y)
             for x in range(size - 2)
             for y in range(size - 2)
             if (not pinned or x == 0)
             and (x == 0 or x >= 6)
             and (y == 0 or y >= 6 + delay)
             and abs(x - y) >= 3
-        ]
+        }
+        optimum = min(oracle.values(), default=None)
         result = compare_repairs(w, (frozenset({0, 1}), frozenset({0})), complete=True, seconds=1)
         assert result.local.status == "unknown"
         assert not result.local.proven
@@ -307,6 +308,8 @@ def test_schedule_repair_trials_keep_real_protections_and_count_false_negatives(
             ("direct", result.direct),
         ):
             witness = trial.option
+            # The minute oracle also binds identities. An equal score is not
+            # evidence that a different placement satisfies the constraints.
             trials.append(
                 {
                     "strategy": label,
@@ -316,6 +319,10 @@ def test_schedule_repair_trials_keep_real_protections_and_count_false_negatives(
                     "pinned": pinned,
                     "status": trial.status,
                     "false_impossible": bool(oracle) and trial.status == "impossible",
+                    "illegal": bool(witness and witness.starts not in oracle),
+                    "avoidable_moves": witness.moves - optimum[0] if witness and optimum else None,
+                    "affected_people": int(witness.moves > 0) if witness else None,
+                    "priority_covered": witness.covered if witness else None,
                     "moves": witness.moves if witness else None,
                     "shift": witness.shift if witness else None,
                     "first": trial.first_verified_seconds,
@@ -340,11 +347,12 @@ def test_schedule_repair_trials_keep_real_protections_and_count_false_negatives(
                 witness.moves,
                 witness.shift,
                 sum(n for n in witness.starts[:2] if n is not None),
-            ) == min(oracle)
+            ) == optimum
             if pinned:
                 assert witness.starts[0] == 0
                 assert witness.preparations == ((0, 0, 1),)
-    assert not any(t["false_impossible"] for t in trials)
+    assert len(trials) == 90
+    assert not any(t["false_impossible"] or t["illegal"] or t["avoidable_moves"] for t in trials)
     logging.getLogger(__name__).info("weekly comparison %s", json.dumps(trials))
 
 
