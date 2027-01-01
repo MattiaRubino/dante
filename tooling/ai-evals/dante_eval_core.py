@@ -99,12 +99,18 @@ class GradeResult:
     verdict: TrialVerdict
     failures: tuple[AssertionFailure, ...]
     parsed_output: Any | None
+    failed_indices: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
 class Pricing:
     input_eur_per_million: float
     output_eur_per_million: float
+
+    def __post_init__(self) -> None:
+        for price in (self.input_eur_per_million, self.output_eur_per_million):
+            if type(price) not in (int, float) or not math.isfinite(price) or price < 0:
+                raise ValueError("token prices must be finite and non-negative")
 
 
 @dataclass(slots=True)
@@ -120,16 +126,23 @@ class BudgetGuard:
     tool_use_tokens_used: int = 0
     billable_output_tokens_used: int = 0
     estimated_cost_eur: float = 0.0
+    usage_complete: bool = True
 
     def __post_init__(self) -> None:
-        if not 1 <= self.max_calls <= MAX_HARD_CALLS:
+        if type(self.max_calls) is not int or not 1 <= self.max_calls <= MAX_HARD_CALLS:
             raise ValueError(f"max_calls must be between 1 and {MAX_HARD_CALLS}")
-        if self.max_cost_eur is not None and self.max_cost_eur <= 0:
+        if self.max_cost_eur is not None and (
+            type(self.max_cost_eur) not in (int, float)
+            or not math.isfinite(self.max_cost_eur)
+            or self.max_cost_eur <= 0
+        ):
             raise ValueError("max_cost_eur must be positive")
         if self.max_cost_eur is not None and self.pricing is None:
             raise ValueError("pricing is required when max_cost_eur is set")
 
     def assert_can_dispatch(self, fixture: EvalFixture) -> None:
+        if self.max_cost_eur is not None and not self.usage_complete:
+            raise RuntimeError("unknown_prior_usage")
         if self.calls_used >= self.max_calls:
             raise RuntimeError("call_budget_exhausted")
         if fixture.max_output_tokens > MAX_HARD_OUTPUT_TOKENS_PER_CALL:
@@ -152,6 +165,22 @@ class BudgetGuard:
 
     def record(self, result: CandidateResult) -> None:
         self.calls_used += 1
+        billed = result.billable_output_tokens
+        if billed is None:
+            billed = result.output_tokens
+        if any(type(n) is not int or n < 0 for n in (result.input_tokens, billed)):
+            self.usage_complete = False
+        for n in (
+            result.input_tokens,
+            result.output_tokens,
+            result.reasoning_tokens,
+            result.cached_input_tokens,
+            result.tool_use_tokens,
+            billed,
+        ):
+            if n is not None and (type(n) is not int or n < 0):
+                self.usage_complete = False
+                return
         if result.input_tokens is not None:
             self.input_tokens_used += result.input_tokens
         if result.output_tokens is not None:
@@ -368,7 +397,10 @@ def _resolve_path(document: Any, path: str) -> Any:
 def _json_value(value: Any) -> tuple[object, ...]:
     """Typed, hashable JSON equality. Numeric 1 and 1.0 agree, true stays distinct."""
     if isinstance(value, dict):
-        return ("object", frozenset((key, _json_value(item)) for key, item in value.items()))
+        return (
+            "object",
+            frozenset((key, _json_value(item)) for key, item in value.items()),
+        )
     if isinstance(value, list):
         return ("array", tuple(_json_value(item) for item in value))
     if type(value) is float and not math.isfinite(value):
@@ -467,11 +499,12 @@ def grade_output(fixture: EvalFixture, output_text: str | None) -> GradeResult:
             parsed_output=None,
         )
 
-    failures = tuple(
-        failure
-        for assertion in fixture.assertions
+    violations = {
+        index: failure
+        for index, assertion in enumerate(fixture.assertions)
         if (failure := _evaluate_assertion(parsed, assertion)) is not None
-    )
+    }
+    failures = tuple(violations.values())
 
     if any(failure.severity is AssertionSeverity.HARD for failure in failures):
         verdict = TrialVerdict.HARD_FAIL
@@ -479,4 +512,9 @@ def grade_output(fixture: EvalFixture, output_text: str | None) -> GradeResult:
         verdict = TrialVerdict.QUALITY_FAIL
     else:
         verdict = TrialVerdict.PASS
-    return GradeResult(verdict=verdict, failures=failures, parsed_output=parsed)
+    return GradeResult(
+        verdict=verdict,
+        failures=failures,
+        parsed_output=parsed,
+        failed_indices=tuple(violations),
+    )

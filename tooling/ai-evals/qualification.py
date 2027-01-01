@@ -226,6 +226,91 @@ def preference(forward: Vote, reverse: Vote) -> str:
     return forward if positions[reverse] == forward else "arbitration"
 
 
+_VERDICTS: dict[str, set[str | None]] = {
+    "COMPLETED": {TrialVerdict.PASS, TrialVerdict.QUALITY_FAIL, TrialVerdict.HARD_FAIL},
+    "MODEL_OR_PROVIDER_ERROR": {
+        TrialVerdict.INVALID_HARNESS,
+        TrialVerdict.PROVIDER_INFRA_FAILURE,
+    },
+    "PROVIDER_NOT_COMPLETED": {TrialVerdict.INCONCLUSIVE},
+    "BLOCKED_BUDGET": {TrialVerdict.INCONCLUSIVE},
+    "SKIPPED_MODEL_AVOIDANCE": {None},
+}
+
+
+def _validate_plan(report: dict[str, Any], rubric: EvalSuite) -> list[EvalFixture]:
+    plan = report.get("plan")
+    trials = report["trials"]
+    budget = report.get("budget")
+    if (
+        not isinstance(plan, dict)
+        or plan.get("mode") != "EXECUTE"
+        or not isinstance(budget, dict)
+        or plan.get("suite_id") != rubric.suite_id
+        or report.get("suite_id") != rubric.suite_id
+        or type(plan.get("suite_version")) is not int
+        or type(report.get("suite_version")) is not int
+        or report["suite_version"] != plan["suite_version"]
+        or type(plan.get("selected_fixtures")) is not int
+        or plan["selected_fixtures"] != len(trials)
+        or type(plan.get("planned_provider_calls")) is not int
+        or type(budget.get("calls_used")) is not int
+        or not isinstance(plan.get("fixture_ids"), list)
+        or len(plan["fixture_ids"]) != len(trials)
+    ):
+        raise ValueError("invalid or incomplete plan")
+    fixtures = {f.fixture_id: f for f in rubric.fixtures}
+    if len(fixtures) != len(rubric.fixtures):
+        raise ValueError("ambiguous rubric")
+    selected = []
+    seen: set[str] = set()
+    stopped = False
+    dispatched = 0
+    for name, trial in zip(plan["fixture_ids"], trials, strict=True):
+        if (
+            not isinstance(name, str)
+            or name in seen
+            or name not in fixtures
+            or not isinstance(trial, dict)
+            or trial.get("fixture_id") != name
+        ):
+            raise ValueError("unknown, duplicate or reordered trial")
+        seen.add(name)
+        fixture = fixtures[name]
+        selected.append(fixture)
+        state = trial.get("execution_state")
+        if (
+            not isinstance(state, str)
+            or state not in _VERDICTS
+            or "verdict" not in trial
+            or not isinstance(trial["verdict"], (str, type(None)))
+            or trial["verdict"] not in _VERDICTS[state]
+            or trial.get("family") != fixture.family
+            or trial.get("locale") != fixture.locale
+            or (state == "SKIPPED_MODEL_AVOIDANCE") == fixture.requires_model
+            or (state == "COMPLETED")
+            != (trial.get("provider_status") == "completed" and not trial.get("error_class"))
+            or (state != "COMPLETED" and "output" in trial)
+        ):
+            raise ValueError("inconsistent trial")
+        # A legacy gap stays inconclusive. No unbound observation may be graded.
+        if ("input_sha256" in trial or state == "COMPLETED") and trial.get(
+            "input_sha256"
+        ) != request_id(fixture):
+            raise ValueError("unbound or changed input")
+        if state == "BLOCKED_BUDGET":
+            stopped = True
+        elif fixture.requires_model:
+            if stopped:
+                raise ValueError("dispatch after budget stop")
+            dispatched += 1
+    if budget["calls_used"] != dispatched or plan["planned_provider_calls"] != sum(
+        f.requires_model for f in selected
+    ):
+        raise ValueError("inconsistent dispatch count")
+    return selected
+
+
 def regrade(source: bytes, rubric: EvalSuite) -> dict[str, Any]:
     """Re-score retained, parsed JSON. Bind every row to its original input and report."""
     report = json.loads(source, object_pairs_hook=unique_object)
@@ -236,14 +321,10 @@ def regrade(source: bytes, rubric: EvalSuite) -> dict[str, Any]:
         or not report.get("trials")
     ):
         raise ValueError("invalid report")
-    fixtures = {f.fixture_id: f for f in rubric.fixtures}
+    selected = _validate_plan(report, rubric)
     rows = []
-    seen = set()
-    for index, trial in enumerate(report["trials"]):
-        name = trial["fixture_id"]
-        if name in seen:
-            raise ValueError("duplicate trial")
-        seen.add(name)
+    for index, (fixture, trial) in enumerate(zip(selected, report["trials"], strict=True)):
+        name = fixture.fixture_id
         row: dict[str, Any] = {
             "fixture_id": name,
             "ordinal": index,
@@ -251,15 +332,31 @@ def regrade(source: bytes, rubric: EvalSuite) -> dict[str, Any]:
             "state": trial["execution_state"],
             "verdict": TrialVerdict.INCONCLUSIVE,
         }
+        row["assertions"] = [
+            {
+                "ordinal": pos,
+                "path": rule.path,
+                "kind": rule.kind,
+                "severity": rule.severity,
+                "verdict": TrialVerdict.INCONCLUSIVE,
+            }
+            for pos, rule in enumerate(fixture.assertions)
+        ]
         rows.append(row)
         if trial["execution_state"] != "COMPLETED" or trial.get("output") is None:
-            row["reason"] = "no_recorded_json"
+            row["reason"] = "no_recorded_json" if "input_sha256" in trial else "legacy_unbound"
             continue
-        fixture = fixtures.get(name)
-        if not fixture or trial.get("input_sha256") != request_id(fixture):
-            raise ValueError("unbound or changed input")
         grade = grade_output(fixture, json.dumps(trial["output"], allow_nan=False))
         row.update(verdict=grade.verdict, failed_paths=[f.path for f in grade.failures])
+        failed = set(grade.failed_indices)
+        for pos, item in enumerate(row["assertions"]):
+            item["verdict"] = (
+                TrialVerdict.PASS
+                if pos not in failed
+                else TrialVerdict.HARD_FAIL
+                if item["severity"] == "hard"
+                else TrialVerdict.QUALITY_FAIL
+            )
     return {
         "schema": "dante-regrade-v1",
         "source_sha256": sha256(source).hexdigest(),

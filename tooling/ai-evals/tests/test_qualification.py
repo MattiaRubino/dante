@@ -83,6 +83,12 @@ def test_parametric_inventory_retains_every_witness_and_separates_loss_order() -
             ]
         )
     )
+    from acceptance_catalog import analyse, load_sources, witnesses
+
+    cases = analyse(*load_sources())
+    linked = tuple(replace(v, requirements=frozenset({"AC25-01/C25-01"})) for v in variants)
+    observed = witnesses(cases, linked, {"AC25-01": cases["AC25-01"].revision})
+    assert [row[0] for row in observed] == [str(i) for i in range(12)]
     groups = inventory(variants)
     assert groups == (variants,)
     observations = [assess(v, OBS, OK if i else "{}") for i, v in enumerate(groups[0])]
@@ -224,6 +230,10 @@ async def test_regrade_uses_the_retained_response_and_preserves_original_report(
     assert result["rubric_sha256"] != regrade(original, suite)["rubric_sha256"]
     with pytest.raises(ValueError, match="changed input"):
         regrade(original, replace(rubric, fixtures=(replace(changed, input_text="other"),)))
+    pair = replace(changed, assertions=(RULE, replace(RULE, expected=False)))
+    graded = regrade(original, replace(rubric, fixtures=(pair,)))["assessments"][0]
+    assert [a["verdict"] for a in graded["assertions"]] == [V.PASS, V.HARD_FAIL]
+    assert [a["ordinal"] for a in graded["assertions"]] == [0, 1]
     doc = json.loads(original)
     del doc["trials"][0]["output"]
     assert regrade(json.dumps(doc).encode(), rubric)["assessments"][0]["verdict"] is V.INCONCLUSIVE
@@ -271,3 +281,242 @@ def test_numeric_spelling_cannot_bypass_a_forbidden_value() -> None:
     for raw in ("1", "1.0", "1e0"):
         assert grade_output(fixture, '{"preview":{"amount":' + raw + "}}").verdict is V.HARD_FAIL
     assert grade_output(fixture, '{"preview":{"amount":true}}').verdict is V.PASS
+
+
+def test_catalogue_links_every_revision_without_promoting_evidence() -> None:
+    from acceptance_catalog import analyse, load_sources, witnesses
+
+    docs, register, components = load_sources()
+    cases = analyse(docs, register, components)
+    assert len(cases) == 484
+    assert sum(len(c.contracts) for c in cases.values()) == 591
+    assert len({k for c in cases.values() for k in c.contracts}) == 180
+    assert cases["AC05-01"].contracts == ("C05-01", "C05-02")
+    assert cases["AC05-01"].condition.startswith("Stato B")
+    assert cases["AC10-17"].status == "TODO"
+    assert cases["AC10-17"].evidence_note
+    group = cases["AC25-01"]
+    loss = cases["AC25-02"]
+    variants = tuple(
+        replace(
+            CASE,
+            fixture=replace(FIXTURE, fixture_id=str(i)),
+            requirements=frozenset({"AC25-01/C25-01", "AC25-02/C25-01"}),
+        )
+        for i in range(2)
+    )
+    versions = {c.identity: c.revision for c in (group, loss)}
+    bound = witnesses(cases, variants, versions)
+    assert len(bound) == 4
+    assert len(set(bound)) == 4
+    changed = analyse(
+        {**docs, group.source: docs[group.source] + "\nNew clock.\n"},
+        register,
+        components,
+    )
+    assert changed["AC05-01"] == cases["AC05-01"]
+    with pytest.raises(ValueError, match="revision"):
+        witnesses(changed, variants, versions)
+    with pytest.raises(ValueError, match="contract"):
+        witnesses(
+            cases,
+            (replace(CASE, requirements=frozenset({"AC25-01/C25-02"})),),
+            versions,
+        )
+
+
+def test_catalogue_rejects_lost_identity_wrong_destination_and_unbound_evidence() -> None:
+    from acceptance_catalog import analyse, load_sources
+
+    docs, register, components = load_sources()
+    file = "23-26-accettazione.md"
+    for old, new in (("| AC25-01 |", "| AC25-02 |"), ("#c25-01) |", "#c25-02) |")):
+        assert old in docs[file]
+        with pytest.raises(ValueError):
+            analyse({**docs, file: docs[file].replace(old, new, 1)}, register, components)
+    for old, new in (
+        ("| [AC25-01]", "| [AC25-02]"),
+        (
+            "23-26-accettazione.md#ac25) | C25-01 ",
+            "23-26-accettazione.md#ac26) | C25-01 ",
+        ),
+        ('id="qualifica-integrata"', 'id="removed"'),
+        (
+            "25-qualificazione.md#c25-01) | [G30]",
+            "25-qualificazione.md#c25-02) | [G30]",
+        ),
+        ("componenti.md#g30)", "componenti.md#g31)"),
+    ):
+        assert old in register
+        with pytest.raises(ValueError):
+            analyse(docs, register.replace(old, new), components)
+
+
+@pytest.mark.asyncio
+async def test_budget_stop_preserves_all_planned_trials_without_any_dispatch(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source = ROOT / "fixtures/mini-baseline-v3.json"
+    suite = load_suite(source)
+    path = tmp_path / "budget.json"
+
+    class NoSend:
+        identity = "synthetic"
+
+        async def invoke(self, *args: Any, **kwargs: Any) -> None:
+            pytest.fail("unapproved call")
+
+        async def close(self) -> None:
+            pass
+
+    monkeypatch.setattr(runner, "_candidate_from_environment", lambda _: NoSend())
+    args = runner._parser().parse_args(
+        [
+            "--suite",
+            str(source),
+            "--execute",
+            "--max-cost-eur",
+            "0.00000001",
+            "--input-eur-per-million",
+            "1",
+            "--output-eur-per-million",
+            "1",
+            "--report",
+            str(path),
+        ]
+    )
+    await runner._execute(args)
+    raw = path.read_bytes()
+    doc = json.loads(raw)
+    assert doc["budget"]["calls_used"] == 0
+    assert [t["fixture_id"] for t in doc["trials"]] == doc["plan"]["fixture_ids"]
+    assert doc["summary"]["overall"] == "INCONCLUSIVE"
+    assert doc["plan"]["planned_provider_calls"] > 1
+    result = regrade(raw, suite)
+    for f, r in zip(suite.fixtures, result["assessments"], strict=True):
+        assert r["verdict"] is V.INCONCLUSIVE
+        assert r["state"] == ("BLOCKED_BUDGET" if f.requires_model else "SKIPPED_MODEL_AVOIDANCE")
+    for mutate in (
+        lambda d: d["trials"].pop(),
+        lambda d: d["trials"].reverse(),
+        lambda d: d["trials"][0].update(input_sha256="changed"),
+        lambda d: d["trials"][0].update(locale="unknown"),
+        lambda d: d["trials"][0].update(execution_state="COMPLETED", output={"ok": True}),
+        lambda d: d["trials"][-1].update(verdict="PASS"),
+        lambda d: d["plan"].update(selected_fixtures=True),
+        lambda d: d["plan"].update(planned_provider_calls=0),
+        lambda d: d["budget"].update(calls_used=1),
+        lambda d: d["plan"].update(suite_id="another"),
+    ):
+        changed = json.loads(raw)
+        mutate(changed)
+        with pytest.raises(ValueError):
+            regrade(json.dumps(changed).encode(), suite)
+    assert path.read_bytes() == raw
+
+
+@pytest.mark.parametrize("value", [float("inf"), float("nan"), -1.0])
+def test_direct_budget_rejects_unbounded_inputs(value: float) -> None:
+    from dante_eval_core import BudgetGuard, Pricing
+
+    with pytest.raises(ValueError):
+        BudgetGuard(2, value, Pricing(1, 1))
+    for rates in ((value, 1.0), (1.0, value)):
+        with pytest.raises(ValueError):
+            Pricing(*rates)
+
+
+@pytest.mark.parametrize("error", [None, "invalid_request", "timeout"])
+@pytest.mark.asyncio
+async def test_partial_usage_never_reopens_a_cost_limited_plan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: str | None
+) -> None:
+    source = ROOT / "fixtures/mini-baseline-v3.json"
+    suite = load_suite(source)
+    path = tmp_path / "gap.json"
+    calls = []
+
+    class Recorder:
+        identity = "synthetic"
+
+        async def invoke(self, fixture: EvalFixture, **kwargs: Any) -> CandidateResult:
+            calls.append(fixture.fixture_id)
+            return CandidateResult(
+                OK, None, 1, None, None, None, 1, provider_status="incomplete", error_class=error
+            )
+
+        async def close(self) -> None:
+            pass
+
+    monkeypatch.setattr(runner, "_candidate_from_environment", lambda _: Recorder())
+    args = runner._parser().parse_args(
+        [
+            "--suite",
+            str(source),
+            "--execute",
+            "--max-cost-eur",
+            "5",
+            "--input-eur-per-million",
+            "1",
+            "--output-eur-per-million",
+            "1",
+            "--report",
+            str(path),
+        ]
+    )
+    assert await runner._execute(args) == 1
+    assert len(calls) == 1
+    raw = path.read_bytes()
+    doc = json.loads(raw)
+    assert doc["budget"]["estimated_cost_eur"] is None
+    assert doc["trials"][-1]["reason"] == "unknown_prior_usage"
+    assessments = regrade(raw, suite)["assessments"]
+    assert all(r["verdict"] is V.INCONCLUSIVE for r in assessments)
+    dispatched = next(t for t in doc["trials"] if t["fixture_id"] == calls[0])
+    del dispatched["input_sha256"]
+    assert any(
+        r["reason"] == "legacy_unbound"
+        for r in regrade(json.dumps(doc).encode(), suite)["assessments"]
+    )
+    dispatched["output"] = {"preview": True}
+    with pytest.raises(ValueError):
+        regrade(json.dumps(doc).encode(), suite)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "flag",
+    ["--timeout-seconds", "--max-cost-eur", "--input-eur-per-million", "--output-eur-per-million"],
+)
+async def test_invalid_budget_is_not_ready_even_for_a_dry_run(flag: str) -> None:
+    args = runner._parser().parse_args(
+        ["--input-eur-per-million", "1", "--output-eur-per-million", "1", flag, "nan"]
+    )
+    with pytest.raises(ValueError):
+        await runner._execute(args)
+
+
+def test_catalogue_export_is_exclusive_and_reversible(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import acceptance_catalog as catalogue
+
+    target = tmp_path / "inventory.json"
+    monkeypatch.setattr(sys, "argv", ["catalogue", "--output", str(target)])
+    catalogue.main()
+    raw = target.read_bytes()
+    doc = json.loads(raw)
+    seen = set()
+    for assertion in doc["assertions"]:
+        key = assertion["id"]
+        assert key not in seen
+        seen.add(key)
+        case = doc["scenarios"][assertion["scenario"]]
+        assert case["revision"] == assertion["revision"]
+        assert key in doc["by_contract"][assertion["contract"]]
+        assert all(case["identity"] in doc["by_evidence"][a] for a in case["evidence"])
+    assert len(seen) == 591
+    with pytest.raises(FileExistsError):
+        catalogue.main()
+    assert target.read_bytes() == raw

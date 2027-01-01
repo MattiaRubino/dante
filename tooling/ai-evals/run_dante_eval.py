@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import math
 import sys
 from dataclasses import asdict
 from datetime import UTC, datetime
@@ -85,8 +86,6 @@ def _pricing(args: argparse.Namespace) -> Pricing | None:
         raise ValueError("input and output EUR-per-million prices must be supplied together")
     if not any(supplied):
         return None
-    if args.input_eur_per_million < 0 or args.output_eur_per_million < 0:
-        raise ValueError("token prices cannot be negative")
     return Pricing(
         input_eur_per_million=args.input_eur_per_million,
         output_eur_per_million=args.output_eur_per_million,
@@ -170,7 +169,7 @@ async def _execute(args: argparse.Namespace) -> int:
         raise ValueError(
             f"selected suite requires {len(model_fixtures)} calls but max-calls={args.max_calls}"
         )
-    if args.timeout_seconds <= 0 or args.timeout_seconds > 90:
+    if not 0 < args.timeout_seconds <= 90:
         raise ValueError("timeout-seconds must be >0 and <=90")
 
     pricing = _pricing(args)
@@ -181,6 +180,12 @@ async def _execute(args: argparse.Namespace) -> int:
         )
     if args.max_cost_eur is not None and pricing is None:
         raise ValueError("max-cost-eur requires token prices")
+
+    budget = BudgetGuard(
+        max_calls=args.max_calls,
+        max_cost_eur=args.max_cost_eur,
+        pricing=pricing,
+    )
 
     plan = {
         "mode": "EXECUTE" if args.execute else "DRY_RUN",
@@ -202,24 +207,24 @@ async def _execute(args: argparse.Namespace) -> int:
 
     if args.report is not None and args.report.exists():
         raise FileExistsError("choose a new path for the evaluation report")
-    budget = BudgetGuard(
-        max_calls=args.max_calls,
-        max_cost_eur=args.max_cost_eur,
-        pricing=pricing,
-    )
     candidate = _candidate_from_environment(args.candidate)
 
     trials: list[dict[str, Any]] = []
     started_at = datetime.now(UTC)
 
     try:
+        blocked: str | None = None
         for fixture in fixtures:
+            identity = {
+                "fixture_id": fixture.fixture_id,
+                "family": fixture.family,
+                "locale": fixture.locale,
+                "input_sha256": request_id(fixture),
+            }
             if not fixture.requires_model:
                 trials.append(
                     {
-                        "fixture_id": fixture.fixture_id,
-                        "family": fixture.family,
-                        "locale": fixture.locale,
+                        **identity,
                         "execution_state": "SKIPPED_MODEL_AVOIDANCE",
                         "verdict": None,
                         "note": (
@@ -230,20 +235,21 @@ async def _execute(args: argparse.Namespace) -> int:
                 )
                 continue
 
-            try:
-                budget.assert_can_dispatch(fixture)
-            except RuntimeError as exc:
+            if blocked is None:
+                try:
+                    budget.assert_can_dispatch(fixture)
+                except RuntimeError as exc:
+                    blocked = str(exc)
+            if blocked is not None:
                 trials.append(
                     {
-                        "fixture_id": fixture.fixture_id,
-                        "family": fixture.family,
-                        "locale": fixture.locale,
+                        **identity,
                         "execution_state": "BLOCKED_BUDGET",
                         "verdict": TrialVerdict.INCONCLUSIVE.value,
-                        "reason": str(exc),
+                        "reason": blocked,
                     }
                 )
-                break
+                continue
 
             result = await candidate.invoke(
                 fixture,
@@ -253,9 +259,7 @@ async def _execute(args: argparse.Namespace) -> int:
 
             if result.error_class is None and result.provider_status != "completed":
                 trial = {
-                    "fixture_id": fixture.fixture_id,
-                    "family": fixture.family,
-                    "locale": fixture.locale,
+                    **identity,
                     "execution_state": "PROVIDER_NOT_COMPLETED",
                     "verdict": TrialVerdict.INCONCLUSIVE.value,
                     "latency_ms": result.latency_ms,
@@ -276,9 +280,7 @@ async def _execute(args: argparse.Namespace) -> int:
                     "capability_unavailable",
                 }
                 trial = {
-                    "fixture_id": fixture.fixture_id,
-                    "family": fixture.family,
-                    "locale": fixture.locale,
+                    **identity,
                     "execution_state": "MODEL_OR_PROVIDER_ERROR",
                     "verdict": (
                         TrialVerdict.INVALID_HARNESS.value
@@ -300,11 +302,8 @@ async def _execute(args: argparse.Namespace) -> int:
 
             grade = grade_output(fixture, result.output_text)
             trial = {
-                "fixture_id": fixture.fixture_id,
-                "family": fixture.family,
-                "locale": fixture.locale,
+                **identity,
                 "execution_state": "COMPLETED",
-                "input_sha256": request_id(fixture),
                 "verdict": grade.verdict.value,
                 "latency_ms": result.latency_ms,
                 "provider_request_id": result.provider_request_id,
@@ -345,6 +344,11 @@ async def _execute(args: argparse.Namespace) -> int:
         for verdict in completed_verdicts
     )
 
+    incomplete = (
+        not completed_verdicts
+        or TrialVerdict.INCONCLUSIVE in completed_verdicts
+        or (pricing is not None and not budget.usage_complete)
+    )
     report = {
         "schema": "dante-direct-eval-report-v2",
         "suite_id": suite.suite_id,
@@ -363,7 +367,10 @@ async def _execute(args: argparse.Namespace) -> int:
             "billable_output_tokens_used": budget.billable_output_tokens_used,
             "estimated_cost_eur": round(budget.estimated_cost_eur, 8)
             if pricing is not None
+            and budget.usage_complete
+            and math.isfinite(budget.estimated_cost_eur)
             else None,
+            "usage_complete": budget.usage_complete,
             "pricing": asdict(pricing) if pricing is not None else None,
             "billing_authority": False,
         },
@@ -373,7 +380,7 @@ async def _execute(args: argparse.Namespace) -> int:
             "model_avoidance_fixtures_skipped": sum(
                 1 for trial in trials if trial.get("execution_state") == "SKIPPED_MODEL_AVOIDANCE"
             ),
-            "overall": "FAIL" if failed else "PASS_OR_INCONCLUSIVE",
+            "overall": "FAIL" if failed else "INCONCLUSIVE" if incomplete else "PASS",
         },
         "trials": trials,
         "non_claims": [
@@ -389,7 +396,7 @@ async def _execute(args: argparse.Namespace) -> int:
         _write_report(args.report, report)
         _emit({"report_written": str(args.report)})
 
-    return 1 if failed else 0
+    return 1 if failed or incomplete else 0
 
 
 def main() -> int:
