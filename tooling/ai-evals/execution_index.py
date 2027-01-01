@@ -22,6 +22,8 @@ from qualification import fingerprint
 
 PROJECT = ROOT.parent
 MANIFESTS = {
+    "AC21": Path(__file__).with_name("ac21_assertions.json"),
+    "AC22": Path(__file__).with_name("ac22_assertions.json"),
     "AC23": Path(__file__).with_name("ac23_assertions.json"),
     "AC24": Path(__file__).with_name("ac24_assertions.json"),
     "AC25": Path(__file__).with_name("ac25_assertions.json"),
@@ -48,6 +50,11 @@ class Link:
     variants: int
     parameters: tuple[str, ...]
     helper: str | None = None
+    applies_to: tuple[str, ...] | None = None
+
+    @property
+    def required(self) -> tuple[str, ...]:
+        return self.parameters if self.applies_to is None else self.applies_to
 
     @property
     def target(self) -> str:
@@ -73,6 +80,10 @@ def declarations(prefix: str = "AC25") -> tuple[Link, ...]:
         raise ValueError("invalid catalog parameters")
     for row in rows:
         row["parameters"] = tuple(row["parameters"])
+        if "applies_to" in row:
+            if not isinstance(row["applies_to"], list):
+                raise ValueError("invalid applicability")
+            row["applies_to"] = tuple(row["applies_to"])
     return tuple(Link(**r) for r in rows)
 
 
@@ -147,6 +158,7 @@ def resolve(
     seen: set[tuple[str, str, str, str]] = set()
     parameters: dict[str, tuple[str, ...]] = {}
     targets: dict[str, str] = {}
+    covered: set[str] = set()
     required: dict[str, set[str]] = defaultdict(set)
     for link in links:
         if not re.fullmatch(r"(?:[A-Za-z_]\w*::)?test_\w+", link.function):
@@ -179,6 +191,15 @@ def resolve(
             or any(targets.setdefault(p, link.target) != link.target for p in link.parameters)
         ):
             raise ValueError("ambiguous assertion")
+        if link.applies_to is not None and (
+            not isinstance(link.applies_to, tuple)
+            or not link.applies_to
+            or not all(isinstance(p, str) for p in link.applies_to)
+            or tuple(sorted(set(link.applies_to))) != link.applies_to
+            or not set(link.applies_to) < set(link.parameters)
+        ):
+            raise ValueError("invalid applicability")
+        covered.update(link.required)
         seen.add(key)
         path = PROJECT / link.path
         registered = owners.get(link.path, [])
@@ -209,6 +230,8 @@ def resolve(
         result.append(
             Witness(link, matches[0], digest, registered[0]["suite"], registered[0]["contract_id"])
         )
+    if covered != targets.keys():
+        raise ValueError("unobserved parameter")
     return tuple(result)
 
 
@@ -231,9 +254,11 @@ class Observation:
 
     def __init__(self, selection: tuple[Witness, ...]) -> None:
         self.selection = selection
-        self.lookup: dict[str, list[Witness]] = defaultdict(list)
+        self.lookup: dict[str, list[tuple[str, int]]] = defaultdict(list)
         for w in selection:
-            self.lookup[w.link.target].append(w)
+            identity = fingerprint(asdict(w))
+            for parameter in w.link.required:
+                self.lookup[parameter].append((identity, w.line))
         self.nodes: dict[str, str] = {}
         self.phases: dict[str, list[tuple[str, str]]] = defaultdict(list)
         self.lines: dict[str, set[int]] = {}
@@ -286,16 +311,18 @@ class Observation:
         )
         records = []
         expected = [(phase, "passed") for phase in ("setup", "call", "teardown")]
-        for node, target in self.nodes.items():
+        for node in self.nodes:
+            parameter = fingerprint(node)
             phases = self.phases.get(node, [])
             executed = self.lines.get(node, set())
             observed = []
-            for w in self.lookup[target]:
-                observed.append({"witness": fingerprint(asdict(w)), "reached": w.line in executed})
-                ok &= w.line in executed
+            for identity, line in self.lookup[parameter]:
+                observed.append({"witness": identity, "reached": line in executed})
+                ok &= line in executed
+            ok &= bool(observed)
             ok &= phases == expected
             records.append(
-                {"parameter_sha256": fingerprint(node), "phases": phases, "observations": observed}
+                {"parameter_sha256": parameter, "phases": phases, "observations": observed}
             )
         return {
             "complete": ok,
@@ -336,8 +363,10 @@ def review_reports(
         by_parameter: dict[str, list[dict[str, object]]] = defaultdict(list)
         for w in selected:
             key = fingerprint(asdict(w))
-            for parameter in w.link.parameters:
+            for parameter in w.link.required:
                 by_parameter[parameter].append({"witness": key, "reached": True})
+        if by_parameter.keys() != {p for w in selected for p in w.link.parameters}:
+            return False
         attempts = report.get("attempts")
         if not isinstance(attempts, list) or len(attempts) != len(by_parameter):
             return False
@@ -420,6 +449,9 @@ def main() -> int:
     targets = sorted({str(PROJECT / w.link.path) + "::" + w.link.function for w in selected})
     if not targets:
         raise ValueError("empty selection")
+    if args.group == "observability":
+        # The platform suite imports tooling.observability from the repository root.
+        sys.path.insert(0, str(PROJECT))
     probe = Observation(selected)
     with args.paths[0].open("x", encoding="utf-8") as file:
         code = pytest.main(["--no-cov", "-q", "--tb=short", *targets], plugins=[probe])

@@ -6134,6 +6134,10 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 
 **Prima delle modifiche su `4d85f3d9c`.** G30, C25-01/02 con G26 e G24. Verificare i 40 scenari AC23 e AC24 dalle asserzioni esistenti, includendo il caso osservabile solo in parte AC24-11 senza cambiare il vincolo sulla custodia fuori host. Tenere separati i controlli dell’ambiente di diagnosi e quelli backend con PostgreSQL temporaneo. Per i metodi unittest e le prove fisiche delegate a una funzione dello stesso file, legare l’espressione al preciso punto di esecuzione e alla revisione del codice interessato. Respingere riferimento ambiguo, funzione estranea o modificata, gruppo mancante, scambio di rapporti e parametrizzazione alterata. Esplicitare l’intervallo iniziale delle pubblicazioni e i motivi di chiusura del lettore. Nessun contatto reale con modelli o destinazioni, nessuna promozione o riapertura di esercizio.
 
+**Prima dell’estensione su `cbab28d9a`.** AC23-15 ha rilevato un errore nella nuova asserzione. Alla scadenza quattro pubblicazioni non sono ancora classificate. Quando si conoscono i due ritardi, ne rimangono due ignote. Conservare e provare entrambe le letture prima e dopo rettifica. Per AC24-12 passano i 18 parametri del gruppo ma due asserzioni riguardano il solo arresto dopo la protezione del tentativo. Rendere esplicita la corrispondenza tra variante e riscontro, proteggere anche il caso senza addebito e mantenere il requisito di eseguire tutti i parametri. Rifiutare insiemi estranei o vuoti e rapporti parziali.
+
+Estendere lo stesso criterio ai quaranta scenari di capacità e contabilità AC21 e AC22, comprese le soglie di ammissione ordinaria e durante aggiornamento, la perdita di accesso, la conservazione del lavoro coperto, il limite dei ritentativi e i due esiti della stima economica. Usare PostgreSQL isolato, trasporti locali e profili di prova. Il dimensionamento del futuro server resta fuori ambito.
+
 <a id="scadenze-connettori"></a>
 
 ### Tappa 5 · Versioni dei connettori e riscontri tardivi

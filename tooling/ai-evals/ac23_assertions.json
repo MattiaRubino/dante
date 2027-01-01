@@ -319,8 +319,8 @@
     "observer": "initial publication interval",
     "path": "apps/backend/tests/unit/modules/intelligence/test_service_health.py",
     "function": "test_late_proof_changes_only_the_revised_ratio_and_never_the_number_due",
-    "function_sha256": "5242e74c6b0d96e074e89657a6aecb5ebcddfff2914c1a067ee9490176a74440",
-    "expression": "before.windows.initial.bounds == (Fraction(93, 100), Fraction(95, 100))",
+    "function_sha256": "cbce9fddbe8908bffe6462db7c8106bb3d08146de8d1dd7eebc2acb0b7f79adf",
+    "expression": "measured.bounds == (Fraction(93, 100), Fraction(95, 100))",
     "variants": 1,
     "parameters": [
       "9dec78f67c5ebea781567abc8b7b2a3fbe0844f7de36845e462db869a8789fe8"
@@ -333,8 +333,22 @@
     "observer": "unresolved count",
     "path": "apps/backend/tests/unit/modules/intelligence/test_service_health.py",
     "function": "test_late_proof_changes_only_the_revised_ratio_and_never_the_number_due",
-    "function_sha256": "5242e74c6b0d96e074e89657a6aecb5ebcddfff2914c1a067ee9490176a74440",
-    "expression": "before.windows.initial.unknown == 2",
+    "function_sha256": "cbce9fddbe8908bffe6462db7c8106bb3d08146de8d1dd7eebc2acb0b7f79adf",
+    "expression": "(measured.timely, measured.late, measured.missed, measured.unknown) == (93, 2, 3, 2)",
+    "variants": 1,
+    "parameters": [
+      "9dec78f67c5ebea781567abc8b7b2a3fbe0844f7de36845e462db869a8789fe8"
+    ]
+  },
+  {
+    "scenario": "AC23-15",
+    "revision": "fd4593540bb293103ad5f5162d6d4e0547ae25f72cbc7dd068ed21e9dd0035a7",
+    "contract": "C23-06",
+    "observer": "bounds at the deadline",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_service_health.py",
+    "function": "test_late_proof_changes_only_the_revised_ratio_and_never_the_number_due",
+    "function_sha256": "cbce9fddbe8908bffe6462db7c8106bb3d08146de8d1dd7eebc2acb0b7f79adf",
+    "expression": "before.windows.initial.bounds == (Fraction(93, 100), Fraction(97, 100))",
     "variants": 1,
     "parameters": [
       "9dec78f67c5ebea781567abc8b7b2a3fbe0844f7de36845e462db869a8789fe8"

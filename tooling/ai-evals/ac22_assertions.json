@@ -1,0 +1,561 @@
+[
+  {
+    "scenario": "AC22-01",
+    "revision": "fc4b9a988c71b5070f63a3a856c76ab54f25887bd09b3a12ea42ea04e29b8230",
+    "contract": "C22-01",
+    "observer": "preview only",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_timeline_proposals_are_bound_to_live_session_branch_and_current_placement",
+    "function_sha256": "7e86fa7566934b2dbe1e7e6ae32ed9df71424878d38785d7e38e66afa82ce5b9",
+    "expression": "'13:00-13:30' not in await send(agenda)",
+    "variants": 1,
+    "parameters": [
+      "8127bd9eda4d0e097ffb38d21b4e426e2761a506e6b43032be77043304a11d78"
+    ]
+  },
+  {
+    "scenario": "AC22-01",
+    "revision": "fc4b9a988c71b5070f63a3a856c76ab54f25887bd09b3a12ea42ea04e29b8230",
+    "contract": "C22-01",
+    "observer": "simulation",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_timeline_proposals_are_bound_to_live_session_branch_and_current_placement",
+    "function_sha256": "7e86fa7566934b2dbe1e7e6ae32ed9df71424878d38785d7e38e66afa82ce5b9",
+    "expression": "'Simulazione' in await send('Simula di spostare Inglese il 2090-03-07 alle 13')",
+    "variants": 1,
+    "parameters": [
+      "8127bd9eda4d0e097ffb38d21b4e426e2761a506e6b43032be77043304a11d78"
+    ]
+  },
+  {
+    "scenario": "AC22-02",
+    "revision": "63cd68916948c27ac5616becaf28a45ef3b61a9de5c52f0fa5faaf8aa42a0abb",
+    "contract": "C22-01",
+    "observer": "covered receipt",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_credit_loss_after_confirmation_preserves_only_the_covered_work",
+    "function_sha256": "bce2650a4d8dc801f4dd68783322d7bdfcc9004bf56e8dbe7686aad0d0837954",
+    "expression": "part.admission == 'ACCEPTED'",
+    "variants": 3,
+    "parameters": [
+      "21f2de22ae766f80db8fce4b970eaffb04e69bc324f38f6f47da4c60db707037",
+      "dac34f55164ed81266484f919d0091f0334511c62b6fa07d1d420553e745780e",
+      "e1268a4db1ed1f0486681b4573e56f768ab7f610d2c51a8b1fa467f307f98442"
+    ]
+  },
+  {
+    "scenario": "AC22-02",
+    "revision": "63cd68916948c27ac5616becaf28a45ef3b61a9de5c52f0fa5faaf8aa42a0abb",
+    "contract": "C22-01",
+    "observer": "covered follow-up",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_credit_loss_after_confirmation_preserves_only_the_covered_work",
+    "function_sha256": "bce2650a4d8dc801f4dd68783322d7bdfcc9004bf56e8dbe7686aad0d0837954",
+    "expression": "(await panel.read(accepted.watch)).state == 'PUBLISHED'",
+    "variants": 3,
+    "parameters": [
+      "21f2de22ae766f80db8fce4b970eaffb04e69bc324f38f6f47da4c60db707037",
+      "dac34f55164ed81266484f919d0091f0334511c62b6fa07d1d420553e745780e",
+      "e1268a4db1ed1f0486681b4573e56f768ab7f610d2c51a8b1fa467f307f98442"
+    ],
+    "applies_to": [
+      "e1268a4db1ed1f0486681b4573e56f768ab7f610d2c51a8b1fa467f307f98442"
+    ]
+  },
+  {
+    "scenario": "AC22-02",
+    "revision": "63cd68916948c27ac5616becaf28a45ef3b61a9de5c52f0fa5faaf8aa42a0abb",
+    "contract": "C22-01",
+    "observer": "stop after exhaustion",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_credit_loss_after_confirmation_preserves_only_the_covered_work",
+    "function_sha256": "bce2650a4d8dc801f4dd68783322d7bdfcc9004bf56e8dbe7686aad0d0837954",
+    "expression": "stopped.current == 'STOPPED'",
+    "variants": 3,
+    "parameters": [
+      "21f2de22ae766f80db8fce4b970eaffb04e69bc324f38f6f47da4c60db707037",
+      "dac34f55164ed81266484f919d0091f0334511c62b6fa07d1d420553e745780e",
+      "e1268a4db1ed1f0486681b4573e56f768ab7f610d2c51a8b1fa467f307f98442"
+    ],
+    "applies_to": [
+      "21f2de22ae766f80db8fce4b970eaffb04e69bc324f38f6f47da4c60db707037",
+      "dac34f55164ed81266484f919d0091f0334511c62b6fa07d1d420553e745780e"
+    ]
+  },
+  {
+    "scenario": "AC22-03",
+    "revision": "664af1b0ba2830b446773748456e062efb3d95cab00d70f17a1fb50968f772f4",
+    "contract": "C22-02",
+    "observer": "token ceiling",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_capacity.py",
+    "function": "test_automation_cannot_consume_calls_from_a_denied_branch_or_duplicate_root",
+    "function_sha256": "c0bde0884705ea3ec2887ab077083a36919eb478aa545152b9aff44069520b57",
+    "expression": "all((book.balance(limit) == Balance() for limit in scopes))",
+    "variants": 1,
+    "parameters": [
+      "bdab8f08761580930d23dd842eb2d74c1212677119bfb9badb308a548723c638"
+    ]
+  },
+  {
+    "scenario": "AC22-04",
+    "revision": "ed4f2428609c99ed1129236b17160e67b55d2ed5b65b32c7bba8bd4054641afb",
+    "contract": "C22-02",
+    "observer": "new billing period",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_exposure.py",
+    "function": "test_timeout_crosses_period_then_one_settlement_and_no_new_dispatch",
+    "function_sha256": "44459a42975f5cad2932ef448604552d94640c9751810077306dce0d89d8ea46",
+    "expression": "book.balance(second) == Balance(exposed=32640000)",
+    "variants": 1,
+    "parameters": [
+      "b3cefcd27cd2fc4c7bc9557da123395d9b3575f93d410411b9ed7e66fa3767e6"
+    ]
+  },
+  {
+    "scenario": "AC22-04",
+    "revision": "ed4f2428609c99ed1129236b17160e67b55d2ed5b65b32c7bba8bd4054641afb",
+    "contract": "C22-02",
+    "observer": "prior period",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_exposure.py",
+    "function": "test_timeout_crosses_period_then_one_settlement_and_no_new_dispatch",
+    "function_sha256": "44459a42975f5cad2932ef448604552d94640c9751810077306dce0d89d8ea46",
+    "expression": "book.balance(first).total == 0",
+    "variants": 1,
+    "parameters": [
+      "b3cefcd27cd2fc4c7bc9557da123395d9b3575f93d410411b9ed7e66fa3767e6"
+    ]
+  },
+  {
+    "scenario": "AC22-05",
+    "revision": "26e30450c25606b640a2aac25dd3cf90b26b14535c87c6023ed6946878bc4ba7",
+    "contract": "C22-02",
+    "observer": "repeated hour",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_exposure.py",
+    "function": "test_period_change_cannot_release_before_admission_and_no_send_frees_once",
+    "function_sha256": "4e26eec9c07178504aef605dffa1aabb2c6fc337da85a80d7ae5596af127c7b8",
+    "expression": "day == Window.civil_day(datetime(2027, 10, 31, 1, 30, tzinfo=UTC), 'Europe/Rome')",
+    "variants": 1,
+    "parameters": [
+      "2ade278115c385b7c9491281188242cc900efd98955f340251bc8401f4ada017"
+    ]
+  },
+  {
+    "scenario": "AC22-05",
+    "revision": "26e30450c25606b640a2aac25dd3cf90b26b14535c87c6023ed6946878bc4ba7",
+    "contract": "C22-02",
+    "observer": "civil duration",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_exposure.py",
+    "function": "test_period_change_cannot_release_before_admission_and_no_send_frees_once",
+    "function_sha256": "4e26eec9c07178504aef605dffa1aabb2c6fc337da85a80d7ae5596af127c7b8",
+    "expression": "day.end - day.start == timedelta(hours=25)",
+    "variants": 1,
+    "parameters": [
+      "2ade278115c385b7c9491281188242cc900efd98955f340251bc8401f4ada017"
+    ]
+  },
+  {
+    "scenario": "AC22-06",
+    "revision": "e0ccb3d985acebb824b194597add1c02fd54defbef1dbe43fabdbaf3352b8444",
+    "contract": "C22-03",
+    "observer": "inclusive cost",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_gateway.py",
+    "function": "test_exact_inclusive_usage_and_outward_reservation_rounding",
+    "function_sha256": "366b4cfbabb71d707e0099ea0b15d6b4ca0db7a42e9e88fff1761b1488d27c3f",
+    "expression": "nano_usd(amount) == 6364800",
+    "variants": 1,
+    "parameters": [
+      "4b7c365495e866ee390a37e147ef4b1b087cf260c9e940d227bc4e36342fea10"
+    ]
+  },
+  {
+    "scenario": "AC22-07",
+    "revision": "d19e82083b98fb4b6da60180d6c62884bed8c57817d4c3da152e868eb7584b14",
+    "contract": "C22-03",
+    "observer": "invalid token counts",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_gateway.py",
+    "function": "test_exact_inclusive_usage_and_outward_reservation_rounding",
+    "function_sha256": "366b4cfbabb71d707e0099ea0b15d6b4ca0db7a42e9e88fff1761b1488d27c3f",
+    "expression": "tariff.cost(ProviderUsageEvidence(ProviderUsageState.KNOWN, 2, 1, 3, 1, 2, cache_write_tokens=1)) is None",
+    "variants": 1,
+    "parameters": [
+      "4b7c365495e866ee390a37e147ef4b1b087cf260c9e940d227bc4e36342fea10"
+    ]
+  },
+  {
+    "scenario": "AC22-08",
+    "revision": "8071088071ba8608041c2bd7dcffbaef80a4e46dcdf02230964d3400350a5755",
+    "contract": "C22-03",
+    "observer": "price and context drift",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_gateway.py",
+    "function": "test_profile_terms_cannot_outlive_a_changed_price_or_context",
+    "function_sha256": "c2a86560f6708fdeffd3ad460ae650378168cf3b00f17a5a312a9cde9caa8792",
+    "expression": "all((gw.qualified(kind, language) is None for kind, _ in profiles))",
+    "variants": 2,
+    "parameters": [
+      "ebb418f4757ba8d23f4adf04e10b6ea613db8882d23510b8c305f6f75da65615",
+      "f575946372c4c8e5833ebdd45e77b3b114cc664f1a4182200b5738075555e2de"
+    ]
+  },
+  {
+    "scenario": "AC22-08",
+    "revision": "8071088071ba8608041c2bd7dcffbaef80a4e46dcdf02230964d3400350a5755",
+    "contract": "C22-03",
+    "observer": "no dispatch",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_gateway.py",
+    "function": "test_profile_terms_cannot_outlive_a_changed_price_or_context",
+    "function_sha256": "c2a86560f6708fdeffd3ad460ae650378168cf3b00f17a5a312a9cde9caa8792",
+    "expression": "gw.select(scope, policy, Task.DIALOGUE, '?', ()) is None",
+    "variants": 2,
+    "parameters": [
+      "ebb418f4757ba8d23f4adf04e10b6ea613db8882d23510b8c305f6f75da65615",
+      "f575946372c4c8e5833ebdd45e77b3b114cc664f1a4182200b5738075555e2de"
+    ]
+  },
+  {
+    "scenario": "AC22-09",
+    "revision": "3dd446d7af3695b76c6f6688fdac456a45a755df0140af21685a54e2161b57f1",
+    "contract": "C22-04",
+    "observer": "reserved upper bound",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_gateway.py",
+    "function": "test_exact_inclusive_usage_and_outward_reservation_rounding",
+    "function_sha256": "366b4cfbabb71d707e0099ea0b15d6b4ca0db7a42e9e88fff1761b1488d27c3f",
+    "expression": "nano_usd(home.rate(model).ceiling(19968, 1536), reserve=True) == cost",
+    "variants": 1,
+    "parameters": [
+      "4b7c365495e866ee390a37e147ef4b1b087cf260c9e940d227bc4e36342fea10"
+    ]
+  },
+  {
+    "scenario": "AC22-10",
+    "revision": "1e99ee5793f7d87682217ee1a2fbc5992b08100f4b274e95b41b0d3d55d66a2b",
+    "contract": "C22-04",
+    "observer": "insufficient remaining funds",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_gateway.py",
+    "function": "test_bound_attempt_must_still_match_frozen_manifest_and_revision_budget",
+    "function_sha256": "54055cdf6c230f653bfa8de6430ca49793c39085d48b6c94f1bda61f2961af75",
+    "expression": "plan.dispatch(req, previous=primary.digest, spent=35000000) is None",
+    "variants": 1,
+    "parameters": [
+      "2cd1c7a4e2536c128401f3e68be00222b64807237cb656510fe0f9653f0d9afe"
+    ]
+  },
+  {
+    "scenario": "AC22-10",
+    "revision": "1e99ee5793f7d87682217ee1a2fbc5992b08100f4b274e95b41b0d3d55d66a2b",
+    "contract": "C22-04",
+    "observer": "one unit above budget",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_gateway.py",
+    "function": "test_bound_attempt_must_still_match_frozen_manifest_and_revision_budget",
+    "function_sha256": "54055cdf6c230f653bfa8de6430ca49793c39085d48b6c94f1bda61f2961af75",
+    "expression": "plan.dispatch(req, previous=primary.digest, spent=34720001) is None",
+    "variants": 1,
+    "parameters": [
+      "2cd1c7a4e2536c128401f3e68be00222b64807237cb656510fe0f9653f0d9afe"
+    ]
+  },
+  {
+    "scenario": "AC22-11",
+    "revision": "2e71696065c7787b23a61823e7dfd23868d0943422f6a5860c5cff84b9a1a4dd",
+    "contract": "C22-05",
+    "observer": "shared reservation",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_exposure.py",
+    "function": "test_competing_accounts_never_partially_reserve_the_loser",
+    "function_sha256": "4d55086a4ca541954942f774005efbfdedf9df039bf864e9ef84a2d3484de460",
+    "expression": "book.balance(shared).total == 65280000",
+    "variants": 5,
+    "parameters": [
+      "7f9b4bcb04163e83b92107d8a13667a2b1a120f722068266f043cc10a0040495",
+      "a120397d2f0888c24e3af883a0f7ec64afe0ff9f731afc724dc0fbdd41b03315",
+      "a326e0272cb8bc65560e4dee0851f8b44757675024ffbe58bc99a14fcd10852e",
+      "c93b30bb1f45146fce29068732bf1b5268efed06176ed13e595c39c49043e119",
+      "caaa951ab0e093be389bd2d4c63c655514ebbc5c93bead83e25eb15dafa3f12c"
+    ]
+  },
+  {
+    "scenario": "AC22-11",
+    "revision": "2e71696065c7787b23a61823e7dfd23868d0943422f6a5860c5cff84b9a1a4dd",
+    "contract": "C22-05",
+    "observer": "losing account",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_exposure.py",
+    "function": "test_competing_accounts_never_partially_reserve_the_loser",
+    "function_sha256": "4d55086a4ca541954942f774005efbfdedf9df039bf864e9ef84a2d3484de460",
+    "expression": "book.balance(person).total == 65280000 * (won == 'reserved')",
+    "variants": 5,
+    "parameters": [
+      "7f9b4bcb04163e83b92107d8a13667a2b1a120f722068266f043cc10a0040495",
+      "a120397d2f0888c24e3af883a0f7ec64afe0ff9f731afc724dc0fbdd41b03315",
+      "a326e0272cb8bc65560e4dee0851f8b44757675024ffbe58bc99a14fcd10852e",
+      "c93b30bb1f45146fce29068732bf1b5268efed06176ed13e595c39c49043e119",
+      "caaa951ab0e093be389bd2d4c63c655514ebbc5c93bead83e25eb15dafa3f12c"
+    ]
+  },
+  {
+    "scenario": "AC22-12",
+    "revision": "d44c5a14267ccef0c24e37c273854ae027230c6931a6820c6e4c0848c6d389ec",
+    "contract": "C22-05",
+    "observer": "exposure after transfer",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_exposure.py",
+    "function": "test_partial_complete_duplicate_and_correction_preserve_overrun_and_suspend_only_affected_route",
+    "function_sha256": "4acc2cc0b26895d00308d1f0c59f0611846c87354926846693a63412cac7375a",
+    "expression": "book.balance(limit) == Balance(exposed=10)",
+    "variants": 1,
+    "parameters": [
+      "674423460c524f3ffde81b1dc071d5d87251e31fe81e50b9c88e0ad9996f0c67"
+    ]
+  },
+  {
+    "scenario": "AC22-12",
+    "revision": "d44c5a14267ccef0c24e37c273854ae027230c6931a6820c6e4c0848c6d389ec",
+    "contract": "C22-05",
+    "observer": "reserved amount",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_exposure.py",
+    "function": "test_partial_complete_duplicate_and_correction_preserve_overrun_and_suspend_only_affected_route",
+    "function_sha256": "4acc2cc0b26895d00308d1f0c59f0611846c87354926846693a63412cac7375a",
+    "expression": "book.balance(limit) == Balance(reserved=10)",
+    "variants": 1,
+    "parameters": [
+      "674423460c524f3ffde81b1dc071d5d87251e31fe81e50b9c88e0ad9996f0c67"
+    ]
+  },
+  {
+    "scenario": "AC22-13",
+    "revision": "4087081af2c5c7c4c4cf9906958e05929c41fe8ec37cadce3af6b1e8be32af6a",
+    "contract": "C22-05",
+    "observer": "single release",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_exposure.py",
+    "function": "test_period_change_cannot_release_before_admission_and_no_send_frees_once",
+    "function_sha256": "4e26eec9c07178504aef605dffa1aabb2c6fc337da85a80d7ae5596af127c7b8",
+    "expression": "len(book.movements) == 1",
+    "variants": 1,
+    "parameters": [
+      "2ade278115c385b7c9491281188242cc900efd98955f340251bc8401f4ada017"
+    ]
+  },
+  {
+    "scenario": "AC22-13",
+    "revision": "4087081af2c5c7c4c4cf9906958e05929c41fe8ec37cadce3af6b1e8be32af6a",
+    "contract": "C22-05",
+    "observer": "released balance",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_exposure.py",
+    "function": "test_period_change_cannot_release_before_admission_and_no_send_frees_once",
+    "function_sha256": "4e26eec9c07178504aef605dffa1aabb2c6fc337da85a80d7ae5596af127c7b8",
+    "expression": "book.balance(jan) == Balance()",
+    "variants": 1,
+    "parameters": [
+      "2ade278115c385b7c9491281188242cc900efd98955f340251bc8401f4ada017"
+    ]
+  },
+  {
+    "scenario": "AC22-14",
+    "revision": "8e073cefb33e3f7e2b57cdd208d3206d06ee5845256a81b81ba3f9405ff98562",
+    "contract": "C22-06",
+    "observer": "late settlement",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_shadow_balance_reconciles_legacy_and_late_receipt_without_resending",
+    "function_sha256": "45949fabf4a97c6e92fdb904f3847f0bfc6cdb0765c01fc1e4e722bfed10eedb",
+    "expression": "after[job.turn].balance == Balance(confirmed=6364800)",
+    "variants": 1,
+    "parameters": [
+      "e96d680f4a54a41e32aa028f400a8ce157fc76523e71e6e17f88f598ba76a5fa"
+    ]
+  },
+  {
+    "scenario": "AC22-14",
+    "revision": "8e073cefb33e3f7e2b57cdd208d3206d06ee5845256a81b81ba3f9405ff98562",
+    "contract": "C22-06",
+    "observer": "released excess",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_exposure.py",
+    "function": "test_timeout_crosses_period_then_one_settlement_and_no_new_dispatch",
+    "function_sha256": "44459a42975f5cad2932ef448604552d94640c9751810077306dce0d89d8ea46",
+    "expression": "second.maximum - book.balance(second).confirmed == 26275200",
+    "variants": 1,
+    "parameters": [
+      "b3cefcd27cd2fc4c7bc9557da123395d9b3575f93d410411b9ed7e66fa3767e6"
+    ]
+  },
+  {
+    "scenario": "AC22-14",
+    "revision": "8e073cefb33e3f7e2b57cdd208d3206d06ee5845256a81b81ba3f9405ff98562",
+    "contract": "C22-06",
+    "observer": "no second attempt",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_shadow_balance_reconciles_legacy_and_late_receipt_without_resending",
+    "function_sha256": "45949fabf4a97c6e92fdb904f3847f0bfc6cdb0765c01fc1e4e722bfed10eedb",
+    "expression": "len(await attempts(db, row)) == 1",
+    "variants": 1,
+    "parameters": [
+      "e96d680f4a54a41e32aa028f400a8ce157fc76523e71e6e17f88f598ba76a5fa"
+    ]
+  },
+  {
+    "scenario": "AC22-15",
+    "revision": "798b4df127d8c46c6b16baa57b5dbb7949578b11da818bf2b30864fe9b747432",
+    "contract": "C22-06",
+    "observer": "uncapped correction",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_exposure.py",
+    "function": "test_partial_complete_duplicate_and_correction_preserve_overrun_and_suspend_only_affected_route",
+    "function_sha256": "4acc2cc0b26895d00308d1f0c59f0611846c87354926846693a63412cac7375a",
+    "expression": "book.balance(limit) == Balance(confirmed=11)",
+    "variants": 1,
+    "parameters": [
+      "674423460c524f3ffde81b1dc071d5d87251e31fe81e50b9c88e0ad9996f0c67"
+    ]
+  },
+  {
+    "scenario": "AC22-15",
+    "revision": "798b4df127d8c46c6b16baa57b5dbb7949578b11da818bf2b30864fe9b747432",
+    "contract": "C22-06",
+    "observer": "unaffected route",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_exposure.py",
+    "function": "test_partial_complete_duplicate_and_correction_preserve_overrun_and_suspend_only_affected_route",
+    "function_sha256": "4acc2cc0b26895d00308d1f0c59f0611846c87354926846693a63412cac7375a",
+    "expression": "book.reserve(replace(request(), route='other'), NOW)",
+    "variants": 1,
+    "parameters": [
+      "674423460c524f3ffde81b1dc071d5d87251e31fe81e50b9c88e0ad9996f0c67"
+    ]
+  },
+  {
+    "scenario": "AC22-16",
+    "revision": "29f522dba0ac71d4338b87fbb2c2131102a46ab72b635abc00b0f5a244d35bf4",
+    "contract": "C22-06",
+    "observer": "unallocated difference",
+    "path": "apps/backend/tests/integration/database/test_charge_recovery.py",
+    "function": "test_project_statement_compares_periods_without_settling_a_single_attempt",
+    "function_sha256": "52f78e7f78b5a0fbab8c7bdf8923699f18e6dbe45eb3dee58e40777c5ee607f4",
+    "expression": "delta.unattributed == 4",
+    "variants": 1,
+    "parameters": [
+      "a24d8624d61b75772f3e3bf7b52efadd4a1a40b9c001886d7d4f51a67092af99"
+    ]
+  },
+  {
+    "scenario": "AC22-16",
+    "revision": "29f522dba0ac71d4338b87fbb2c2131102a46ab72b635abc00b0f5a244d35bf4",
+    "contract": "C22-06",
+    "observer": "ledger unchanged",
+    "path": "apps/backend/tests/integration/database/test_charge_recovery.py",
+    "function": "test_project_statement_compares_periods_without_settling_a_single_attempt",
+    "function_sha256": "52f78e7f78b5a0fbab8c7bdf8923699f18e6dbe45eb3dee58e40777c5ee607f4",
+    "expression": "await recovery.inventory(db) == snapshot",
+    "variants": 1,
+    "parameters": [
+      "a24d8624d61b75772f3e3bf7b52efadd4a1a40b9c001886d7d4f51a67092af99"
+    ]
+  },
+  {
+    "scenario": "AC22-17",
+    "revision": "b182d2348bd68c74503106579917f6922966f21087277283cfe44eb838050a47",
+    "contract": "C22-07",
+    "observer": "exclusive end",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_capacity.py",
+    "function": "test_latest_useful_start_consumes_wait_and_preserves_closing_time",
+    "function_sha256": "03bed8784bd006c28a917394732153cafd19b921b56b743c158c6a2de31972b0",
+    "expression": "periodic_cost(timedelta(hours=2), timedelta(minutes=15), 3, 5) == 29",
+    "variants": 1,
+    "parameters": [
+      "ef2e4b7eceb9228933b3254782bbbe5834a868ba7704dd159735788f0f23ad2a"
+    ]
+  },
+  {
+    "scenario": "AC22-17",
+    "revision": "b182d2348bd68c74503106579917f6922966f21087277283cfe44eb838050a47",
+    "contract": "C22-07",
+    "observer": "inclusive end",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_capacity.py",
+    "function": "test_latest_useful_start_consumes_wait_and_preserves_closing_time",
+    "function_sha256": "03bed8784bd006c28a917394732153cafd19b921b56b743c158c6a2de31972b0",
+    "expression": "periodic_cost(timedelta(hours=2), timedelta(minutes=15), 3, 5, include_end=True) == 32",
+    "variants": 1,
+    "parameters": [
+      "ef2e4b7eceb9228933b3254782bbbe5834a868ba7704dd159735788f0f23ad2a"
+    ]
+  },
+  {
+    "scenario": "AC22-18",
+    "revision": "d967ad2f838e6f050c12ba4d7244378cf11bc7b8420ea5a161a5f4f58c7561a1",
+    "contract": "C22-07",
+    "observer": "visible loss of capability",
+    "path": "apps/backend/tests/integration/database/test_private_watch.py",
+    "function": "test_credit_loss_after_confirmation_preserves_only_the_covered_work",
+    "function_sha256": "bce2650a4d8dc801f4dd68783322d7bdfcc9004bf56e8dbe7686aad0d0837954",
+    "expression": "existing.impaired == (after == 'unavailable')",
+    "variants": 3,
+    "parameters": [
+      "21f2de22ae766f80db8fce4b970eaffb04e69bc324f38f6f47da4c60db707037",
+      "dac34f55164ed81266484f919d0091f0334511c62b6fa07d1d420553e745780e",
+      "e1268a4db1ed1f0486681b4573e56f768ab7f610d2c51a8b1fa467f307f98442"
+    ]
+  },
+  {
+    "scenario": "AC22-18",
+    "revision": "d967ad2f838e6f050c12ba4d7244378cf11bc7b8420ea5a161a5f4f58c7561a1",
+    "contract": "C22-07",
+    "observer": "continued admission",
+    "path": "apps/backend/tests/integration/database/test_plan_watch.py",
+    "function": "test_existing_plan_keeps_covered_followup_when_new_work_is_disabled",
+    "function_sha256": "aae1465cef038627ad9d4a7ca380c7f95acb20a479a4d09b630925239f0ee099",
+    "expression": "(await plans.admit(source.panel, source.ref, source.read, confirm=confirmation)).state == 'active'",
+    "variants": 3,
+    "parameters": [
+      "ddce892215a62bc03caa17b92b0df3691aabd79f1e83d3bef6964c77ed85dc83",
+      "e1747784cbab14e9d9a0ae894011029fbdd5488c929986fe46171504febc31d9",
+      "f38aee975d24e129dabdf3dd4f106addb603adfff51f98bcb35cf0c6e9183369"
+    ]
+  },
+  {
+    "scenario": "AC22-19",
+    "revision": "a7a8d01372af2bb400d817c92b5803d5cf7643a8030e3a4751ee3b590d586648",
+    "contract": "C22-08",
+    "observer": "corrected balance",
+    "path": "apps/backend/tests/integration/database/test_charge_recovery.py",
+    "function": "test_two_attempts_reconcile_current_peer_after_an_independent_correction",
+    "function_sha256": "1a58669c5fea2e95378abab8a752c00f19ac2d646154a43f51b0080d3d8462a3",
+    "expression": "line.balance == Balance(confirmed=10)",
+    "variants": 1,
+    "parameters": [
+      "57f890ef84188b8a1210cd7baac724bff8cf3a9ac9ebc025d2b3b2d02097c389"
+    ]
+  },
+  {
+    "scenario": "AC22-19",
+    "revision": "a7a8d01372af2bb400d817c92b5803d5cf7643a8030e3a4751ee3b590d586648",
+    "contract": "C22-08",
+    "observer": "no discrepancy",
+    "path": "apps/backend/tests/integration/database/test_charge_recovery.py",
+    "function": "test_two_attempts_reconcile_current_peer_after_an_independent_correction",
+    "function_sha256": "1a58669c5fea2e95378abab8a752c00f19ac2d646154a43f51b0080d3d8462a3",
+    "expression": "line.difference == 0",
+    "variants": 1,
+    "parameters": [
+      "57f890ef84188b8a1210cd7baac724bff8cf3a9ac9ebc025d2b3b2d02097c389"
+    ]
+  },
+  {
+    "scenario": "AC22-20",
+    "revision": "1f473c33d16b757d8f141695aa24331b8e7e151d8391c76dfe92b75a0c635eae",
+    "contract": "C22-09",
+    "observer": "full cost",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_exposure.py",
+    "function": "test_cost_comparison_keeps_failures_latency_and_denied_families_visible",
+    "function_sha256": "9fb830b9c78422223e83e46cdbb3a3165258b44d2d7b6af9be146f1981540489",
+    "expression": "short.cost_per_result() == (Fraction(4), Fraction(7))",
+    "variants": 1,
+    "parameters": [
+      "6667461da92fe241a094cf87f1c00a8358f02c8e4fd7b157b835beaed51625ea"
+    ]
+  },
+  {
+    "scenario": "AC22-20",
+    "revision": "1f473c33d16b757d8f141695aa24331b8e7e151d8391c76dfe92b75a0c635eae",
+    "contract": "C22-09",
+    "observer": "denied family denominator",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_exposure.py",
+    "function": "test_cost_comparison_keeps_failures_latency_and_denied_families_visible",
+    "function_sha256": "9fb830b9c78422223e83e46cdbb3a3165258b44d2d7b6af9be146f1981540489",
+    "expression": "(long.received, long.admitted, long.denials) == (2, 0, (('capacity', 2),))",
+    "variants": 1,
+    "parameters": [
+      "6667461da92fe241a094cf87f1c00a8358f02c8e4fd7b157b835beaed51625ea"
+    ]
+  }
+]

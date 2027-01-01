@@ -1,0 +1,613 @@
+[
+  {
+    "scenario": "AC21-01",
+    "revision": "25a871a581c3ee3e588da321301eed51e642eeb1f9c4f9b360b5f0d27564beef",
+    "contract": "C21-01",
+    "observer": "single sweep",
+    "path": "apps/backend/tests/integration/database/test_charge_recovery.py",
+    "function": "test_three_replicas_share_one_sweep_and_retry_only_after_rollback",
+    "function_sha256": "530ecee69b6fa1799a1d6b904d01c827f9a58b62cc3645bdade7d221d6026899",
+    "expression": "sum((c.scans for c in measures)) == 1",
+    "variants": 2,
+    "parameters": [
+      "1ef164000d2ffba843436ee16a2215e2680b88bc794b3d39719ada08bb901330",
+      "906808a4ed3dcc3cce994a6bf34b68801fe5447acdf574055ccd9ac3190b31c6"
+    ]
+  },
+  {
+    "scenario": "AC21-01",
+    "revision": "25a871a581c3ee3e588da321301eed51e642eeb1f9c4f9b360b5f0d27564beef",
+    "contract": "C21-01",
+    "observer": "replica contention",
+    "path": "apps/backend/tests/integration/database/test_charge_recovery.py",
+    "function": "test_three_replicas_share_one_sweep_and_retry_only_after_rollback",
+    "function_sha256": "530ecee69b6fa1799a1d6b904d01c827f9a58b62cc3645bdade7d221d6026899",
+    "expression": "sum((c.contended for c in measures)) == 2",
+    "variants": 2,
+    "parameters": [
+      "1ef164000d2ffba843436ee16a2215e2680b88bc794b3d39719ada08bb901330",
+      "906808a4ed3dcc3cce994a6bf34b68801fe5447acdf574055ccd9ac3190b31c6"
+    ]
+  },
+  {
+    "scenario": "AC21-02",
+    "revision": "0955477c30fddfec7a4daeb2740269e31368b00d0753f7f97339503f4540c6a3",
+    "contract": "C21-01",
+    "observer": "native availability",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_native_reads_survive_restart_with_resident_missing_and_no_external_route",
+    "function_sha256": "a3734411f964550ef8f3ed92570f7802703b78b93be80e4b5b63b694b231f503",
+    "expression": "'00:00-24:00' in view.json()['turns'][-1]['answer']",
+    "variants": 1,
+    "parameters": [
+      "af8920ab7b143ca1da715ffdd380dfa681d702d863e71dde2179a075ddc4a54e"
+    ]
+  },
+  {
+    "scenario": "AC21-02",
+    "revision": "0955477c30fddfec7a4daeb2740269e31368b00d0753f7f97339503f4540c6a3",
+    "contract": "C21-01",
+    "observer": "resident unavailable",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_native_reads_survive_restart_with_resident_missing_and_no_external_route",
+    "function_sha256": "a3734411f964550ef8f3ed92570f7802703b78b93be80e4b5b63b694b231f503",
+    "expression": "not resident.runtime.ready",
+    "variants": 1,
+    "parameters": [
+      "af8920ab7b143ca1da715ffdd380dfa681d702d863e71dde2179a075ddc4a54e"
+    ]
+  },
+  {
+    "scenario": "AC21-03",
+    "revision": "0f5af3b6e1342745acf927e275c6761a613df07120f4854dc6f91cd445d469e5",
+    "contract": "C21-02",
+    "observer": "connection budget",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_capacity.py",
+    "function": "test_peak_includes_all_engines_and_overlap_independent_of_idle_load",
+    "function_sha256": "b0b90c7534ef36a788d91abc55862c74b2f8b977af9a97ad3b5e1c16494885d6",
+    "expression": "pool.headroom(updating=False) == -10",
+    "variants": 1,
+    "parameters": [
+      "8ef2701971bf4778f234f33581faaf0b3a741d3ec6f0c358c2f60e361bdb07d2"
+    ]
+  },
+  {
+    "scenario": "AC21-04",
+    "revision": "e27f21815aea312ead9ea0d5889e423faa912318e3e36368758c0914150b1150",
+    "contract": "C21-02",
+    "observer": "upgrade overlap",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_capacity.py",
+    "function": "test_peak_includes_all_engines_and_overlap_independent_of_idle_load",
+    "function_sha256": "b0b90c7534ef36a788d91abc55862c74b2f8b977af9a97ad3b5e1c16494885d6",
+    "expression": "tight.headroom(updating=True) == -30",
+    "variants": 1,
+    "parameters": [
+      "8ef2701971bf4778f234f33581faaf0b3a741d3ec6f0c358c2f60e361bdb07d2"
+    ]
+  },
+  {
+    "scenario": "AC21-04",
+    "revision": "e27f21815aea312ead9ea0d5889e423faa912318e3e36368758c0914150b1150",
+    "contract": "C21-02",
+    "observer": "steady-state boundary",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_capacity.py",
+    "function": "test_peak_includes_all_engines_and_overlap_independent_of_idle_load",
+    "function_sha256": "b0b90c7534ef36a788d91abc55862c74b2f8b977af9a97ad3b5e1c16494885d6",
+    "expression": "tight.headroom(updating=False) == 0",
+    "variants": 1,
+    "parameters": [
+      "8ef2701971bf4778f234f33581faaf0b3a741d3ec6f0c358c2f60e361bdb07d2"
+    ]
+  },
+  {
+    "scenario": "AC21-05",
+    "revision": "d6410e6e1d83a769b10daa234351da7f1f92ad613c28b2add4716e8ff4726de1",
+    "contract": "C21-02",
+    "observer": "residual wait",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_capacity.py",
+    "function": "test_latest_useful_start_consumes_wait_and_preserves_closing_time",
+    "function_sha256": "03bed8784bd006c28a917394732153cafd19b921b56b743c158c6a2de31972b0",
+    "expression": "near.wait_seconds(NOW, timedelta(seconds=30)) == 0.35",
+    "variants": 1,
+    "parameters": [
+      "ef2e4b7eceb9228933b3254782bbbe5834a868ba7704dd159735788f0f23ad2a"
+    ]
+  },
+  {
+    "scenario": "AC21-05",
+    "revision": "d6410e6e1d83a769b10daa234351da7f1f92ad613c28b2add4716e8ff4726de1",
+    "contract": "C21-02",
+    "observer": "expired wait",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_capacity.py",
+    "function": "test_latest_useful_start_consumes_wait_and_preserves_closing_time",
+    "function_sha256": "03bed8784bd006c28a917394732153cafd19b921b56b743c158c6a2de31972b0",
+    "expression": "near.wait_seconds(END) == 0",
+    "variants": 1,
+    "parameters": [
+      "ef2e4b7eceb9228933b3254782bbbe5834a868ba7704dd159735788f0f23ad2a"
+    ]
+  },
+  {
+    "scenario": "AC21-06",
+    "revision": "1fb7814f909d148b18d22c63d074bc5f7b133d1db5dd475995b2a977b4387ae9",
+    "contract": "C21-03",
+    "observer": "infeasible route",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_capacity.py",
+    "function": "test_latest_useful_start_consumes_wait_and_preserves_closing_time",
+    "function_sha256": "03bed8784bd006c28a917394732153cafd19b921b56b743c158c6a2de31972b0",
+    "expression": "TIMING.slack(NOW, wait) == -timedelta(seconds=15)",
+    "variants": 1,
+    "parameters": [
+      "ef2e4b7eceb9228933b3254782bbbe5834a868ba7704dd159735788f0f23ad2a"
+    ]
+  },
+  {
+    "scenario": "AC21-06",
+    "revision": "1fb7814f909d148b18d22c63d074bc5f7b133d1db5dd475995b2a977b4387ae9",
+    "contract": "C21-03",
+    "observer": "refusal",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_capacity.py",
+    "function": "test_latest_useful_start_consumes_wait_and_preserves_closing_time",
+    "function_sha256": "03bed8784bd006c28a917394732153cafd19b921b56b743c158c6a2de31972b0",
+    "expression": "not TIMING.useful(NOW, wait=wait)",
+    "variants": 1,
+    "parameters": [
+      "ef2e4b7eceb9228933b3254782bbbe5834a868ba7704dd159735788f0f23ad2a"
+    ]
+  },
+  {
+    "scenario": "AC21-07",
+    "revision": "cf24e5077ef3b4cd91b6107dc3575bf826f8eedb9012d53087327202034d7a70",
+    "contract": "C21-03",
+    "observer": "native slack",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_capacity.py",
+    "function": "test_latest_useful_start_consumes_wait_and_preserves_closing_time",
+    "function_sha256": "03bed8784bd006c28a917394732153cafd19b921b56b743c158c6a2de31972b0",
+    "expression": "shorter.slack(NOW, wait) == timedelta(seconds=40)",
+    "variants": 1,
+    "parameters": [
+      "ef2e4b7eceb9228933b3254782bbbe5834a868ba7704dd159735788f0f23ad2a"
+    ]
+  },
+  {
+    "scenario": "AC21-07",
+    "revision": "cf24e5077ef3b4cd91b6107dc3575bf826f8eedb9012d53087327202034d7a70",
+    "contract": "C21-03",
+    "observer": "admissible route",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_capacity.py",
+    "function": "test_latest_useful_start_consumes_wait_and_preserves_closing_time",
+    "function_sha256": "03bed8784bd006c28a917394732153cafd19b921b56b743c158c6a2de31972b0",
+    "expression": "shorter.useful(NOW, wait=wait)",
+    "variants": 1,
+    "parameters": [
+      "ef2e4b7eceb9228933b3254782bbbe5834a868ba7704dd159735788f0f23ad2a"
+    ]
+  },
+  {
+    "scenario": "AC21-08",
+    "revision": "64939ae77fb9e9b361e3e75b94418ac51315794f213bcc0b41942f42a39d3819",
+    "contract": "C21-03",
+    "observer": "clock tolerance",
+    "path": "apps/backend/tests/integration/database/test_restore_manifest.py",
+    "function": "test_named_replay_requires_contiguous_wal_and_preserves_delivery",
+    "function_sha256": "61871b5968732f4251158b1f7e7db4acf4bbb32e5f73cb8b21fd028f12145cb9",
+    "expression": "not schedule.useful(mandate.deadline)",
+    "variants": 1,
+    "parameters": [
+      "a9906d055e5afcf6bc2d6763b415fbc2c24fb1d4ef687fb8d1653484f2a77416"
+    ],
+    "helper": "_replay"
+  },
+  {
+    "scenario": "AC21-08",
+    "revision": "64939ae77fb9e9b361e3e75b94418ac51315794f213bcc0b41942f42a39d3819",
+    "contract": "C21-03",
+    "observer": "unchanged deadline",
+    "path": "apps/backend/tests/integration/database/test_restore_manifest.py",
+    "function": "test_named_replay_requires_contiguous_wal_and_preserves_delivery",
+    "function_sha256": "61871b5968732f4251158b1f7e7db4acf4bbb32e5f73cb8b21fd028f12145cb9",
+    "expression": "datetime.fromisoformat(deadline) == mandate.deadline",
+    "variants": 1,
+    "parameters": [
+      "a9906d055e5afcf6bc2d6763b415fbc2c24fb1d4ef687fb8d1653484f2a77416"
+    ],
+    "helper": "_replay"
+  },
+  {
+    "scenario": "AC21-09",
+    "revision": "2b9b338677ca31a74effb1c8e912bba327cdba7a95dddea9a07217f9c0bcf6a0",
+    "contract": "C21-04",
+    "observer": "protected control",
+    "path": "apps/backend/tests/integration/database/test_execution_capacity.py",
+    "function": "test_another_account_can_stop_its_watch_under_ordinary_saturation",
+    "function_sha256": "b3c97affa6f2193e71a1f0b80488fe414d8ca01e0f56f4327b37a4a5484e4d36",
+    "expression": "(await second.submit(await second.envelope(stop), stop)).current == 'STOPPED'",
+    "variants": 1,
+    "parameters": [
+      "02dbd86d62b0b6668399b39ba0f13d35e5faf2c520ee8bfa7190e0d42e1bdfd7"
+    ]
+  },
+  {
+    "scenario": "AC21-09",
+    "revision": "2b9b338677ca31a74effb1c8e912bba327cdba7a95dddea9a07217f9c0bcf6a0",
+    "contract": "C21-04",
+    "observer": "ordinary route saturated",
+    "path": "apps/backend/tests/integration/database/test_execution_capacity.py",
+    "function": "test_another_account_can_stop_its_watch_under_ordinary_saturation",
+    "function_sha256": "b3c97affa6f2193e71a1f0b80488fe414d8ca01e0f56f4327b37a4a5484e4d36",
+    "expression": "await take(first, b, additional) == Admission.BUSY",
+    "variants": 1,
+    "parameters": [
+      "02dbd86d62b0b6668399b39ba0f13d35e5faf2c520ee8bfa7190e0d42e1bdfd7"
+    ]
+  },
+  {
+    "scenario": "AC21-10",
+    "revision": "a8a07896ab48e2b110ed34ed3eb2606f2f80c55ca7844658ebd174e7b9576ecc",
+    "contract": "C21-04",
+    "observer": "one global slot",
+    "path": "apps/backend/tests/integration/database/test_execution_capacity.py",
+    "function": "test_two_processes_serialize_and_expiry_cannot_free_a_live_executor",
+    "function_sha256": "03a646d186166d24a2242850d3f8ea6f68dd1aaa8047817ed687a2de0c8c4a4d",
+    "expression": "results.count(Admission.BUSY) == 1",
+    "variants": 1,
+    "parameters": [
+      "1f2be3ab38cdd8275ed7f3d3a4530eff092657a5b2c3ad56372a3ed33af074b1"
+    ]
+  },
+  {
+    "scenario": "AC21-10",
+    "revision": "a8a07896ab48e2b110ed34ed3eb2606f2f80c55ca7844658ebd174e7b9576ecc",
+    "contract": "C21-04",
+    "observer": "different worker processes",
+    "path": "apps/backend/tests/integration/database/test_execution_capacity.py",
+    "function": "test_two_processes_serialize_and_expiry_cannot_free_a_live_executor",
+    "function_sha256": "03a646d186166d24a2242850d3f8ea6f68dd1aaa8047817ed687a2de0c8c4a4d",
+    "expression": "len(set(pids)) == 2",
+    "variants": 1,
+    "parameters": [
+      "1f2be3ab38cdd8275ed7f3d3a4530eff092657a5b2c3ad56372a3ed33af074b1"
+    ]
+  },
+  {
+    "scenario": "AC21-11",
+    "revision": "21465042c9f07a8ba5522e28a75a15935f4729a73bdf24525fedfb2e5dbfe035",
+    "contract": "C21-04",
+    "observer": "physical occupancy",
+    "path": "apps/backend/tests/integration/database/test_execution_capacity.py",
+    "function": "test_two_processes_serialize_and_expiry_cannot_free_a_live_executor",
+    "function_sha256": "03a646d186166d24a2242850d3f8ea6f68dd1aaa8047817ed687a2de0c8c4a4d",
+    "expression": "await take(s, b, demand(s)) == Admission.BUSY",
+    "variants": 1,
+    "parameters": [
+      "1f2be3ab38cdd8275ed7f3d3a4530eff092657a5b2c3ad56372a3ed33af074b1"
+    ]
+  },
+  {
+    "scenario": "AC21-11",
+    "revision": "21465042c9f07a8ba5522e28a75a15935f4729a73bdf24525fedfb2e5dbfe035",
+    "contract": "C21-04",
+    "observer": "confirmed release",
+    "path": "apps/backend/tests/integration/database/test_execution_capacity.py",
+    "function": "test_two_processes_serialize_and_expiry_cannot_free_a_live_executor",
+    "function_sha256": "03a646d186166d24a2242850d3f8ea6f68dd1aaa8047817ed687a2de0c8c4a4d",
+    "expression": "isinstance(await take(s, b, demand(s)), Permit)",
+    "variants": 1,
+    "parameters": [
+      "1f2be3ab38cdd8275ed7f3d3a4530eff092657a5b2c3ad56372a3ed33af074b1"
+    ]
+  },
+  {
+    "scenario": "AC21-12",
+    "revision": "6789c4fef9c1673e2714664e8173f15f00eb99ba7c4e1ca049cdb5fe18fd5aed",
+    "contract": "C21-04",
+    "observer": "no endless deferral",
+    "path": "apps/backend/tests/integration/database/test_execution_capacity.py",
+    "function": "test_rollback_stale_policy_and_permanent_refusal_do_not_charge_capacity",
+    "function_sha256": "04188fae323c04c91abd0312c9f408556c6b3f4670373d0f87bc8e03b972a6e6",
+    "expression": "await take(s, b, large) == Admission.TOO_LARGE",
+    "variants": 1,
+    "parameters": [
+      "c9c2eb100d11616aa1dd79c213a2cf9480640379da66d806c943725a203a6d8b"
+    ]
+  },
+  {
+    "scenario": "AC21-12",
+    "revision": "6789c4fef9c1673e2714664e8173f15f00eb99ba7c4e1ca049cdb5fe18fd5aed",
+    "contract": "C21-04",
+    "observer": "no permit",
+    "path": "apps/backend/tests/integration/database/test_execution_capacity.py",
+    "function": "test_rollback_stale_policy_and_permanent_refusal_do_not_charge_capacity",
+    "function_sha256": "04188fae323c04c91abd0312c9f408556c6b3f4670373d0f87bc8e03b972a6e6",
+    "expression": "await db.scalar(select(Slot.permit)) is None",
+    "variants": 1,
+    "parameters": [
+      "c9c2eb100d11616aa1dd79c213a2cf9480640379da66d806c943725a203a6d8b"
+    ]
+  },
+  {
+    "scenario": "AC21-13",
+    "revision": "d21b2a785277b98032c9b827ed73a4254f0623dc49da888fbf48ee969de14244",
+    "contract": "C21-05",
+    "observer": "drain horizon",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_capacity.py",
+    "function": "test_latest_useful_start_consumes_wait_and_preserves_closing_time",
+    "function_sha256": "03bed8784bd006c28a917394732153cafd19b921b56b743c158c6a2de31972b0",
+    "expression": "drain_minutes(180, 12, 9) == 60",
+    "variants": 1,
+    "parameters": [
+      "ef2e4b7eceb9228933b3254782bbbe5834a868ba7704dd159735788f0f23ad2a"
+    ]
+  },
+  {
+    "scenario": "AC21-13",
+    "revision": "d21b2a785277b98032c9b827ed73a4254f0623dc49da888fbf48ee969de14244",
+    "contract": "C21-05",
+    "observer": "saturation",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_capacity.py",
+    "function": "test_latest_useful_start_consumes_wait_and_preserves_closing_time",
+    "function_sha256": "03bed8784bd006c28a917394732153cafd19b921b56b743c158c6a2de31972b0",
+    "expression": "drain_minutes(180, 12, 12) is None",
+    "variants": 1,
+    "parameters": [
+      "ef2e4b7eceb9228933b3254782bbbe5834a868ba7704dd159735788f0f23ad2a"
+    ]
+  },
+  {
+    "scenario": "AC21-14",
+    "revision": "db95ae691a671008a62e72f8c0b6e4a9c682e8563d9bae59479ee9dfc4efee1d",
+    "contract": "C21-05",
+    "observer": "one snapshot per scope",
+    "path": "apps/backend/tests/integration/database/test_private_suggestions.py",
+    "function": "test_snapshot_burst_batches_only_matching_source_and_preserves_a_late_change",
+    "function_sha256": "371848fb1502d836355fb56ef55f0e89a6d6a8196b1fde478eba2d332656651d",
+    "expression": "calls == [first]",
+    "variants": 2,
+    "parameters": [
+      "1961f6671a4733a8e36e1eb39d07323c40b85697c76217d8f5bcf4f6a1ebf277",
+      "6534ac8b01fbd21e110ccd69d1969341f92505415a77c758901fc4b9fa85e758"
+    ]
+  },
+  {
+    "scenario": "AC21-14",
+    "revision": "db95ae691a671008a62e72f8c0b6e4a9c682e8563d9bae59479ee9dfc4efee1d",
+    "contract": "C21-05",
+    "observer": "complete transition history",
+    "path": "apps/backend/tests/integration/database/test_private_suggestions.py",
+    "function": "test_history_burst_keeps_every_entry_without_turning_a_missing_position_into_a_sample",
+    "function_sha256": "3baaa472e58ed23d1572a1f0a0889c1efb3f2486cc07d9785226c1d402b3454f",
+    "expression": "accepted.entries == sequence[::2]",
+    "variants": 1,
+    "parameters": [
+      "6ac3c41b08ccbaf689089161cb1c4499f5822d607490319e82a9f03f5f4b8c4f"
+    ]
+  },
+  {
+    "scenario": "AC21-14",
+    "revision": "db95ae691a671008a62e72f8c0b6e4a9c682e8563d9bae59479ee9dfc4efee1d",
+    "contract": "C21-05",
+    "observer": "no publication",
+    "path": "apps/backend/tests/integration/database/test_private_suggestions.py",
+    "function": "test_snapshot_burst_batches_only_matching_source_and_preserves_a_late_change",
+    "function_sha256": "371848fb1502d836355fb56ef55f0e89a6d6a8196b1fde478eba2d332656651d",
+    "expression": "svc.source.counts[Signal.PUBLISHED] == 0",
+    "variants": 2,
+    "parameters": [
+      "1961f6671a4733a8e36e1eb39d07323c40b85697c76217d8f5bcf4f6a1ebf277",
+      "6534ac8b01fbd21e110ccd69d1969341f92505415a77c758901fc4b9fa85e758"
+    ]
+  },
+  {
+    "scenario": "AC21-15",
+    "revision": "51f1692692ce25653a652c9bca75547a80e0475ec362c6fda423ba1e8404279d",
+    "contract": "C21-05",
+    "observer": "exclusive retry limit",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_status_delay_is_durable_scoped_and_never_extends_the_operation",
+    "function_sha256": "bd0ad302c610168ee52931b1cb4e310b15e06ad09bcac4846b8833dfefd7e668",
+    "expression": "pending.wait_exceeds_window is (seconds >= 60)",
+    "variants": 6,
+    "parameters": [
+      "787d9e600704b3c82078a63dc1acfc70f6f5f3f73095d44d8f1b7ea10d6487b6",
+      "807d7443491cfd21760b9decfd45ae2d55f3a08e5cf44967df3afc10231d111c",
+      "911f56627ec826f6be645113b4b896a2e88c735799e657ada152f017b5c7b20e",
+      "c92099a1b07685dd3482557115e596bbbd69e3e753ed2080742f639a37f7f177",
+      "ed502144d50ebdc63e80ff65d86209840f4103eb5159274fd1b87f74cb94a5ca",
+      "f14e8e837f348bb11a289ffc61561b170abbdfe5fcee800469cbc05616ffe252"
+    ]
+  },
+  {
+    "scenario": "AC21-15",
+    "revision": "51f1692692ce25653a652c9bca75547a80e0475ec362c6fda423ba1e8404279d",
+    "contract": "C21-05",
+    "observer": "no late poll",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_status_delay_is_durable_scoped_and_never_extends_the_operation",
+    "function_sha256": "bd0ad302c610168ee52931b1cb4e310b15e06ad09bcac4846b8833dfefd7e668",
+    "expression": "p.polls == 0",
+    "variants": 6,
+    "parameters": [
+      "787d9e600704b3c82078a63dc1acfc70f6f5f3f73095d44d8f1b7ea10d6487b6",
+      "807d7443491cfd21760b9decfd45ae2d55f3a08e5cf44967df3afc10231d111c",
+      "911f56627ec826f6be645113b4b896a2e88c735799e657ada152f017b5c7b20e",
+      "c92099a1b07685dd3482557115e596bbbd69e3e753ed2080742f639a37f7f177",
+      "ed502144d50ebdc63e80ff65d86209840f4103eb5159274fd1b87f74cb94a5ca",
+      "f14e8e837f348bb11a289ffc61561b170abbdfe5fcee800469cbc05616ffe252"
+    ],
+    "applies_to": [
+      "807d7443491cfd21760b9decfd45ae2d55f3a08e5cf44967df3afc10231d111c",
+      "911f56627ec826f6be645113b4b896a2e88c735799e657ada152f017b5c7b20e",
+      "c92099a1b07685dd3482557115e596bbbd69e3e753ed2080742f639a37f7f177",
+      "f14e8e837f348bb11a289ffc61561b170abbdfe5fcee800469cbc05616ffe252"
+    ]
+  },
+  {
+    "scenario": "AC21-15",
+    "revision": "51f1692692ce25653a652c9bca75547a80e0475ec362c6fda423ba1e8404279d",
+    "contract": "C21-05",
+    "observer": "permitted polling",
+    "path": "apps/backend/tests/integration/database/test_connector_recovery.py",
+    "function": "test_status_delay_is_durable_scoped_and_never_extends_the_operation",
+    "function_sha256": "bd0ad302c610168ee52931b1cb4e310b15e06ad09bcac4846b8833dfefd7e668",
+    "expression": "p.polls == 1",
+    "variants": 6,
+    "parameters": [
+      "787d9e600704b3c82078a63dc1acfc70f6f5f3f73095d44d8f1b7ea10d6487b6",
+      "807d7443491cfd21760b9decfd45ae2d55f3a08e5cf44967df3afc10231d111c",
+      "911f56627ec826f6be645113b4b896a2e88c735799e657ada152f017b5c7b20e",
+      "c92099a1b07685dd3482557115e596bbbd69e3e753ed2080742f639a37f7f177",
+      "ed502144d50ebdc63e80ff65d86209840f4103eb5159274fd1b87f74cb94a5ca",
+      "f14e8e837f348bb11a289ffc61561b170abbdfe5fcee800469cbc05616ffe252"
+    ],
+    "applies_to": [
+      "787d9e600704b3c82078a63dc1acfc70f6f5f3f73095d44d8f1b7ea10d6487b6",
+      "ed502144d50ebdc63e80ff65d86209840f4103eb5159274fd1b87f74cb94a5ca"
+    ]
+  },
+  {
+    "scenario": "AC21-16",
+    "revision": "489e492ad107c2ba341532ae0320b2c4756bf8c3055e6a0c0ce61a9df08d6e09",
+    "contract": "C21-06",
+    "observer": "slot window",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_capacity.py",
+    "function": "test_capacity_is_held_until_physical_release_and_control_stays_available",
+    "function_sha256": "ede8e9caf40fccc56d69e2769ea5504f825887511a646def50d07dcc97fea434",
+    "expression": "not pool.acquire(replace(a, tokens=101), NOW)",
+    "variants": 1,
+    "parameters": [
+      "2fe53c449fa1b0e0100716525cd9bbc1491cbab8d8ee41af4e13451c9918e175"
+    ]
+  },
+  {
+    "scenario": "AC21-17",
+    "revision": "949379595bd99f275fae36d8ed02bf509192027e4ff1f77d857caf5d7dcb05c2",
+    "contract": "C21-06",
+    "observer": "isolate failed batch",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_capacity.py",
+    "function": "test_fault_isolates_batch_even_if_another_caller_cancels",
+    "function_sha256": "78d7775e63f3ecdced8bb0e3203234dbc34c96108a7f7ccf64549c5a09ffabea",
+    "expression": "resident.admit(extra, NOW) is Admission.UNAVAILABLE",
+    "variants": 4,
+    "parameters": [
+      "777fb52c6732fb77b3edc4e53e8e632f9201ad978769742bbf659f94da893917",
+      "ac493fbd2ee396f42c285b8f987f2246fe1c452c50d95c16c9f627606062aec1",
+      "de14de7645db7f360fc2eccd3d37774905d35861de78676160b66a040143574d",
+      "f5777fbd8ba3c24b71d743d908e08759425da6769aba6cbc74e528e93a3df265"
+    ]
+  },
+  {
+    "scenario": "AC21-17",
+    "revision": "949379595bd99f275fae36d8ed02bf509192027e4ff1f77d857caf5d7dcb05c2",
+    "contract": "C21-06",
+    "observer": "single confirmed release",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_capacity.py",
+    "function": "test_fault_isolates_batch_even_if_another_caller_cancels",
+    "function_sha256": "78d7775e63f3ecdced8bb0e3203234dbc34c96108a7f7ccf64549c5a09ffabea",
+    "expression": "resident.release(batch[released_first], confirmed=True)",
+    "variants": 4,
+    "parameters": [
+      "777fb52c6732fb77b3edc4e53e8e632f9201ad978769742bbf659f94da893917",
+      "ac493fbd2ee396f42c285b8f987f2246fe1c452c50d95c16c9f627606062aec1",
+      "de14de7645db7f360fc2eccd3d37774905d35861de78676160b66a040143574d",
+      "f5777fbd8ba3c24b71d743d908e08759425da6769aba6cbc74e528e93a3df265"
+    ]
+  },
+  {
+    "scenario": "AC21-18",
+    "revision": "f364ad44c281bfe8f27603805e43b7f536da6a76f794a62c67f2c59097992d4c",
+    "contract": "C21-07",
+    "observer": "compatible reader",
+    "path": "apps/backend/tests/integration/database/test_plan_watch.py",
+    "function": "test_incompatible_worker_cannot_consume_existing_plan_position",
+    "function_sha256": "de614c03ba3f14b4f4a1ffb4bbec23d510ea44da57b1c70cb1c03277bdeefc18",
+    "expression": "db.execute('SELECT position,state FROM dante.plan_watch').fetchall() == [(0, 'ACTIVE')]",
+    "variants": 1,
+    "parameters": [
+      "d051212d113c5edb727278bbb1d0e56970a77587b8e86240be37e49f26f3e9e8"
+    ]
+  },
+  {
+    "scenario": "AC21-18",
+    "revision": "f364ad44c281bfe8f27603805e43b7f536da6a76f794a62c67f2c59097992d4c",
+    "contract": "C21-07",
+    "observer": "compatible publication",
+    "path": "apps/backend/tests/integration/database/test_plan_watch.py",
+    "function": "test_incompatible_worker_cannot_consume_existing_plan_position",
+    "function_sha256": "de614c03ba3f14b4f4a1ffb4bbec23d510ea44da57b1c70cb1c03277bdeefc18",
+    "expression": "(await source.tick()).state == 'published'",
+    "variants": 1,
+    "parameters": [
+      "d051212d113c5edb727278bbb1d0e56970a77587b8e86240be37e49f26f3e9e8"
+    ]
+  },
+  {
+    "scenario": "AC21-19",
+    "revision": "748f534257c6c02c06193b88df17a3ff418a9d3e375583e0636d0ee2754a134b",
+    "contract": "C21-07",
+    "observer": "native service after failure",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_optional_transport_failure_leaves_native_reads_live_across_app_restart",
+    "function_sha256": "2f554e4ead4b6449d3926fa60191ba96bb78417f26e1a11abec6641582f0edb4",
+    "expression": "'00:00-24:00' in view.json()['turns'][-1]['answer']",
+    "variants": 8,
+    "parameters": [
+      "18f9eea61577de489f59b4a2b19989ae3e2db9b723000378f2ff242be35c34cc",
+      "3fb755b900ca85c40f29f6a3fb765dd30a71f9feae9ea44f9ce960026b6e27c3",
+      "45b1417f981c2b0994dd6886f5155810bff5a61024f83c6bcf2f4da6ffd9d501",
+      "754dfedeb6f73680d42aa279e3c6c61b493d734440512566863e474851d63e01",
+      "98ddf3826c19c989cdbd66ada0b3065c1ff1e6dcac2cbbb6452c0a9cf328a86d",
+      "9a247af5de7027543c27a0434ea48dc6ec3b3aca3c6b79d57b80720a3a40d530",
+      "d70e5fa5d00b7f7db8dd38227f56851fc47bdba5fbb004f3b710dee34bfd464d",
+      "e09c26129d44e8c786b9f63fcba3296890b04466b019dd76bfecd50e937d8d48"
+    ]
+  },
+  {
+    "scenario": "AC21-19",
+    "revision": "748f534257c6c02c06193b88df17a3ff418a9d3e375583e0636d0ee2754a134b",
+    "contract": "C21-07",
+    "observer": "one call",
+    "path": "apps/backend/tests/integration/database/test_home_chat.py",
+    "function": "test_optional_transport_failure_leaves_native_reads_live_across_app_restart",
+    "function_sha256": "2f554e4ead4b6449d3926fa60191ba96bb78417f26e1a11abec6641582f0edb4",
+    "expression": "sends == [ENDPOINT]",
+    "variants": 8,
+    "parameters": [
+      "18f9eea61577de489f59b4a2b19989ae3e2db9b723000378f2ff242be35c34cc",
+      "3fb755b900ca85c40f29f6a3fb765dd30a71f9feae9ea44f9ce960026b6e27c3",
+      "45b1417f981c2b0994dd6886f5155810bff5a61024f83c6bcf2f4da6ffd9d501",
+      "754dfedeb6f73680d42aa279e3c6c61b493d734440512566863e474851d63e01",
+      "98ddf3826c19c989cdbd66ada0b3065c1ff1e6dcac2cbbb6452c0a9cf328a86d",
+      "9a247af5de7027543c27a0434ea48dc6ec3b3aca3c6b79d57b80720a3a40d530",
+      "d70e5fa5d00b7f7db8dd38227f56851fc47bdba5fbb004f3b710dee34bfd464d",
+      "e09c26129d44e8c786b9f63fcba3296890b04466b019dd76bfecd50e937d8d48"
+    ]
+  },
+  {
+    "scenario": "AC21-20",
+    "revision": "712096d0440f897aad8d7c6caebe8c50f063cdc3b0601e8d7f9942cbf98a7b1a",
+    "contract": "C21-08",
+    "observer": "denied population",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_exposure.py",
+    "function": "test_cost_comparison_keeps_failures_latency_and_denied_families_visible",
+    "function_sha256": "9fb830b9c78422223e83e46cdbb3a3165258b44d2d7b6af9be146f1981540489",
+    "expression": "(long.received, long.admitted, long.denials) == (2, 0, (('capacity', 2),))",
+    "variants": 1,
+    "parameters": [
+      "6667461da92fe241a094cf87f1c00a8358f02c8e4fd7b157b835beaed51625ea"
+    ]
+  },
+  {
+    "scenario": "AC21-20",
+    "revision": "712096d0440f897aad8d7c6caebe8c50f063cdc3b0601e8d7f9942cbf98a7b1a",
+    "contract": "C21-08",
+    "observer": "no completion percentile",
+    "path": "apps/backend/tests/unit/modules/intelligence/test_exposure.py",
+    "function": "test_cost_comparison_keeps_failures_latency_and_denied_families_visible",
+    "function_sha256": "9fb830b9c78422223e83e46cdbb3a3165258b44d2d7b6af9be146f1981540489",
+    "expression": "long.percentile_ms(99) is None",
+    "variants": 1,
+    "parameters": [
+      "6667461da92fe241a094cf87f1c00a8358f02c8e4fd7b157b835beaed51625ea"
+    ]
+  }
+]

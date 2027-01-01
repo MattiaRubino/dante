@@ -85,8 +85,12 @@ def test_late_proof_changes_only_the_revised_ratio_and_never_the_number_due() ->
     assert after.windows.initial is not None
     assert after.windows.initial.timely == 93
     assert before.windows.initial is not None
-    assert before.windows.initial.unknown == 2
-    assert before.windows.initial.bounds == (Fraction(93, 100), Fraction(95, 100))
+    # The two late publications were not yet known at their own deadlines.
+    assert before.windows.initial.unknown == 4
+    assert before.windows.initial.bounds == (Fraction(93, 100), Fraction(97, 100))
+    measured = before.windows.revised
+    assert (measured.timely, measured.late, measured.missed, measured.unknown) == (93, 2, 3, 2)
+    assert measured.bounds == (Fraction(93, 100), Fraction(95, 100))
     assert after.windows.revised.due == 100
     assert after.windows.revised.bounds == (Fraction(94, 100), Fraction(95, 100))
     assert after.long_burn == (Fraction(5), Fraction(6))

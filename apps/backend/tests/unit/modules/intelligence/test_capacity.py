@@ -46,6 +46,8 @@ def test_peak_includes_all_engines_and_overlap_independent_of_idle_load() -> Non
         pool.verify(updating=False)
     tight = replace(pool, maximum=110)
     tight.verify(updating=False)
+    assert tight.headroom(updating=False) == 0
+    assert tight.headroom(updating=True) == -30
     with pytest.raises(ValueError, match="connection_budget"):
         tight.verify(updating=True)
     split = replace(
@@ -168,6 +170,7 @@ def test_automation_cannot_consume_calls_from_a_denied_branch_or_duplicate_root(
     with pytest.raises(ValueError, match="limit_tokens"):
         check(branch, demand, Forecast((cost, replace(token, maximum=21503), *scopes[2:])))
     assert book.balance(cost) == Balance()
+    assert all(book.balance(limit) == Balance() for limit in scopes)
     exhausted = replace(service, pace=Pace(21504, 1, timedelta(seconds=1), 21503))
     denied = Forecast((*scopes, exhausted), policies=(policy,))
     with pytest.raises(ValueError, match="pace_tokens"):

@@ -745,7 +745,13 @@ def test_catalog_review_reconstructs_parameter_hits_and_rejects_mixed_evidence(
 
 
 @pytest.mark.parametrize(
-    ("prefix", "groups"), [("AC23", {"backend", "observability"}), ("AC24", {"backend"})]
+    ("prefix", "groups"),
+    [
+        ("AC21", {"backend"}),
+        ("AC22", {"backend"}),
+        ("AC23", {"backend", "observability"}),
+        ("AC24", {"backend"}),
+    ],
 )
 def test_diagnostics_and_recovery_require_their_own_assertion_scope(
     prefix: str, groups: set[str]
@@ -768,7 +774,7 @@ def test_diagnostics_and_recovery_require_their_own_assertion_scope(
             replace(method, function=method.function.split("::")[-1]),
             replace(method, function="Other::test_unrelated"),
         )
-    else:
+    elif prefix == "AC24":
         delegated = next(w.link for w in witnesses if w.link.helper == "_exercise_cutover")
         wrong = (
             replace(delegated, helper=None),
@@ -776,6 +782,67 @@ def test_diagnostics_and_recovery_require_their_own_assertion_scope(
             replace(delegated, helper="_replay"),
             replace(delegated, function_sha256="changed"),
         )
+    else:
+        narrowed = next(w.link for w in witnesses if w.link.applies_to)
+        wrong = (
+            narrowed,
+            replace(narrowed, applies_to=()),
+            replace(narrowed, applies_to=("0" * 64,)),
+            replace(narrowed, applies_to=narrowed.parameters),
+        )
     for link in wrong:
         with pytest.raises(ValueError):
             ix.resolve((link,), cases, registry)
+
+
+def test_conditional_assertions_require_the_exact_branch_and_common_obligations() -> None:
+    import execution_index as ix
+    from acceptance_catalog import analyse, load_sources
+
+    original = ix.inventory("AC24")
+    first = next(w for w in original if w.link.applies_to)
+    selected = tuple(w for w in original if w.link.target == first.link.target)
+    shared = next(w for w in selected if not w.link.applies_to)
+    other = next(
+        w for w in selected if w.link.required != first.link.required and w.link.applies_to
+    )
+    assert set(first.link.required).isdisjoint(other.link.required)
+    cases = analyse(*load_sources())
+    registry = json.loads(ix.REGISTRY.read_bytes())["tests"]
+    with pytest.raises(ValueError, match="unobserved parameter"):
+        ix.resolve((first.link,), cases, registry)
+    nodes = ("sent", "not-sent")
+    ids = tuple(sorted(ix.fingerprint(n) for n in nodes))
+    witnesses = (
+        replace(shared, link=replace(shared.link, parameters=ids)),
+        replace(
+            first, link=replace(first.link, parameters=ids, applies_to=(ix.fingerprint(nodes[0]),))
+        ),
+        replace(
+            other, link=replace(other.link, parameters=ids, applies_to=(ix.fingerprint(nodes[1]),))
+        ),
+    )
+    observer = ix.Observation(witnesses)
+    for name, w in zip(nodes, witnesses[1:], strict=True):
+        observer.nodes[name] = w.link.target
+        observer.phases[name] = [(phase, "passed") for phase in ("setup", "call", "teardown")]
+        observer.lines[name] = {shared.line, w.line}
+    report = observer.report(0)
+    assert report["complete"]
+    assert [len(row["observations"]) for row in report["attempts"]] == [2, 2]
+    report.update(
+        group="backend",
+        catalog="AC24",
+        revision="clean",
+        dirty=False,
+        python=sys.version,
+        pytest=pytest.__version__,
+    )
+    assert ix.review_reports([report], "AC24", witnesses, ("clean", False))
+    a, b = report["attempts"]
+    a["observations"], b["observations"] = b["observations"], a["observations"]
+    assert not ix.review_reports([report], "AC24", witnesses, ("clean", False))
+    observer.lines[nodes[0]] = {shared.line, other.line}
+    assert not observer.report(0)["complete"]
+    observer.lines[nodes[0]] = {first.line}
+    assert not observer.report(0)["complete"]

@@ -270,6 +270,9 @@
     "parameters": [
       "8eb37bc39594a22e26e64e0d06210306094e49f5bb3ffc1363838220a2b5c9cb",
       "c1ffb3125693222bb5f759ef7af8e0e4a48ec165e5797fdef5c3bf08f94868a6"
+    ],
+    "applies_to": [
+      "c1ffb3125693222bb5f759ef7af8e0e4a48ec165e5797fdef5c3bf08f94868a6"
     ]
   },
   {
@@ -281,6 +284,42 @@
     "function": "test_committed_attempt_survives_loss_before_network_and_no_worker_replays",
     "function_sha256": "1e8895b225cbff8650bc217cefb67d34c1f018961444d360c27a1ee31f70354c",
     "expression": "record.amount == entry.amount",
+    "variants": 2,
+    "parameters": [
+      "8eb37bc39594a22e26e64e0d06210306094e49f5bb3ffc1363838220a2b5c9cb",
+      "c1ffb3125693222bb5f759ef7af8e0e4a48ec165e5797fdef5c3bf08f94868a6"
+    ],
+    "applies_to": [
+      "c1ffb3125693222bb5f759ef7af8e0e4a48ec165e5797fdef5c3bf08f94868a6"
+    ]
+  },
+  {
+    "scenario": "AC24-12",
+    "revision": "9d5e73c93d6fd84f35b7d59e7ade6b105ba4c04723b2fc221c5b116256dec05c",
+    "contract": "C24-05",
+    "observer": "no exposure before claim",
+    "path": "apps/backend/tests/integration/database/test_charge_recovery.py",
+    "function": "test_committed_attempt_survives_loss_before_network_and_no_worker_replays",
+    "function_sha256": "1e8895b225cbff8650bc217cefb67d34c1f018961444d360c27a1ee31f70354c",
+    "expression": "not result.debits",
+    "variants": 2,
+    "parameters": [
+      "8eb37bc39594a22e26e64e0d06210306094e49f5bb3ffc1363838220a2b5c9cb",
+      "c1ffb3125693222bb5f759ef7af8e0e4a48ec165e5797fdef5c3bf08f94868a6"
+    ],
+    "applies_to": [
+      "8eb37bc39594a22e26e64e0d06210306094e49f5bb3ffc1363838220a2b5c9cb"
+    ]
+  },
+  {
+    "scenario": "AC24-12",
+    "revision": "9d5e73c93d6fd84f35b7d59e7ade6b105ba4c04723b2fc221c5b116256dec05c",
+    "contract": "C24-05",
+    "observer": "no active sender",
+    "path": "apps/backend/tests/integration/database/test_charge_recovery.py",
+    "function": "test_committed_attempt_survives_loss_before_network_and_no_worker_replays",
+    "function_sha256": "1e8895b225cbff8650bc217cefb67d34c1f018961444d360c27a1ee31f70354c",
+    "expression": "not result.busy",
     "variants": 2,
     "parameters": [
       "8eb37bc39594a22e26e64e0d06210306094e49f5bb3ffc1363838220a2b5c9cb",
