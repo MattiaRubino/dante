@@ -6140,6 +6140,12 @@ Per ogni [famiglia](../../architecture/personal-knowledge/45-personal-knowledge-
 
 **Prima del codice su `0ec3223b3`.** G24/G25, C26-02/03/08. La prova di commutazione confronta già due letture per partizione, ma i due documenti possono omettere contemporaneamente i lavori per avvisi pendenti. Riprodurre il caso su PostgreSQL con entrambe le origini di ricevuta e più lotti. Collegare l’elenco ai dati letti nella stessa transazione ripetibile, compresi vincolo, identità, versione minima e termine. Verificare anche assenza esplicita, doppione, ritiro, scambio di titolare, dismissione incongrua e sostituzione a conteggio invariato. Un risultato storico non autorizza il riavvio del lavoro. Nessuna spedizione, comando, variazione di schema o cancellazione.
 
+<a id="stop-coorte"></a>
+
+### Tappa 5 · Arresto del gruppo limitato
+
+**Prima del codice su `2c1fc6319`.** G26, C26-07. Vincolare il controllo locale a una sola prova immutabile. Escludere selezioni in mancanza di un riscontro valido, conservare lo stop nonostante aggiornamenti favorevoli tardivi o concorrenti, distinguere copertura insufficiente e perdita del controllo. Provare le due lingue, la scadenza esclusa anche se nessuno consulta lo stato, ripetizioni, conflitti, arresto durante la selezione e perdita di controllo su una sola prova. Il riesame non abilita nuove chiamate, traffico parallelo o distribuzioni.
+
 <a id="verifica-obblighi"></a>
 
 ### Tappa 5 · Evidenza eseguibile e valutazione dei percorsi

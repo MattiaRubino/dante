@@ -1618,3 +1618,137 @@ def test_limited_trial_pins_shared_work_and_rechecks_stop(language: str) -> None
         raise OSError
 
     assert gw.review_assignment(trial, grant, policy, "?", (), current=offline) is None
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_cohort_stop_survives_late_reports_expiry_and_concurrent_selection(
+    language: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from dante.modules.intelligence.application import rollout
+    from dante.modules.intelligence.application.gateway import (
+        ControlCase,
+        Evaluation,
+        Observation,
+        ObservationWindow,
+        ProfileReview,
+    )
+    from dante.modules.intelligence.application.rollout import (
+        Pair,
+        Progress,
+        Results,
+        Snapshot,
+        Trial,
+        TrialControl,
+    )
+
+    now = datetime.now(UTC)
+    hour = timedelta(hours=1)
+    validity = ObservationWindow(now - hour, now + hour)
+    cheap, base, _ = gw.catalogue()
+    obligation = uuid7()
+    checks = tuple(ControlCase(uuid7(), lang, obligation) for lang in ("it", "en"))
+    rows = tuple(Observation(c, 1, True) for c in checks)
+    review = ProfileReview(
+        Task.DIALOGUE,
+        frozenset(checks),
+        Evaluation(base, rows, True),
+        Evaluation(cheap, rows, True),
+    )
+    pairs = tuple(
+        Pair(replace(c, scenario=uuid7()), frozenset({uuid7()}), frozenset({uuid7()}))
+        for c in checks
+    )
+    trial = Trial(
+        review, validity, pairs, frozenset((c.language, obligation, None) for c in checks), 1, 0
+    )
+    results = tuple(
+        Results(p, Observation(p.case, 1, True), Observation(p.case, 1, True), base, cheap)
+        for p in pairs
+    )
+    frame = Snapshot(
+        2,
+        ObservationWindow(now - hour / 2, now + hour / 2),
+        results,
+        controls_live=True,
+        blocked=False,
+        reconciled=True,
+    )
+    job = next(iter(next(p.candidate for p in pairs if p.case.language == language)))
+    grant = gw.mandate(job, language, validity.end)
+    policy = gw.policy_for("?", language, False)
+
+    def select(owner: TrialControl) -> bool:
+        return gw.review_assignment(trial, grant, policy, "?", (), current=owner) == cheap
+
+    owner = TrialControl(trial)
+    assert not select(owner)
+    assert owner.publish(trial, replace(frame, position=1, results=())) is Progress.LIMITED
+    assert select(owner)
+    assert owner.publish(trial, frame) is Progress.REVIEW_EXTENSION
+    assert owner.publish(trial, frame) is Progress.REVIEW_EXTENSION
+    assert owner.publish(trial, replace(frame, position=1, results=())) is Progress.REVIEW_EXTENSION
+    assert owner(replace(trial)) is Progress.STOP
+    assert select(owner)
+    assert owner.publish(trial, replace(frame, reconciled=False)) is Progress.STOP
+    assert owner.publish(trial, replace(frame, position=3)) is Progress.STOP
+    assert not select(owner)
+
+    broken = replace(results[0], candidate=replace(results[0].candidate, preserved=False))
+    for fault in (
+        replace(frame, position=1, results=(broken,)),
+        replace(frame, position=3, blocked=True),
+        replace(frame, position=3, controls_live=False),
+        replace(frame, position=3, validity=ObservationWindow(now + hour / 4, now + hour / 2)),
+        replace(frame, position=3, validity=ObservationWindow(now - hour, now + 2 * hour)),
+        replace(frame, position=True),
+    ):
+        owner = TrialControl(trial)
+        assert owner.publish(trial, frame) is Progress.REVIEW_EXTENSION
+        assert owner.publish(trial, fault) is Progress.STOP
+        assert owner.publish(trial, replace(frame, position=4)) is Progress.STOP
+
+    active = TrialControl(trial)
+    assert active.publish(trial, frame) is Progress.REVIEW_EXTENSION
+    original = gw.review_selection
+
+    def interrupt(*args: Any, **kwargs: Any) -> Any:
+        selected = original(*args, **kwargs)
+        active.stop()
+        return selected
+
+    with monkeypatch.context() as patch:
+        patch.setattr(gw, "review_selection", interrupt)
+        assert not select(active)
+    assert not select(active)
+
+    racing = TrialControl(trial)
+    barrier = Barrier(2)
+
+    def deliver(item: Snapshot) -> None:
+        barrier.wait(timeout=5)
+        racing.publish(trial, item)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(deliver, (frame, replace(frame, position=1, blocked=True))))
+    assert not select(racing)
+    assert racing.publish(trial, replace(frame, position=4)) is Progress.STOP
+
+    class Clock:
+        @staticmethod
+        def now(tz: Any) -> datetime:
+            return frame.validity.end
+
+    for consulted in (True, False):
+        fresh = TrialControl(trial)
+        assert fresh.publish(trial, frame) is Progress.REVIEW_EXTENSION
+        with monkeypatch.context() as patch:
+            patch.setattr(rollout, "datetime", Clock)
+            if consulted:
+                assert fresh(trial) is Progress.STOP
+            successor = replace(frame, position=3, validity=validity)
+            assert fresh.publish(trial, successor) is Progress.STOP
+        assert not select(fresh)

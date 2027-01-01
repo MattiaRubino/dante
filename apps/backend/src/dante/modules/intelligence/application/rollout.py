@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
+from threading import Lock
 from types import MappingProxyType
 from uuid import UUID
 
@@ -159,3 +160,97 @@ class Trial:
             if not a.covers_window(now) or not b.covers_window(now):
                 sufficient = False
         return Progress.REVIEW_EXTENSION if sufficient and not pending else Progress.LIMITED
+
+
+@dataclass(frozen=True, slots=True)
+class Snapshot:
+    """One complete owner observation. Validity is bounded by the enrolled trial."""
+
+    position: int
+    validity: ObservationWindow
+    results: tuple[Results, ...] = field(repr=False)
+    controls_live: bool
+    blocked: bool
+    reconciled: bool
+
+
+class TrialControl:
+    """Local owner for Home review_assignment. No dispatch or resumption authority.
+
+    Bind a single in-memory trial instance. A new process starts closed and needs
+    independent current evidence. No per-job labels are retained in diagnostics.
+    """
+
+    def __init__(self, trial: Trial) -> None:
+        self._trial = trial
+        self._lock = Lock()
+        self._latest: Snapshot | None = None
+        self._state = Progress.STOP
+        self._stopped = False
+
+    def stop(self) -> None:
+        with self._lock:
+            self._halt()
+
+    def _halt(self) -> Progress:
+        self._stopped = True
+        self._latest = None
+        self._state = Progress.STOP
+        return Progress.STOP
+
+    def _current(self, now: datetime) -> bool:
+        if self._stopped:
+            return False
+        if self._latest is not None:
+            span = self._latest.validity
+            if not span.start <= now < span.end:
+                self._halt()
+                return False
+        return True
+
+    def __call__(self, trial: Trial) -> Progress:
+        with self._lock:
+            if trial is not self._trial or not self._current(datetime.now(UTC)):
+                return Progress.STOP
+            return self._state
+
+    def publish(self, trial: Trial, report: Snapshot) -> Progress:
+        if trial is not self._trial:
+            return Progress.STOP
+        # The linear scan does not hold the selection lock. A concurrent veto
+        # always wins, even if a newer healthy sample finishes evaluating later.
+        try:
+            result = trial.assess(
+                report.results,
+                controls_live=report.controls_live,
+                blocked=report.blocked,
+                reconciled=report.reconciled,
+            )
+        except ValueError, TypeError:
+            result = Progress.STOP
+        with self._lock:
+            now = datetime.now(UTC)
+            if (
+                not self._current(now)
+                or result is Progress.STOP
+                or type(report.position) is not int
+                or report.position <= 0
+                or not isinstance(report.validity, ObservationWindow)
+                or not trial.validity.start
+                <= report.validity.start
+                <= now
+                < report.validity.end
+                <= trial.validity.end
+            ):
+                return self._halt()
+            previous = self._latest
+            if previous is not None:
+                if report.position < previous.position:
+                    return self._state
+                if report.position == previous.position:
+                    return self._state if report == previous else self._halt()
+                if report.validity.start < previous.validity.start:
+                    return self._halt()
+            self._latest = report
+            self._state = result
+            return result
