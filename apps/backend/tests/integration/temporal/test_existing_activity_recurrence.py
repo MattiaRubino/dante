@@ -27,6 +27,7 @@ from dante.modules.temporal.authoring import (
     AuthoringLifeAreaIntent,
     TemporalAuthoringApplication,
 )
+from dante.modules.temporal.availability_sources import placements
 from dante.modules.temporal.contracts import TimelineWindowQuery
 from dante.modules.temporal.occurrence import CalendarCoordinate, OccurrenceApplication
 from dante.modules.temporal.occurrence_api import (
@@ -621,6 +622,12 @@ async def test_existing_event_keeps_first_event_and_excludes_duplicate_occurrenc
                 {"actor": actor, "source": started.source_ref},
             )
             assert first_occurrence is not None
+            current = await placements(session, actor)
+            assert [
+                (r.schedule_ref, r.occurrence_ref) for r in current if r.subject == original
+            ] == [(schedule.schedule_ref, first_occurrence)]
+            assert len(current) == 2
+            assert await placements(session, other) == []
             first_origin = (
                 await session.execute(
                     text(
@@ -1242,6 +1249,9 @@ async def test_legacy_event_first_exclusion_recovers_once_without_copying_event(
             )
         assert first.resolved_at is not None
         assert excluded.coordinate == replace(first, resolved_at=None)
+        async with runtime.session_factory.begin() as session:
+            before_repair = await placements(session, actor)
+            assert [(r.subject, r.occurrence_ref) for r in before_repair] == [(event_ref, None)]
         async with runtime.session_factory() as session, session.begin():
             assert (
                 await session.scalars(
@@ -1287,6 +1297,8 @@ async def test_legacy_event_first_exclusion_recovers_once_without_copying_event(
                 {"actor": actor, "source": series.source_ref},
             )
             assert linked_ref is not None
+            repaired = await placements(session, actor)
+            assert [r.occurrence_ref for r in repaired if r.subject == event_ref] == [linked_ref]
             assert (
                 await session.scalar(
                     text("SELECT dante.get_self_occurrence_edit_protection(:actor,:first)"),

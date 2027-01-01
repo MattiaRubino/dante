@@ -7,7 +7,7 @@ from typing import Protocol
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from sqlalchemy import text
+from sqlalchemy import Integer, func, select, text
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -316,6 +316,22 @@ _SCHEDULED = text("""
 """)
 
 
+# Only a fixed snapshot needs to pin the security rows. In READ COMMITTED
+# a fresh access query must still be able to observe logout before delivery.
+_FIXED_SNAPSHOT = select(
+    func.current_setting("transaction_isolation").in_(("repeatable read", "serializable"))
+)
+_ENTER = _FIXED_SNAPSHOT.select_from(_ACCESS.columns(revision=Integer).subquery())
+_ENTER_SCHEDULED = _FIXED_SNAPSHOT.select_from(_SCHEDULED.columns(revision=Integer).subquery())
+_LOCK_ACCOUNT = text("SELECT dante.acquire_account_security_lock(:account)")
+_LOCK_SESSION = text("""
+    SELECT auth_session_ref FROM dante.auth_session
+     WHERE account_ref=:account AND auth_session_ref=:session
+       AND revoked_at IS NULL AND expires_at>clock_timestamp()
+     FOR SHARE
+""")
+
+
 class ScheduledRead(Protocol):
     async def authorize(self, db: AsyncSession) -> tuple[UUID, UUID, Question, datetime]:
         """Verify and hold the owner, mandate, exact lease and revision until commit."""
@@ -366,8 +382,15 @@ async def _assess(
     deadline = normalize_utc_instant(until)
     access = _SCHEDULED if scheduled else _ACCESS
     params = {"account": account, "actor": actor, "session": session, "display": display}
-    if await db.scalar(access, params) is None:
+    fixed = await db.scalar(_ENTER_SCHEDULED if scheduled else _ENTER, params)
+    if fixed is None:
         return AvailabilityEvidence(Status.DENIED, await _now(db))
+    if fixed:
+        # The calendar guard cannot witness a changed Account or auth session.
+        # PostgreSQL rejects a row changed since the snapshot with SQLSTATE 40001.
+        await db.execute(_LOCK_ACCOUNT, params)
+        if not scheduled and await db.scalar(_LOCK_SESSION, params) is None:
+            return AvailabilityEvidence(Status.DENIED, await _now(db))
     try:
         roots = await lock_roots(db, actor)
     except UnprotectedError:

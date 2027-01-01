@@ -412,3 +412,99 @@ def test_capacity_distributions_recompute_ranks_after_combining_unequal_batches(
     assert (combined.measured, combined.p50, combined.p95, combined.p99) == (100, 50, 95, 99)
     assert distribution(reversed(values)) == combined
     assert distribution([None]).measured == 0
+
+
+def test_shared_load_pairs_native_cases_and_counts_only_actual_overlap() -> None:
+    from typing import Any
+
+    from dante.modules.intelligence.application.cost_report import Evaluation
+    from dante.modules.intelligence.application.exposure import Observation, Result
+    from dante.modules.intelligence.application.sizing import (
+        Distribution,
+        Resource,
+        Sample,
+        Span,
+        State,
+        compare_shared,
+    )
+
+    env, owner = uuid7(), uuid7()
+    ms = timedelta(milliseconds=1)
+    window = Window(NOW, NOW + 100 * ms)
+    pool = Resource.CONNECTION
+
+    def request(family: str, offset: int, elapsed: int) -> Sample:
+        obs = Observation(family, "shared", Result.QUALIFIED, 0, 0, Balance(), 0, elapsed, True)
+        ev = Evaluation(uuid7(), frozenset({"self"}), "local", "read", 0, 0, 1, obs)
+        return Sample(
+            ev,
+            owner,
+            env,
+            NOW + offset * ms,
+            State.NATIVE,
+            (Span(pool, 0, elapsed),) if elapsed else (),
+            False,
+            False,
+        )
+
+    def revise(row: Sample, **kwargs: Any) -> Sample:
+        updated = replace(row.evaluation.sample, **kwargs)
+        return replace(row, evaluation=replace(row.evaluation, sample=updated))
+
+    long = request("list", 0, 50)
+    short = request("edit", 10, 5)
+    error = revise(request("list", 12, 4), result=Result.ERROR, on_time=False)
+    base = [
+        replace(revise(long, configuration="alone", elapsed_ms=60), spans=(Span(pool, 0, 60),)),
+        revise(short, configuration="alone"),
+        revise(error, configuration="alone", result=Result.QUALIFIED),
+    ]
+    extra = request("retrieve", 40, 10)
+    adjacent = request("retrieve", 50, 20)
+    other = request("check", 13, 1)
+    mixed = [long, short, error, extra, adjacent, other, other]
+    with pytest.raises(ValueError, match="empty_capacity_study"):
+        compare_shared([], mixed, window, ms)
+    with pytest.raises(ValueError, match="incomplete_capacity_window"):
+        compare_shared(base, [revise(long, elapsed_ms=10**22), *mixed[1:]], window, ms)
+    with pytest.raises(ValueError, match="incompatible_capacity_study"):
+        compare_shared(
+            base,
+            [
+                replace(long, evaluation=replace(long.evaluation, permissions=frozenset())),
+                *mixed[1:],
+            ],
+            window,
+            ms,
+        )
+    study = compare_shared(reversed(base), iter(mixed), window, ms)
+    assert study.shared_peaks == {pool: 4}
+    assert study.baseline_peaks == {pool: 3}
+    assert study.overlapping_requests == {"retrieve": 1, "check": 1}
+    assert study.added["retrieve"].received == 2
+    assert study.native["list"].paired_qualified_delta_ms == Distribution(1, -10, -10, -10)
+    assert study.native["list"].shared.outcomes == {Result.ERROR: 1, Result.QUALIFIED: 1}
+    assert study.native["edit"].paired_qualified_delta_ms.p95 == 0
+    assert str(owner) not in repr(study)
+    assert str(env) not in repr(study)
+
+    for invalid, reason in (
+        ([long, short, error], "unpaired"),
+        ([long, short, extra], "unpaired"),
+        ([long, error, extra], "unpaired"),
+        ([long, short, error, adjacent, other], "no_shared_work"),
+        ([*mixed, request("empty", 5, 0)], "no_shared_work"),
+        ([*mixed, request("late", 94, 7)], "incomplete"),
+        ([*mixed, replace(extra, environment=uuid7())], "mixed"),
+        ([*mixed, revise(extra, configuration="different")], "mixed"),
+        ([*mixed, revise(long, family="check")], "conflicting"),
+        ([replace(long, state=State.UNKNOWN), *mixed[1:]], "expected_native"),
+        (
+            [replace(long, evaluation=replace(long.evaluation, work_units=2)), *mixed[1:]],
+            "incompatible",
+        ),
+        ([replace(long, arrived=NOW + ms), *mixed[1:]], "incompatible"),
+        ([replace(long, owner=uuid7()), *mixed[1:]], "incompatible"),
+    ):
+        with pytest.raises(ValueError, match=reason):
+            compare_shared(base, invalid, window, ms)

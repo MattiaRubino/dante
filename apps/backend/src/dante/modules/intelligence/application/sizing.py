@@ -4,8 +4,9 @@ Correlate raw cases only in the evaluator. Neither the samples nor the output
 are metric labels, admission thresholds or proof of service in production.
 """
 
+from bisect import bisect_left
 from collections import Counter, defaultdict
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
@@ -146,6 +147,15 @@ class Load:
     resources: dict[Resource, Occupancy]
 
 
+def _peak(changes: Counter[int]) -> int:
+    # Merge starts and ends at each instant before computing the peak.
+    peak = active = 0
+    for at in sorted(changes):
+        active += changes[at]
+        peak = max(peak, active)
+    return peak
+
+
 def _occupancy(intervals: list[tuple[int, Span]], requests: int, duration: int) -> Occupancy:
     changes: Counter[int] = Counter()
     occupied = 0
@@ -153,15 +163,10 @@ def _occupancy(intervals: list[tuple[int, Span]], requests: int, duration: int) 
         changes[start + span.start_ms * 1000] += span.units
         changes[start + span.end_ms * 1000] -= span.units
         occupied += (span.end_ms - span.start_ms) * span.units
-    # Merge starts and ends at each instant before computing the peak.
-    peak = active = 0
-    for at in sorted(changes):
-        active += changes[at]
-        peak = max(peak, active)
     return Occupancy(
         requests,
         distribution(span.end_ms - span.start_ms for _, span in intervals),
-        peak,
+        _peak(changes),
         Fraction(occupied * 1000, duration),
     )
 
@@ -185,7 +190,10 @@ def _population(rows: Iterable[Sample]) -> dict[UUID, Sample]:
 
 def measure(rows: Iterable[Sample], window: Window, peak_interval: timedelta) -> Load:
     """One family/configuration/environment. The interval must cover the whole run."""
-    batch = _population(rows).values()
+    return _measure(_population(rows).values(), window, peak_interval)
+
+
+def _measure(batch: Collection[Sample], window: Window, peak_interval: timedelta) -> Load:
     width = peak_interval // timedelta.resolution
     duration = (window.end - window.start) // timedelta.resolution
     if not 0 < width <= duration:
@@ -230,14 +238,7 @@ def measure(rows: Iterable[Sample], window: Window, peak_interval: timedelta) ->
     )
 
 
-def compare(
-    baseline: Iterable[Sample],
-    candidate: Iterable[Sample],
-    window: Window,
-    peak_interval: timedelta,
-) -> tuple[Load, Load]:
-    """Pair replay cases before aggregating. Same arrival trace and permissions."""
-    first, second = _population(baseline), _population(candidate)
+def _check_pair(first: dict[UUID, Sample], second: dict[UUID, Sample]) -> None:
     if first.keys() != second.keys():
         raise ValueError("unpaired_capacity_study")
     for key, a in first.items():
@@ -251,6 +252,134 @@ def compare(
             y.permissions,
         ) or x.sample.configuration == y.sample.configuration:
             raise ValueError("incompatible_capacity_study")
-    return measure(first.values(), window, peak_interval), measure(
+
+
+def compare(
+    baseline: Iterable[Sample],
+    candidate: Iterable[Sample],
+    window: Window,
+    peak_interval: timedelta,
+) -> tuple[Load, Load]:
+    """Pair replay cases before aggregating. Same arrival trace and permissions."""
+    first, second = _population(baseline), _population(candidate)
+    _check_pair(first, second)
+    return _measure(first.values(), window, peak_interval), _measure(
         second.values(), window, peak_interval
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class NativeComparison:
+    baseline: Load
+    shared: Load
+    paired_qualified_delta_ms: Distribution
+
+
+@dataclass(frozen=True, slots=True)
+class SharedStudy:
+    native: dict[str, NativeComparison]
+    added: dict[str, Load]
+    overlapping_requests: dict[str, int]
+    baseline_peaks: dict[Resource, int]
+    shared_peaks: dict[Resource, int]
+
+
+def _families(rows: Iterable[Sample]) -> dict[str, dict[UUID, Sample]]:
+    groups: dict[str, dict[UUID, Sample]] = defaultdict(dict)
+    cases: dict[UUID, Sample] = {}
+    scope = None
+    for row in rows:
+        obs = row.evaluation.sample
+        group = row.environment, obs.configuration
+        if scope is not None and group != scope:
+            raise ValueError("mixed_capacity_run")
+        scope = group
+        key = row.evaluation.case
+        if cases.setdefault(key, row) != row:
+            raise ValueError("conflicting_capacity_sample")
+        groups[obs.family][key] = row
+    if not groups:
+        raise ValueError("empty_capacity_study")
+    return dict(groups)
+
+
+def _peaks(groups: dict[str, dict[UUID, Sample]], start: datetime) -> dict[Resource, int]:
+    # Only simultaneous units are additive. Never blend family latencies.
+    events: dict[Resource, Counter[int]] = defaultdict(Counter)
+    for group in groups.values():
+        for row in group.values():
+            offset = (row.arrived - start) // timedelta.resolution
+            for span in row.spans:
+                changes = events[span.resource]
+                changes[offset + span.start_ms * 1000] += span.units
+                changes[offset + span.end_ms * 1000] -= span.units
+    return {resource: _peak(changes) for resource, changes in events.items()}
+
+
+def compare_shared(
+    baseline: Iterable[Sample],
+    candidate: Iterable[Sample],
+    window: Window,
+    peak_interval: timedelta,
+) -> SharedStudy:
+    """Compare native replay with additional families on one common arrival axis.
+
+    Each run has one configuration and globally unique case keys. Match planned
+    arrivals, including dispatch lag in elapsed time. Count request overlap
+    separately from simultaneous resource use. A missed or unsuccessful
+    completion stays in the load even when there is no paired latency delta.
+    """
+    before, after = _families(baseline), _families(candidate)
+    if not before.keys() < after.keys():
+        raise ValueError("unpaired_shared_study")
+    native: dict[str, NativeComparison] = {}
+    intervals: list[tuple[datetime, datetime]] = []
+    for family, first in before.items():
+        second = after[family]
+        _check_pair(first, second)
+        baseline_load = _measure(first.values(), window, peak_interval)
+        shared_load = _measure(second.values(), window, peak_interval)
+        deltas = []
+        for key, row in first.items():
+            current = second[key]
+            if row.state is not State.NATIVE or current.state is not State.NATIVE:
+                raise ValueError("expected_native_work")
+            a, b = row.evaluation.sample, current.evaluation.sample
+            if row.evaluation.work_units != current.evaluation.work_units:
+                raise ValueError("incompatible_native_work")
+            if a.result is b.result is Result.QUALIFIED:
+                deltas.append(b.elapsed_ms - a.elapsed_ms)
+            if b.elapsed_ms:
+                intervals.append(
+                    (current.arrived, current.arrived + timedelta(milliseconds=b.elapsed_ms))
+                )
+        native[family] = NativeComparison(
+            baseline_load,
+            shared_load,
+            distribution(deltas),
+        )
+
+    # Prefix maxima also cover a long request surrounding shorter ones.
+    intervals.sort()
+    starts: list[datetime] = []
+    ends: list[datetime] = []
+    for start, end in intervals:
+        starts.append(start)
+        ends.append(max(ends[-1], end) if ends else end)
+    added: dict[str, Load] = {}
+    overlaps: dict[str, int] = {}
+    for family in sorted(after.keys() - before.keys()):
+        batch = after[family].values()
+        added[family] = _measure(batch, window, peak_interval)
+        concurrent = 0
+        for row in batch:
+            duration = row.evaluation.sample.elapsed_ms
+            idx = bisect_left(starts, row.arrived + timedelta(milliseconds=duration))
+            if duration and idx and ends[idx - 1] > row.arrived:
+                concurrent += 1
+        if not concurrent:
+            raise ValueError("no_shared_work")
+        overlaps[family] = concurrent
+    return SharedStudy(
+        native, added, overlaps, _peaks(before, window.start), _peaks(after, window.start)
     )

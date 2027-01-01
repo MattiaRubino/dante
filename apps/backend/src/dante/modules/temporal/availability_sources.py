@@ -44,11 +44,22 @@ WITH activities AS MATERIALIZED (
     SELECT a.activity_ref AS subject, a.occurrence_ref
       FROM activities a
     UNION ALL
-    SELECT e.event_ref, seed.first_occurrence_ref
+    -- A first Event has at most one source and that source at most one
+    -- first Occurrence. Bound each function separately so their default
+    -- row estimates do not multiply across Events. Keep unlinked Events.
+    SELECT e.event_ref, first_link.first_occurrence_ref
       FROM dante.event_expectation e
-      LEFT JOIN LATERAL dante.get_self_event_recurring_seed(:actor,e.event_ref) binding ON true
-      LEFT JOIN LATERAL dante.get_self_event_recurring_first_by_source(
-          :actor,binding.source_event_ref) seed ON binding.source_event_ref IS NOT NULL
+      LEFT JOIN LATERAL (
+          SELECT seed.first_occurrence_ref
+            FROM (
+                SELECT source_event_ref
+                  FROM dante.get_self_event_recurring_seed(:actor,e.event_ref)
+                 LIMIT 1
+            ) binding
+            CROSS JOIN LATERAL dante.get_self_event_recurring_first_by_source(
+                :actor,binding.source_event_ref) seed
+           LIMIT 1
+      ) first_link ON true
      WHERE e.self_person_ref=:actor
     UNION ALL
     SELECT o.occurrence_ref,o.occurrence_ref

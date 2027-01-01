@@ -1300,7 +1300,7 @@
       "suite": "temporal-postgresql-integration",
       "contract_id": "T04",
       "candidate_behavior": "existing Activity/Event conversion preserves first identity and future policies",
-      "purpose": "Assert owner isolation, canonical first binding, idempotent replay, duplicate rejection, Timeline projection, Event first exclusion and movement-lock policy propagation.",
+      "purpose": "Assert owner isolation, canonical first binding, idempotent replay, duplicate rejection, Timeline projection, Event first exclusion and movement-lock policy propagation. C19-06. Resolve the original Event schedule once in the protected availability inventory before and after repair, retaining owner boundaries.",
       "invariant": "One-off Activity/Event remains the identified first instance; conversion creates a single future source and materializes next clean instances without duplication; a protected or unlocked Event propagates its lock state to future Schedules.",
       "status": "QUALIFIED",
       "audit_note": "Audited source, API and canonical PostgreSQL path; Event lock propagation now parameterized for protected/unlocked. Owner execution against migrated database pending on 474c276 and descendants. Compound UI Save→Start still requires separate cross-command integration tests."
@@ -6261,7 +6261,7 @@
       "path": "apps/backend/tests/unit/modules/intelligence/test_capacity.py",
       "suite": "backend-unit",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "Verify process overlap, protected control resources, time remaining and root admission against model limits.  Distinguish permanent rejection from transient contention, duplicate attempts and elapsed deadlines. Reconcile resource counters across owners and control traffic. Keep the ledger unchanged when the live synthetic parent limit forbids the first child. Fence an entire resident batch on failure and recover only physically released capacity across runtime incarnations. Compare closed workload cohorts with occupancy, exact arrival peaks, separated timing distributions and safe denominators. Require owner-bound service limits on a synthetic branch and prove rollback before slot reuse.",
+      "purpose": "Verify process overlap, protected control resources, time remaining and root admission against model limits.  Distinguish permanent rejection from transient contention, duplicate attempts and elapsed deadlines. Reconcile resource counters across owners and control traffic. Keep the ledger unchanged when the live synthetic parent limit forbids the first child. Fence an entire resident batch on failure and recover only physically released capacity across runtime incarnations. Compare closed workload cohorts with occupancy, exact arrival peaks, separated timing distributions and safe denominators. Require owner-bound service limits on a synthetic branch and prove rollback before slot reuse. C21-08. Reconstruct simultaneous pressure across families, isolate failed cases and require the same native arrivals, work and permissions.",
       "invariant": "A denied synthetic branch acquires neither exposure nor invocation. Only confirmed physical release restores local execution slots.",
       "status": "QUALIFIED"
     },
@@ -6282,10 +6282,18 @@
       "status": "QUALIFIED"
     },
     {
+      "path": "apps/backend/tests/integration/database/test_service_load.py",
+      "suite": "postgresql",
+      "contract_id": "AI-DIALOGUE",
+      "purpose": "C19-06 and C21-08. Compare native routine reads and idempotent command replays with and without concurrent protected availability checks on an isolated PostgreSQL pool. Collect plan, buffer and request timing evidence separately. C20-08. Hold the sole connection during logout, then reject queued and mixed identities without a placement read and prove the other owner sees only their own calendar on the same backend.",
+      "invariant": "A shared run preserves both owners, exact routine identities, the first free interval and the native case denominator. No replay creates another routine and all connections return to the bounded pool.",
+      "status": "QUALIFIED"
+    },
+    {
       "path": "apps/backend/tests/integration/database/test_protected_availability.py",
       "suite": "postgresql",
       "contract_id": "AI-DIALOGUE",
-      "purpose": "AC19-15. Reject retained evidence of no conflict on the first insert even if the resulting window is identical. AC19-13. Verify a fresh transaction, scope, decision and retry bound after confirmed PostgreSQL aborts. Verify consecutive civil midnights and terminal occupations on short, ordinary and long calendar days. Prove exact Event and Routine calendar skips while rejecting missing, out-of-scope and stale coverage. Prove personal Temporal availability, current authorization and checkpoint recovery under concurrent PostgreSQL writers. Verify civil ranges across clock changes, multi-zone edges, stable schedule subjects and a single protected inventory read. Require unconditional full-column writer coverage and the qualified invalidation routine, then recheck the deadline after the final authority read. Batch owner-bound Event and Routine histories and retain incomplete coverage across batch boundaries.",
+      "purpose": "AC19-15. Reject retained evidence of no conflict on the first insert even if the resulting window is identical. AC19-13. Verify a fresh transaction, scope, decision and retry bound after confirmed PostgreSQL aborts. Verify consecutive civil midnights and terminal occupations on short, ordinary and long calendar days. Prove exact Event and Routine calendar skips while rejecting missing, out-of-scope and stale coverage. Prove personal Temporal availability, current authorization and checkpoint recovery under concurrent PostgreSQL writers. Verify civil ranges across clock changes, multi-zone edges, stable schedule subjects and a single protected inventory read. Require unconditional full-column writer coverage and the qualified invalidation routine, then recheck the deadline after the final authority read. Batch owner-bound Event and Routine histories and retain incomplete coverage across batch boundaries. C20-02. Reject stale session and account snapshots before private placement reads under REPEATABLE READ and SERIALIZABLE. C19-06. Repeat unchanged Event and Routine readings across prepared plan reuse. Reject a one-microsecond reversal even with identical coverage.",
       "invariant": "A definitive continuous window requires complete coverage under the current guard. Revocation, partial checkpoints and stale snapshots cannot certify a decision. Native and recurring source creation must wait on the root before taking the person lock, then replay without advancing the basis.",
       "status": "QUALIFIED"
     },

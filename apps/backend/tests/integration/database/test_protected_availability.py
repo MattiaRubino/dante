@@ -741,6 +741,7 @@ async def test_source_creation_waits_for_checkpoint_root_before_locking_person(
 async def test_explicit_skips_cover_only_exact_owned_calendar_candidates(
     calendar: Calendar,
     owner: Literal["event", "routine"],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     actor = calendar.ctx.self_person_ref
     author = RecurringAuthoringApplication(calendar.factory)
@@ -777,7 +778,30 @@ async def test_explicit_skips_cover_only_exact_owned_calendar_candidates(
     proof = await calendar.read()
     assert proof.status == Status.WINDOW, proof.limit
     async with calendar.factory.begin() as db:
-        assert await verify(db, calendar.ctx, proof, until=DEADLINE)
+
+        async def repeated(*args: Any, **kwargs: Any) -> AvailabilityEvidence:
+            current = await assess(*args, **kwargs)
+            assert current.status == proof.status, current.limit
+            assert current.basis == proof.basis
+            assert current.first == proof.first
+            assert current.observed >= proof.observed
+            return current
+
+        with monkeypatch.context() as checks:
+            checks.setattr(availability, "assess", repeated)
+            # Cross the driver's prepared-statement threshold with the same basis.
+            for _ in range(8):
+                assert await verify(db, calendar.ctx, proof, until=DEADLINE)
+
+        async def sample(session: AsyncSession) -> datetime:
+            return at
+
+        with monkeypatch.context() as clock:
+            clock.setattr(availability, "_now", sample)
+            at = proof.observed
+            assert await verify(db, calendar.ctx, proof, until=DEADLINE)
+            at -= timedelta.resolution
+            assert not await verify(db, calendar.ctx, proof, until=DEADLINE)
         for person, source, expected in (
             (actor, result.source_ref, 2),
             (uuid7(), result.source_ref, 0),
@@ -993,7 +1017,7 @@ async def test_last_authorization_wait_counts_towards_availability_deadline(
         async def read(query: Any, *args: Any, **kwargs: Any) -> Any:
             nonlocal accesses
             result = await scalar(query, *args, **kwargs)
-            if query is availability._ACCESS:
+            if query is availability._ACCESS or query is availability._ENTER:
                 accesses += 1
             return result
 
@@ -1057,3 +1081,56 @@ async def test_mixed_series_read_history_in_groups_without_skipping_the_last_sou
     assert incomplete.status is Status.UNKNOWN
     assert incomplete.limit == "unproven_expansion"
     assert calls == 3
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("isolation", ["repeatable read", "serializable"])
+@pytest.mark.parametrize("change", ["logout", "disable"])
+async def test_fixed_snapshot_rejects_retired_authority_before_inventory(
+    calendar: Calendar,
+    monkeypatch: pytest.MonkeyPatch,
+    isolation: str,
+    change: str,
+) -> None:
+    principal = calendar.ctx.principal
+    level = text(
+        "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"
+        if isolation == "repeatable read"
+        else "SET TRANSACTION ISOLATION LEVEL SERIALIZABLE"
+    )
+
+    async def inventory(*args: object) -> None:
+        pytest.fail("A retired login reached private placements")
+
+    async with calendar.factory.begin() as db:
+        await db.execute(level)
+        assert (await assess(db, calendar.ctx, QUESTION, until=DEADLINE)).complete
+
+    monkeypatch.setattr(availability, "placements", inventory)
+
+    async def read_after_change() -> None:
+        async with calendar.factory.begin() as db:
+            await db.execute(level)
+            await db.execute(text("SELECT pg_current_snapshot()"))
+            with calendar.admin() as conn:
+                if change == "logout":
+                    retired = conn.execute(
+                        "UPDATE dante.auth_session SET revoked_at=clock_timestamp(),revocation_reason_code='logout' WHERE auth_session_ref=%s",
+                        (principal.auth_session_ref,),
+                    )
+                else:
+                    retired = conn.execute(
+                        "UPDATE dante.account SET status_code='disabled',disabled_at=clock_timestamp() WHERE account_ref=%s",
+                        (principal.account_ref,),
+                    )
+                assert retired.rowcount == 1
+            await assess(db, calendar.ctx, QUESTION, until=DEADLINE)
+
+    with pytest.raises(DBAPIError) as caught:
+        await read_after_change()
+    assert isinstance(caught.value.orig, psycopg.errors.SerializationFailure)
+    assert restartable(caught.value)
+    denied = await calendar.read()
+    assert denied.status == Status.DENIED
+    assert denied.basis is None
+    assert denied.first is None
