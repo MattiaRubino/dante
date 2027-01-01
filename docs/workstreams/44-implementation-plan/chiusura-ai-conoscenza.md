@@ -466,6 +466,8 @@ Per le [superfici private](registro.md#tempo-superfici-private) tenere valido il
 
 ### Controllo puntuale degli scoperti
 
+Partire dal [riesame per requisito](registro.md#perimetro-applicabile). Aggiornare la riga di origine e il riesame nello stesso incremento. Il ricalcolo verifica identità, tappa e unicità delle righe, escludendo i rinvii deliberati e i blocchi di infrastruttura. Un miglioramento sui percorsi locali conserva lo stato aperto finché manca una condizione del contratto.
+
 - **H09.** AC09-09/29/43/44 includono dipendenze da importazioni documentali rinviate. Dimostrare le parti locali con fonti reali disponibili e mantenere aperto il resto. AC09-12 riguarda la modalità temporanea rinviata. AC09-50 richiede custodia indipendente e ripristino operativo con H19/H20/H24. La simulazione locale non ha quel valore probatorio.
 - **Altri contratti.** Alla base storica le 18 righe C in TODO sono C10-06, C13-07, C15-04/06/07, C19-07/08, C20-04/08, C21-07, C23-02/05/07, C24-08/09, C25-03/05 e C26-07. Leggere ogni riga con il contratto completo. Prima di rimandare una prova operativa, implementare e verificare quanto possibile localmente. Non trascurare i contratti in corso o i casi che richiedono correzioni trasversali.
 - **Confini esterni.** Conservare i rinvii già deliberati, inclusi voce e documenti ove indicato nel registro. Gli strumenti dei Mondi restano futuri produttori. Qualificare gli adattatori con dati sintetici senza rivendicare la disponibilità dello strumento reale. Le azioni a pagamento, gli ambienti esterni, le prove distruttive e la validazione finale rinviata richiedono i rispettivi presupposti.
@@ -571,6 +573,19 @@ contracts = Counter(key for f in ai.glob("*.md") for key in
 assert contracts == Counter(q for q,(k,_,_) in by_id.items() if k in ("C","AC"))
 assert {q for q in by_id if q.startswith("V")} == {f"V{i:02}" for i in range(1,51)}
 assert set("ABCDEFGHI") <= by_id.keys()
+
+# Cross-check the remaining scope across all stages against its owning rows.
+postponed = {"AC09-09", "AC09-12", "AC09-29", "AC09-43", "AC09-44",
+             "PK112", "PK115", "C10-06", "AC10-17", "AC10-18", "AC10-19"}
+assert postponed <= by_id.keys()
+active_scope = sorted((key, str(n)) for key, (_, n, state) in by_id.items()
+                      if state not in {"VERIFIED", "BLOCKED"} and key not in postponed)
+review_rows = [r for r in rows("perimetro-applicabile", "riesame-trasversale")
+               if r[0] not in {"Tappa", "---"}]
+assert sorted((r[1], r[0]) for r in review_rows) == active_scope
+assert all(len(r) == 6 and all(r) and r[2] in {"Avanzato", "Riesaminato"}
+           and r[4] in {"Qualifica", "Prodotto", "Fornitore", "Esercizio"} for r in review_rows)
+print("Riesame", len(review_rows), Counter(r[2] for r in review_rows), Counter(r[4] for r in review_rows))
 
 # Match every open stage-five item once, including any subsequently reopened path.
 scope = text.split('<a id="residui-tappa-cinque"></a>', 1)[1].split('\n<a id="', 1)[0]

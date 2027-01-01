@@ -1068,7 +1068,7 @@ Il [controllo del gruppo](registro.md#stop-coorte) conserva lo stop per tutta la
 
 **Perimetro** — `platform/observability/, bootstrap/lifespan.py, I/contracts/{resource,evidence}.py, I/ports/{runtime_evidence,resource_control}.py, infra/uat/, compose, tooling/uat.sh`
 
-**C26-07.** Il [controllo per obbligo e finestra](../../../apps/backend/src/dante/modules/intelligence/application/gateway.py) precede il confronto dei profili di Home. [Prova di copertura temporale](registro.md#qualifica-integrata) con ora ripetuta. Distribuzione progressiva ancora aperta.
+**C26-07.** Il [controllo per obbligo e finestra](../../../apps/backend/src/dante/modules/intelligence/application/gateway.py) precede il confronto dei profili di Home. [Prova di copertura temporale](registro.md#qualifica-integrata) con ora ripetuta. Il [controllo del gruppo](../../../apps/backend/src/dante/modules/intelligence/application/rollout.py) conserva l’arresto di entrambi i profili anche se manca un rapporto valido. Il [riesame delle ripetizioni](registro.md#riesame-trasversale) lascia libero il comando di arresto durante il confronto. Distribuzione progressiva ancora aperta.
 
 Tracce e protezioni di piattaforma, limiti locali, lock e riserve. Nessun inventario unico delle risorse disponibili per incarico e controllo.
 
