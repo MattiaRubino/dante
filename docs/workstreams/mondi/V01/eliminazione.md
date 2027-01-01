@@ -4,7 +4,13 @@
 
 ## Decisione confermata
 
-Dopo la conferma il Mondo viene eliminato definitivamente. Nessun cestino, periodo di recupero o comando di ripristino. Annulla è disponibile prima della conferma. La decisione riguarda il Mondo. Il trattamento degli originali e degli impegni collegati resta da concordare.
+Dopo la conferma il Mondo viene eliminato definitivamente. Nessun cestino o recupero del Mondo. Si può annullare prima della conferma. Gli impegni passati restano nella Timeline. Per quelli futuri verificare tutti i Mondi collegati dopo la rimozione.
+
+- Se rimane almeno un altro Mondo, conservare l’impegno e scollegare solo il Mondo eliminato. Nessuna scelta di eliminazione su quell’impegno.
+- Se si perde l’ultimo legame, chiedere «Vuoi mantenere nella Timeline le attività e gli eventi futuri?» e mostrare quanti sono interessati. Con «Mantieni» scollegare, con «Elimina anche gli impegni» eliminare solo i futuri idonei. Nessun effetto distruttivo senza scelta e conferma. La provenienza va mostrata, anche per impegni associati dopo la creazione.
+- Se non ci sono futuri idonei, omettere la domanda. Confermare comunque la rimozione del Mondo. Le protezioni del dominio Temporal restano valide.
+
+Questa è la regola di prodotto per il momento in cui i legami saranno disponibili. I comandi V01 non acquistano il diritto di cancellare oggetti Temporal.
 
 ## Stato verificato nel repository
 
@@ -26,30 +32,31 @@ L'eventuale ricevuta minima serve a riconciliare il ritento dopo una risposta pe
 | Misura o registrazione mostrata in più Mondi | Rimuovere il legame al Mondo eliminato. Lasciare valido l'originale e aggiornare le altre viste | Verificare che non cambi il totale negli altri Mondi a parità di fatti |
 | Ultima vista di una serie personale | Conservare lo storico se ritrovabile e gestibile dalla scelta della fonte in un altro strumento | Decidere prima del primo produttore se offrire cancellazione separata e come recuperare il dato senza un nuovo pannello generale |
 | Contenuto scritto soltanto qui, ad esempio appunti o ricette | Dichiarare esplicitamente se è contenuto locale eliminabile o un originale indipendente | Nessun dato conservato ma irraggiungibile. Non dedurre la titolarità dal numero di viste |
-| Attività, eventi e obiettivi già esistenti, sessioni e risultati passati | Scollegare. Mantenere l'oggetto nativo, Life Area, storico e altri Mondi | Se il dettaglio storico dipende da una versione del programma, stabilire prima la prova minima dell'eseguito |
-| Impegni futuri generati dal Mondo | Interrompere nuove generazioni ed eliminare i futuri esclusivi non iniziati, con effetti espliciti nello stesso riepilogo | Un comando Temporal distinto governa la cancellazione. Escludere attività condivise, già registrate, in corso o con eccezioni da riesaminare |
+| Obiettivi indipendenti, impegni passati, sessioni e risultati | Scollegare. Mantenere oggetto nativo, Life Area, storico e altri Mondi | Stabilire la prova minima dell’eseguito se dipende da una versione del programma |
+| Attività ed eventi futuri | Applicare la scelta solo alla perdita dell’ultimo legame. Fermare le generazioni del Mondo rimosso | Temporal protegge esecuzioni, eccezioni e serie. Gli impegni mantenuti conservano la pianificazione nativa |
 | Promemoria e suggerimenti | Ritirare quelli appartenenti soltanto al Mondo. Conservare quelli degli impegni superstiti | Un lavoro già in coda deve rivalidare la destinazione prima di produrre effetti |
 
-Esempio. Cancellando Alimentazione, un evento Pranzo già esistente perde il collegamento. Le registrazioni dei pasti passati restano leggibili secondo la politica da confermare. Le cene future generate esclusivamente dal programma vengono eliminate. Una cena condivisa che dipende da una ricetta in via di rimozione richiede invece una soluzione prima della conferma. Nessuna copia automatica di tutto il programma.
+Cancellando Alimentazione, un pranzo futuro legato anche a Famiglia resta. Una cena esclusiva entra nel riepilogo della scelta sui futuri. Se quel pranzo dipende da una ricetta locale, verificare che rimanga leggibile prima di procedere. Quando verrà eliminato anche Famiglia, ricalcolare la situazione del pranzo in quel momento.
 
 ## Passato e futuro · direzione richiesta e casi da chiudere
 
-Conservare il passato ed eliminare il futuro è la direzione indicata per attività ed eventi. Proposta per gli strumenti, conservare i fatti registrati, fermare la produzione futura e rimuovere i piani ancora da eseguire. Resta da concordare se estendere la cancellazione agli elementi preesistenti o condivisi. Il solo collegamento non prova che l'impegno sia stato creato da quel Mondo.
+Per gli strumenti, la proposta è conservare i fatti registrati, fermare la produzione futura di piani esclusivi e offrire «Salva in Libreria» per contenuti scelti, per esempio una ricetta o una scheda di allenamento. Libreria è un nome di lavoro. Dichiarare se si salva una copia o un riferimento indipendente, verificare allegati e permessi e mostrare l’esito prima dell’eliminazione. Se il salvataggio richiesto fallisce, mantenere il contenuto e chiedere come procedere. Nessuna copia automatica del Mondo. L’ambito dello storico riutilizzabile rimane da validare per fonte.
 
 Usare un istante del server mostrato nel riepilogo. Per una voce con orario, verificare l'inizio effettivamente pianificato dopo spostamenti ed eccezioni. Per tutto il giorno usare la data civile nel fuso dell'occorrenza. Se un elemento ha cambiato classe fra anteprima e conferma, ricalcolare e chiedere una nuova conferma. Non dedurre il futuro dalla data di inserimento o dalla posizione nella serie.
 
 | Situazione al momento della conferma | Regola proposta |
 |---|---|
 | Terminata o passata, anche senza consuntivo | Conservare e scollegare. Nessuna registrazione inventata |
-| Ora di inizio successiva, nessuna esecuzione, prodotta esclusivamente dal Mondo | Eliminare con le sue notifiche dipendenti |
-| Già iniziata, inclusa la giornata corrente per tutto il giorno | Conservare l'occorrenza. Non interrompere una sessione. Fermare le successive idonee |
+| Ora di inizio successiva, nessuna esecuzione, ultimo Mondo collegato | Includere nella scelta fra mantenere ed eliminare. Eliminare gli avvisi dipendenti solo se viene rimosso anche l’impegno |
+| Già iniziata, inclusa la giornata corrente per tutto il giorno | Conservare l’occorrenza. Non interrompere una sessione. Valutare singolarmente le successive rispetto all’insieme selezionabile |
 | Registrazione reale presente anche se il calendario indica il futuro | Proteggere il fatto. Riesaminare il piano senza cancellare la registrazione |
-| Preesistente, condivisa, senza data o con appartenenza ambigua | Proposta prudente di solo scollegamento. Chiarire la scelta prima di autorizzare effetti distruttivi |
-| Serie con episodi passati e futuri | Proteggere il passato, eliminare solo gli episodi futuri idonei, arrestare generazione e rinnovo della parte esclusiva. Controllare le eccezioni in entrambi i versi |
+| Condivisa con almeno un altro Mondo | Mantenere e scollegare solo il Mondo eliminato |
+| Senza data o con appartenenza ambigua | Escludere dalla cancellazione dei futuri. Richiedere chiarimento in caso di dipendenze irrisolte |
+| Serie con episodi passati e futuri | Proteggere il passato. Se si sceglie di eliminare, limitare l’effetto ai futuri idonei e impedirne la rigenerazione. Controllare le eccezioni in entrambi i versi |
 
 Il corpo del riepilogo distingue cosa viene eliminato, cosa rimane e quali generazioni si fermano. Evitare una domanda separata per ogni evento. La conferma deve riferirsi all'impatto combinato. Un invio W06 privo del contratto Temporal qualificato non elimina attività o eventi.
 
-**Esempio di accettazione.** Una serie creata dal Mondo comprende 8 allenamenti passati, 1 in corso e 12 futuri esclusivi. Dopo conferma restano 9 allenamenti, la sessione continua, i 12 futuri scompaiono e il rinnovo non li rigenera. Un evento futuro personale associato in seguito è un caso distinto. Ripetere con evento tutto il giorno, cambio di fuso, attività spostata da domani a ieri e viceversa, nuova sessione concorrente e risposta persa.
+**Esempio di accettazione.** Su 8 allenamenti passati, 1 in corso, 12 futuri esclusivi e 2 futuri condivisi, «Mantieni» lascia 23 allenamenti. «Elimina anche gli impegni» ne lascia 11. La sessione continua in entrambi i casi. Verificare assenza di rigenerazione dei 12 eliminati, tutela delle due eccezioni condivise, perdita successiva dell’ultimo legame, impegno associato dopo la creazione, cambio di fuso, attività spostata da domani a ieri e viceversa, nuova sessione concorrente e risposta persa.
 
 ## Storico riutilizzabile · proposta
 

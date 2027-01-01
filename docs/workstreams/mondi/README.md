@@ -1,5 +1,7 @@
 # Dante · Mondi
 
+[V04.1 · Revisione visiva e funzionale delle 54 voci](V04/README.md) · [Prototipo](V04/Dante-Mondi-Strumenti.html) · [Atlante](V04/Dante-Mondi-Atlante.pdf) · [Matrice](V04/strumenti.csv)
+
 [V01 · Specifica della pagina Mondi e prototipo approvato](V01/README.md) · [Percorsi di verifica](V01/verifica.md)
 
 **Stato** — Progettazione per verticali. [Roadmap V00–V09](ROADMAP.md) · [V00 · Architettura comune](V00/README.md) · [Prima dimostrazione prevista](V00/03-primo-percorso.md) · [Decisioni aperte](V00/07-decisioni.md)
