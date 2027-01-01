@@ -1752,3 +1752,19 @@ def test_cohort_stop_survives_late_reports_expiry_and_concurrent_selection(
             successor = replace(frame, position=3, validity=validity)
             assert fresh.publish(trial, successor) is Progress.STOP
         assert not select(fresh)
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [b'{"scope":"one","scope":"all"}', b'{"a":{"scope":"all","scope":"one"}}'],
+)
+def test_duplicate_scope_within_one_object_is_rejected_before_interpretation(raw: bytes) -> None:
+    from dante.modules.intelligence.contracts.bounded_json import decode
+
+    with pytest.raises(ValueError, match=r"^duplicate$") as rejected:
+        decode(raw)
+    assert rejected.value.args == ("duplicate",)
+    assert decode(b'{"left":{"scope":1},"right":{"scope":2}}') == {
+        "left": {"scope": 1},
+        "right": {"scope": 2},
+    }

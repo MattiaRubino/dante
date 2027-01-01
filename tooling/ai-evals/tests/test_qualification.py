@@ -851,7 +851,7 @@ def test_conditional_assertions_require_the_exact_branch_and_common_obligations(
 def test_catalog_batch_reuses_only_identical_parameters_and_requires_every_observer() -> None:
     import execution_index as ix
 
-    groups = ix.inventories(tuple(f"AC{n}" for n in range(11, 18)))
+    groups = ix.inventories(tuple(f"AC{n}" for n in range(11, 20)))
     for prefix, witnesses in groups.items():
         assert {w.link.scenario for w in witnesses} == {f"{prefix}-{n:02}" for n in range(1, 21)}
         assert all(w.link.path.startswith(ix.GROUPS["backend"]) for w in witnesses)
@@ -889,3 +889,32 @@ def test_catalog_batch_reuses_only_identical_parameters_and_requires_every_obser
     assert not any(r["complete"] for r in probe.reports(1).values())
     probe.phases["unique"].pop()
     assert not any(r["complete"] for r in probe.reports(0).values())
+
+
+def test_offline_selection_is_exact_and_cannot_enable_paid_probes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import execution_index as ix
+
+    data = json.loads(ix.MANIFESTS["AC18"].read_bytes())
+    ((target, labels),) = data["selectors"].items()
+    selected: dict[str, tuple[str, ...]] = {}
+    ix.declarations("AC18", selectors=selected)
+    assert selected == {target: tuple(labels)}
+    out = tmp_path / "selection.json"
+    monkeypatch.setitem(ix.MANIFESTS, "AC18", out)
+    invalid_cases: tuple[dict[str, object], ...] = (
+        {},
+        {target: []},
+        {target: labels[:-1]},
+        {target: sorted([*labels, labels[0]])},
+        {target: sorted([*labels, "other"])},
+        {target: ["live-test"]},
+        {target: ["x]"]},
+        {target: [False]},
+        {target + "_other": labels},
+    )
+    for invalid in invalid_cases:
+        out.write_text(json.dumps({**data, "selectors": invalid}), encoding="utf-8")
+        with pytest.raises(ValueError, match="selector"):
+            ix.declarations("AC18")

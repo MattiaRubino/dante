@@ -2793,8 +2793,7 @@ async def test_structured_delivery(
                 assert response.status_code == 200
                 receipt = ChatReceipt.model_validate(response.json())
                 assert receipt.state == expected_state
-                assert not receipt.timeline_changed
-            assert len(packets) == 1
+            assert (len(packets), receipt.timeline_changed) == (1, False)
             assert await profile(other) == before
             check_diagnostics(metered=True)
             assert signals == [
@@ -2948,8 +2947,7 @@ async def test_structured_delivery(
                     assert row.charge == 0
                     assert days == [await personal_day(db, scene.ctx, d) for d in (DAY, NEXT)]
                     assert not await db.scalar(select(PlanMoveReceiptRow))
-                assert not attempts
-                assert not packets
+                assert (len(attempts), len(packets)) == (0, 0)
                 assert after == before
                 return
             assert len(packets) == 1
@@ -3134,8 +3132,7 @@ async def test_structured_delivery(
                 assert [f.minutes for e in after.entries for f in e.fields] == [25]
             else:
                 assert after == before
-                assert not row.timeline_action
-                assert not row.availability_receipt
+                assert (row.timeline_action, row.availability_receipt) == (None, None)
                 assert rolled_back == (case == "rollback")
         if choice and case != "lost-choice":
             # Same decision from the native owner, without another model invocation.
@@ -3761,7 +3758,8 @@ async def test_series_and_checkpoints_roll_back_with_home_receipt(
 
     with pytest.raises(RuntimeError, match="abort Home"):
         await abort_before_commit()
-    assert inventory() == before
+    after_abort = inventory()
+    assert after_abort == before
     async with scene.factory.begin() as db:
         with pytest.raises(ProblemError, match="conflict"):
             await replay_committed(db, ctx, confirm, 3600)

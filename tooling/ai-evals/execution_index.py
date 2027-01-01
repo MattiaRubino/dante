@@ -30,6 +30,8 @@ MANIFESTS = {
     "AC15": Path(__file__).with_name("ac15_assertions.json"),
     "AC16": Path(__file__).with_name("ac16_assertions.json"),
     "AC17": Path(__file__).with_name("ac17_assertions.json"),
+    "AC18": Path(__file__).with_name("ac18_assertions.json"),
+    "AC19": Path(__file__).with_name("ac19_assertions.json"),
     "AC21": Path(__file__).with_name("ac21_assertions.json"),
     "AC22": Path(__file__).with_name("ac22_assertions.json"),
     "AC23": Path(__file__).with_name("ac23_assertions.json"),
@@ -82,10 +84,36 @@ class Witness:
     owner: str
 
 
-def declarations(prefix: str = "AC25") -> tuple[Link, ...]:
+def declarations(
+    prefix: str = "AC25", *, selectors: dict[str, tuple[str, ...]] | None = None
+) -> tuple[Link, ...]:
     if prefix not in MANIFESTS:
         raise ValueError("unknown catalog")
     rows = json.loads(MANIFESTS[prefix].read_bytes(), object_pairs_hook=unique_object)
+    selected: dict[str, tuple[str, ...]] = {}
+    if isinstance(rows, dict):
+        if (
+            set(rows) != {"links", "selectors"}
+            or not isinstance(rows["selectors"], dict)
+            or not rows["selectors"]
+        ):
+            raise ValueError("invalid selectors")
+        for target, labels in rows["selectors"].items():
+            if (
+                not target.startswith(GROUPS["backend"])
+                or not isinstance(labels, list)
+                or not labels
+                or any(
+                    not isinstance(s, str)
+                    or not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", s)
+                    or s.startswith("live-")
+                    for s in labels
+                )
+                or sorted(set(labels)) != labels
+            ):
+                raise ValueError("invalid selector labels")
+            selected[target] = tuple(labels)
+        rows = rows["links"]
     if not isinstance(rows, list) or any(
         not isinstance(row, dict) or not isinstance(row.get("parameters"), list) for row in rows
     ):
@@ -96,7 +124,18 @@ def declarations(prefix: str = "AC25") -> tuple[Link, ...]:
             if not isinstance(row["applies_to"], list):
                 raise ValueError("invalid applicability")
             row["applies_to"] = tuple(row["applies_to"])
-    return tuple(Link(**r) for r in rows)
+    links = tuple(Link(**r) for r in rows)
+    # A reviewed subset pins the same concrete node IDs as the collected run.
+    # Never pass free-form expressions, paid probes or unbound targets to pytest.
+    parameters = {link.target: link.parameters for link in links}
+    for target, labels in selected.items():
+        node = target.removeprefix("apps/backend/")
+        pins = tuple(sorted(fingerprint(f"{node}[{label}]") for label in labels))
+        if parameters.get(target) != pins:
+            raise ValueError("selector differs from pinned parameters")
+    if selectors is not None:
+        selectors.update(selected)
+    return links
 
 
 Function = ast.FunctionDef | ast.AsyncFunctionDef
@@ -253,14 +292,16 @@ def inventory(prefix: str = "AC25") -> tuple[Witness, ...]:
     return inventories((prefix,))[prefix]
 
 
-def inventories(prefixes: tuple[str, ...]) -> dict[str, tuple[Witness, ...]]:
+def inventories(
+    prefixes: tuple[str, ...], *, selectors: dict[str, tuple[str, ...]] | None = None
+) -> dict[str, tuple[Witness, ...]]:
     """Resolve the union once, with complete requirement and parameter sets per catalog."""
     if not prefixes or len(set(prefixes)) != len(prefixes):
         raise ValueError("expected distinct catalogs")
     cases = analyse(*load_sources())
     batch: list[Link] = []
     for prefix in prefixes:
-        links = declarations(prefix)
+        links = declarations(prefix, selectors=selectors)
         expected = {
             (c.identity, k)
             for c in cases.values()
@@ -485,7 +526,8 @@ def main() -> int:
     args = parser.parse_args()
     before = revision()
     prefixes = tuple(args.catalog or ["AC25"])
-    batches = inventories(prefixes)
+    selectors: dict[str, tuple[str, ...]] = {}
+    batches = inventories(prefixes, selectors=selectors)
     if args.group == "review":
         if len(prefixes) != 1:
             parser.error("review one catalog at a time")
@@ -508,7 +550,13 @@ def main() -> int:
     )
     if {w.link.catalog for w in selected} != set(prefixes):
         parser.error("every catalog must have tests in the selected group")
-    targets = sorted({str(PROJECT / w.link.path) + "::" + w.link.function for w in selected})
+    targets = sorted(
+        {
+            str(PROJECT / target) + (f"[{label}]" if label else "")
+            for target in {w.link.target for w in selected}
+            for label in selectors.get(target, ("",))
+        }
+    )
     if args.group == "observability":
         # The platform suite imports tooling.observability from the repository root.
         sys.path.insert(0, str(PROJECT))

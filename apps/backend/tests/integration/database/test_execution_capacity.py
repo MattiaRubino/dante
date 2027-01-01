@@ -116,9 +116,11 @@ async def test_cutover_requires_both_physical_stop_and_valid_concurrent_index(
         await disconnect()
         assert admin.execute(drain).statusmessage == "DO"
         if not repair_first:
-            assert admin.execute(check).fetchone() == (False,)
+            still_invalid = admin.execute(check).fetchone()
+            assert still_invalid == (False,)
             repair()
-        assert admin.execute(drain).statusmessage == "DO"
+        final_drain = admin.execute(drain)
+        assert final_drain.statusmessage == "DO"
 
 
 async def test_last_slot_serializes_independent_engines_and_requires_physical_ack(

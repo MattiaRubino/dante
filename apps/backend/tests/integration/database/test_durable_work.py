@@ -575,9 +575,9 @@ async def test_copy_before_revocation_and_publication_cannot_restore_an_old_work
             await finish(s.factory, PublicationAccess(s, original.watch), original, s.window(), s)
             == "PUBLISHED"
         )
-        from dante.modules.watches.panel import Panel
-
-        panel = Panel(s.factory, Exposure(s, original.watch), s.ctx, 3600)
+        # Share the plan fixture's session horizon across both simulated clocks.
+        # Only the original mandate grants visibility of its notification.
+        panel = replace(monitored.panel, policy=Exposure(s, original.watch))
         await budget.settle_attempt(panel, selected, None)
         later = budget.entry(owner, "PANEL", uuid7(), topic, uuid7(), "LATER", s.at, limit)
         later.resume_at = s.at + MIN

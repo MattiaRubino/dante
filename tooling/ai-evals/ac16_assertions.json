@@ -1118,7 +1118,7 @@
     "observer": "Stale copy and known receipts",
     "path": "apps/backend/tests/integration/database/test_durable_work.py",
     "function": "test_copy_before_revocation_and_publication_cannot_restore_an_old_worker",
-    "function_sha256": "35476814028a69292185378db4d6ad0800cd87b4948fccbbf853f356765e336b",
+    "function_sha256": "fabd23f5bfa7f187a8addbba73712f5e8d23f4afb0ebd16a461c9c5c9160031d",
     "expression": "await isolate_restored(db, s.fence.history) == 1",
     "variants": 1,
     "parameters": [
@@ -1132,7 +1132,7 @@
     "observer": "Stale copy and known receipts",
     "path": "apps/backend/tests/integration/database/test_durable_work.py",
     "function": "test_copy_before_revocation_and_publication_cannot_restore_an_old_worker",
-    "function_sha256": "35476814028a69292185378db4d6ad0800cd87b4948fccbbf853f356765e336b",
+    "function_sha256": "fabd23f5bfa7f187a8addbba73712f5e8d23f4afb0ebd16a461c9c5c9160031d",
     "expression": "stale.digest != head.digest",
     "variants": 1,
     "parameters": [
@@ -1146,7 +1146,7 @@
     "observer": "Stale copy and known receipts",
     "path": "apps/backend/tests/integration/database/test_durable_work.py",
     "function": "test_copy_before_revocation_and_publication_cannot_restore_an_old_worker",
-    "function_sha256": "35476814028a69292185378db4d6ad0800cd87b4948fccbbf853f356765e336b",
+    "function_sha256": "fabd23f5bfa7f187a8addbba73712f5e8d23f4afb0ebd16a461c9c5c9160031d",
     "expression": "report.withdrawn == (other.watch,)",
     "variants": 1,
     "parameters": [
@@ -1160,7 +1160,7 @@
     "observer": "Stale copy and known receipts",
     "path": "apps/backend/tests/integration/database/test_durable_work.py",
     "function": "test_copy_before_revocation_and_publication_cannot_restore_an_old_worker",
-    "function_sha256": "35476814028a69292185378db4d6ad0800cd87b4948fccbbf853f356765e336b",
+    "function_sha256": "fabd23f5bfa7f187a8addbba73712f5e8d23f4afb0ebd16a461c9c5c9160031d",
     "expression": "report.published == ((original.watch, item.card.ref, opened),)",
     "variants": 1,
     "parameters": [
@@ -1174,7 +1174,7 @@
     "observer": "Stale copy and known receipts",
     "path": "apps/backend/tests/integration/database/test_durable_work.py",
     "function": "test_copy_before_revocation_and_publication_cannot_restore_an_old_worker",
-    "function_sha256": "35476814028a69292185378db4d6ad0800cd87b4948fccbbf853f356765e336b",
+    "function_sha256": "fabd23f5bfa7f187a8addbba73712f5e8d23f4afb0ebd16a461c9c5c9160031d",
     "expression": "not report.unresolved",
     "variants": 1,
     "parameters": [
