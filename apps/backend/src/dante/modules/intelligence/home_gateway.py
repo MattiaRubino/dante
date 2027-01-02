@@ -83,7 +83,7 @@ def catalogue() -> tuple[Manifest, ...]:
                 INSTRUCTIONS,
                 LIMITS.input_bytes,
                 LIMITS.context_tokens,
-                "safe-answer-v1",
+                home.DIALOGUE_VALIDATOR,
                 "text-only-v1",
                 "utf8-envelope-v1",
                 "branch-v2",
@@ -581,6 +581,12 @@ _HISTORICAL = {
 
 
 _PREVIOUS_INTERPRETERS = {
+    "38d63cdfdb7ae7a5ba873ca7c9c6857315d82a6011b5415d1bbfe69685517895": "home-interpret-single_move_interpretation_v1-it-9",
+    "29b3f7de70ff795602b0cb3cc1909b7ad01fc547d1405a76d18056ab608710a3": "home-interpret-single_move_interpretation_v1-en-9",
+    "c40af239c6870e49107a8ed49aea680d6b052e9ba25903acb768a2ed5b74d46d": "home-interpret-memory_claim_v1-it-10",
+    "ac2ab4b9d6315b934077a9f7cea022978eb196cd84966d303760c1c7c1941590": "home-interpret-memory_claim_v1-en-10",
+    "ff45c12a5891e864e89c22b0d9348cf217397d32779355c458669660cfe1ba6a": "home-interpret-calendar_title_v1-it-2",
+    "5a98fe69410e5cb826fdce7b87f4a032d6703799af75b68b44c245e6f79bbe1e": "home-interpret-calendar_title_v1-en-2",
     "ecd78660698a5c3270631bae212d33f2f125e5135660a6a8dc300abf2696ce19": "home-interpret-availability_watch_v1-it-11",
     "ba503667f832ddbcfeffeec21f34e54b4cf406bec931fb8daeaec6b789f6aae4": "home-interpret-availability_watch_v1-en-11",
     "6c111cd7bb5a27c2a2dcb1162eca4c30e1c8650de4493be3af74bee068a11d2f": "home-interpret-availability_watch_v1-en-10",
@@ -638,6 +644,11 @@ _PREVIOUS_INTERPRETERS = {
     "bc79d69e319c2152dd6bdc6e43c9bdb4328ebda5647960fd57187b2b5e1b29cc": "home-interpret-memory_claim_v1-it-1",
     "2ccdde330ebf5f9dc8341dcbf656f84a4acc684b9486d42aa0198c1d3e61475f": "home-interpret-memory_claim_v1-en-1",
 }
+_V9 = {
+    "ed4b00c8507880545f3ed54558b6537ae722b4800b45274f36dc9bd75a9e8649": "gpt-6-luna",
+    "baf01d88146a257098865b4bd739e31993e2125ce76524e4a23ad2e1e7b47a03": "gpt-6.1-terra",
+    "054ac253146aebaa763dd7451e09fe305c6612117c4b4c84af6828c22051b4d2": "gpt-6.2-sol",
+}
 _V8 = {
     "34ae7bc5f1b403d4dfb4f8e0a5487b1ba253469d661c1c90933b092643c165b6": "gpt-6-luna",
     "1638db744e84ac7ae53bdf17f1caa52d1ab20bacdca612422f9d33910621008f": "gpt-6.1-terra",
@@ -675,7 +686,7 @@ def _billing_profiles() -> dict[tuple[str, str, str, str], BillingProfile]:
             RouteConfigIdentity(revision, digest), rate, ceiling
         )
 
-    for version, routes in ((5, _HISTORICAL), (6, _V6), (7, _V7), (8, _V8)):
+    for version, routes in ((5, _HISTORICAL), (6, _V6), (7, _V7), (8, _V8), (9, _V9)):
         for digest, model in routes.items():
             retired(
                 f"home-bilingual-{version}",

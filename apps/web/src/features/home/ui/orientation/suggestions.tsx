@@ -176,10 +176,17 @@ function Feed({
         await client.invalidateQueries({ queryKey: key });
     },
   });
-  const cards = query.isError ? [] : (query.data?.cards ?? []);
+  const [cutoff, setCutoff] = useState(() => Date.now());
+  const cards = query.isError
+    ? []
+    : (query.data?.cards ?? []).filter(
+        (item) => Date.parse(item.deadline) > cutoff,
+      );
   const count = cards.length;
   const index = position % Math.max(1, count);
   const card = cards[index];
+  const revision = card && JSON.stringify([card.ref, card.version]);
+  if (opened !== undefined && opened !== revision) setOpened(undefined);
   const running =
     info &&
     count > 1 &&
@@ -187,24 +194,47 @@ function Feed({
     !hover &&
     !focused &&
     !opened &&
-    !query.isFetching &&
     !command.isPending;
   const refetch = query.refetch;
   useEffect(() => {
-    if (!running) return;
+    if (!running || !card) return;
+    let cancelled = false;
+    let waiting = false;
     const id = window.setInterval(() => {
-      void refetch().then((result) => {
-        if (result.isSuccess) setPosition((p) => (p + 1) % count);
+      if (waiting) return;
+      waiting = true;
+      void refetch({ cancelRefetch: false }).then((result) => {
+        waiting = false;
+        if (cancelled || !result.isSuccess) return;
+        const fresh = result.data.cards;
+        const current = fresh.findIndex(
+          (item) => item.ref === card.ref && item.version === card.version,
+        );
+        if (current >= 0 && fresh.length > 1)
+          setPosition((current + 1) % fresh.length);
       });
     }, seconds * 1000);
-    return () => window.clearInterval(id);
-  }, [count, running, seconds, refetch]);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [card, running, seconds, refetch]);
   const deadline = Math.min(...cards.map((c) => Date.parse(c.deadline)));
   useEffect(() => {
     if (!Number.isFinite(deadline)) return;
-    const id = window.setTimeout(
-      () => void refetch(),
-      Math.max(0, Math.min(2147483647, deadline - Date.now() + 1)),
+    let id: number;
+    const schedule = () => {
+      const remaining = deadline - Date.now();
+      if (remaining > 0) {
+        id = window.setTimeout(schedule, Math.min(2147483647, remaining));
+        return;
+      }
+      setCutoff(Date.now());
+      void refetch();
+    };
+    id = window.setTimeout(
+      schedule,
+      Math.max(0, Math.min(2147483647, deadline - Date.now())),
     );
     return () => window.clearTimeout(id);
   }, [deadline, refetch]);
@@ -214,7 +244,7 @@ function Feed({
         {l.retry}
       </button>
     );
-  if (query.isPending || (query.isFetching && !opened && !focused))
+  if (query.isPending || (query.isFetching && !card))
     return <p role="status">{l.loading}</p>;
   if (!card) return <p>{info ? l.emptyIdeas : l.emptyPlans}</p>;
   const page = query.data;
@@ -262,9 +292,10 @@ function Feed({
           void refetch().then((refreshed) => {
             if (
               refreshed.isSuccess &&
+              refreshed.data.cards[index]?.ref === card.ref &&
               refreshed.data.cards[index]?.version === card.version
             )
-              setOpened(card.version);
+              setOpened(revision);
           });
         }}
       >
@@ -305,7 +336,7 @@ function Feed({
           </button>
         </div>
       )}
-      {opened === card.version && (
+      {opened === revision && (
         <Details
           card={card}
           close={() => setOpened(undefined)}

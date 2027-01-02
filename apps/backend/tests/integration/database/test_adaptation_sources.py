@@ -5483,9 +5483,16 @@ async def test_live_inventory_rights_checked_before_rereading_recordings(
         assert await recheck(db, s.ctx, initial, grant) is not None
 
 
+@pytest.mark.parametrize(
+    "utterance",
+    [
+        "Ho letto 20 pagine per Lettura del 2026-01-07. A quanto sono arrivata?",
+        "2026-01-07 per Lettura ho letto 20 pagine, quante pagine ho letto in totale?",
+    ],
+)
 @pytest.mark.parametrize("kind", ["event", "occurrence"])
 async def test_named_day_total_reading_in_home_requires_a_single_measured_objective(
-    scene: Scenario, kind: Literal["event", "occurrence"]
+    scene: Scenario, kind: Literal["event", "occurrence"], utterance: str
 ) -> None:
     from dante.modules.chat.series_windows import rule
     from dante.modules.intelligence.application.change_intent import Change
@@ -5543,7 +5550,7 @@ async def test_named_day_total_reading_in_home_requires_a_single_measured_object
                 ChatSend(
                     id=key,
                     request=uuid7(),
-                    question="Ho letto 20 pagine per Lettura del 2026-01-07. A quanto sono arrivata?",
+                    question=utterance,
                 ),
                 3600,
                 identity=s.ctx,

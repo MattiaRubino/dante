@@ -47,7 +47,7 @@ from dante.platform.observability.phases import observe as phase_signal
 from . import clarification
 from .context import Branch, acquisition, fingerprint
 from .contracts import ChatSend, problem
-from .protected_content import excluded, excluded_context, signals
+from .protected_content import excluded, excluded_context, input_risk, signals
 from .retrieval import BranchCut
 
 
@@ -250,7 +250,7 @@ def prepare(
         raise problem("conflict")
     if extracting and (records or q.quote or q.source or q.excerpt):
         raise problem("conflict")
-    if excluded(q.question) or excluded(q.excerpt):
+    if input_risk(q.question, q.excerpt).blocked:
         raise problem("protected_content", 422)
     if not extracting:
         native = coverage(q.question, q.language, quoted=bool(q.quote))

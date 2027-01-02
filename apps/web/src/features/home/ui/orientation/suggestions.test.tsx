@@ -194,3 +194,61 @@ it.each(['account_ref', 'auth_session_ref', 'reconnect'] as const)(
     expect(screen.getByText('Fotografia')).toBeTruthy();
   },
 );
+
+it('resumes rotation after a refreshed page retires the open revision', async () => {
+  Object.defineProperties(dialogPrototype, {
+    showModal: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = true;
+      },
+    },
+    close: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = false;
+      },
+    },
+  });
+  const first = cards[0]!;
+  visible = [
+    { ...first, deadline: new Date(Date.now() + 2000).toISOString() },
+    cards[1]!,
+  ];
+  await mount();
+  fireEvent.click(screen.getByText('Concerto'));
+  await advance(20);
+  expect(screen.getByRole('dialog', { hidden: true })).toBeTruthy();
+  visible = [{ ...first, version: crypto.randomUUID() }, cards[1]!];
+  await advance(2100);
+  expect(screen.queryByRole('dialog', { hidden: true })).toBeNull();
+  await advance(10100);
+  expect(screen.getByText('Fotografia')).toBeTruthy();
+});
+
+it('does not advance an old timer after reading starts during a slow refresh', async () => {
+  await mount();
+  let resolve!: (value: Response) => void;
+  vi.mocked(fetch).mockReturnValueOnce(
+    new Promise<Response>((done) => {
+      resolve = done;
+    }),
+  );
+  await advance(10000);
+  const title = screen.getByText('Concerto');
+  fireEvent.mouseEnter(title);
+  resolve(
+    Response.json({
+      available: ['discovery'],
+      origins: ['discovery'],
+      version: null,
+      policy_ref: null,
+      cards,
+    }),
+  );
+  await advance(20);
+  expect(screen.getByText('Concerto')).toBeTruthy();
+  fireEvent.mouseLeave(title);
+  await advance(10100);
+  expect(screen.getByText('Fotografia')).toBeTruthy();
+});

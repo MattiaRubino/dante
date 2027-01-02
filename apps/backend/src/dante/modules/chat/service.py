@@ -234,6 +234,27 @@ async def _agenda_preview(
     return result
 
 
+async def _has_reason_basis(db: AsyncSession, chat: UUID, parent: UUID, question: str) -> bool:
+    preference = preference_reason.requested(question)
+    habit = personal.reason_requested(question)
+    if not (preference or habit or series_reason.requested(question)):
+        return False
+    state = await db.scalar(
+        select(Turn.presentation_state).where(
+            Turn.chat_ref == chat,
+            Turn.turn_ref == parent,
+            Turn.status == "completed",
+            Turn.model == "boundary",
+        )
+    )
+    display = presentation.stored(state)
+    return bool(
+        display.slot_proof
+        or (display.preference_proof and preference)
+        or (display.habit_basis and habit)
+    )
+
+
 @overload
 async def admit(
     db: AsyncSession,
@@ -628,29 +649,11 @@ async def admit(
         and q.parent
         and q.parent == q.head
         and not (q.source or q.excerpt or q.quote or q.presentation_ref)
-        and (
-            series_reason.requested(q.question)
-            or preference_reason.requested(q.question)
-            or personal.reason_requested(q.question)
-        )
+        and await _has_reason_basis(db, existing.chat_ref, q.parent, q.question)
     ):
-        state = await db.scalar(
-            select(Turn.presentation_state).where(
-                Turn.chat_ref == existing.chat_ref,
-                Turn.turn_ref == q.parent,
-                Turn.status == "completed",
-                Turn.model == "boundary",
-            )
-        )
-        previous_display = presentation.stored(state)
-        if (
-            previous_display.slot_proof
-            or (previous_display.preference_proof and preference_reason.requested(q.question))
-            or (previous_display.habit_basis and personal.reason_requested(q.question))
-        ):
-            # Keep even a stale or withdrawn explanation out of dialogue and extraction.
-            route = "slot_reason"
-            reason_for = q.parent
+        # Keep even a stale or withdrawn explanation out of dialogue and extraction.
+        route = "slot_reason"
+        reason_for = q.parent
     if (
         view
         and intake
@@ -793,16 +796,17 @@ async def admit(
         and not personal_request
         and not exclude_from_memory
     ):
-        total = quantity_reports.total_request(intake, day)
+        quantity = quantity_reports.classify(intake, day)
+        total = quantity.total
         if total:
             route = "objective_total"
-        elif quantity_reports.addressed(intake):
+        elif quantity.addressed:
             route = "clarify"
         elif (
             existing
             and q.parent
             and existing.head_ref == q.parent
-            and (quantity_reports.possible_reply(q.question) or quantity_reports.continuing(intake))
+            and (quantity_reports.possible_reply(q.question) or quantity.continuing)
         ):
             raw_quantity = await db.scalar(
                 select(Turn.presentation_state).where(
@@ -817,7 +821,7 @@ async def admit(
             prior_quantity = binding.quantity_basis
             if prior_quantity:
                 route = "objective_reply"
-            elif binding.quantity_reply and quantity_reports.continuing(intake):
+            elif binding.quantity_reply and quantity.continuing:
                 route = "objective_total"
     operation = route in {"simulate", "propose", "plan_clarification"}
     limited = route in {"availability", "move", "clarify", "monthly_clarify"}

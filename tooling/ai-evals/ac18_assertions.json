@@ -371,7 +371,7 @@
       "observer": "Protected clause exceeds capacity",
       "path": "apps/backend/tests/integration/database/test_chat_memory_delivery.py",
       "function": "test_structured_delivery",
-      "function_sha256": "3f03e20c20f60fad326d90f02699f30e1b9cd9139b6d6e8b1d3b772c85ce87c9",
+      "function_sha256": "bb3c30929456a26a6b3bf1b20820e1cbc405418d0c19fc9893c592e5d67ece74",
       "expression": "measured(query) > ceiling",
       "variants": 20,
       "parameters": [
@@ -407,7 +407,7 @@
       "observer": "Protected clause exceeds capacity",
       "path": "apps/backend/tests/integration/database/test_chat_memory_delivery.py",
       "function": "test_structured_delivery",
-      "function_sha256": "3f03e20c20f60fad326d90f02699f30e1b9cd9139b6d6e8b1d3b772c85ce87c9",
+      "function_sha256": "bb3c30929456a26a6b3bf1b20820e1cbc405418d0c19fc9893c592e5d67ece74",
       "expression": "(len(attempts), len(packets)) == (0, 0)",
       "variants": 20,
       "parameters": [
@@ -774,7 +774,7 @@
       "observer": "Valid JSON invalid scope",
       "path": "apps/backend/tests/integration/database/test_chat_memory_delivery.py",
       "function": "test_structured_delivery",
-      "function_sha256": "3f03e20c20f60fad326d90f02699f30e1b9cd9139b6d6e8b1d3b772c85ce87c9",
+      "function_sha256": "bb3c30929456a26a6b3bf1b20820e1cbc405418d0c19fc9893c592e5d67ece74",
       "expression": "signals == [Signal.P2_STALE if blocked or changed_subject else expected.get(case, Signal.P2_MATCH)]",
       "variants": 20,
       "parameters": [
@@ -810,7 +810,7 @@
       "observer": "Valid JSON invalid scope",
       "path": "apps/backend/tests/integration/database/test_chat_memory_delivery.py",
       "function": "test_structured_delivery",
-      "function_sha256": "3f03e20c20f60fad326d90f02699f30e1b9cd9139b6d6e8b1d3b772c85ce87c9",
+      "function_sha256": "bb3c30929456a26a6b3bf1b20820e1cbc405418d0c19fc9893c592e5d67ece74",
       "expression": "attempt.outcome == 'completed'",
       "variants": 20,
       "parameters": [
@@ -846,7 +846,7 @@
       "observer": "Valid JSON invalid scope",
       "path": "apps/backend/tests/integration/database/test_chat_memory_delivery.py",
       "function": "test_structured_delivery",
-      "function_sha256": "3f03e20c20f60fad326d90f02699f30e1b9cd9139b6d6e8b1d3b772c85ce87c9",
+      "function_sha256": "bb3c30929456a26a6b3bf1b20820e1cbc405418d0c19fc9893c592e5d67ece74",
       "expression": "not await move_receipt.cards(db, scene.ctx, 3600)",
       "variants": 20,
       "parameters": [
@@ -882,7 +882,7 @@
       "observer": "Valid JSON invalid scope",
       "path": "apps/backend/tests/integration/database/test_chat_memory_delivery.py",
       "function": "test_structured_delivery",
-      "function_sha256": "3f03e20c20f60fad326d90f02699f30e1b9cd9139b6d6e8b1d3b772c85ce87c9",
+      "function_sha256": "bb3c30929456a26a6b3bf1b20820e1cbc405418d0c19fc9893c592e5d67ece74",
       "expression": "(row.timeline_action, row.availability_receipt) == (None, None)",
       "variants": 20,
       "parameters": [
@@ -1121,7 +1121,7 @@
       "observer": "No second inference after failed terminal",
       "path": "apps/backend/tests/integration/database/test_chat_memory_delivery.py",
       "function": "test_structured_delivery",
-      "function_sha256": "3f03e20c20f60fad326d90f02699f30e1b9cd9139b6d6e8b1d3b772c85ce87c9",
+      "function_sha256": "bb3c30929456a26a6b3bf1b20820e1cbc405418d0c19fc9893c592e5d67ece74",
       "expression": "receipt.state == expected_state",
       "variants": 20,
       "parameters": [
@@ -1174,7 +1174,7 @@
       "observer": "No second inference after failed terminal",
       "path": "apps/backend/tests/integration/database/test_chat_memory_delivery.py",
       "function": "test_structured_delivery",
-      "function_sha256": "3f03e20c20f60fad326d90f02699f30e1b9cd9139b6d6e8b1d3b772c85ce87c9",
+      "function_sha256": "bb3c30929456a26a6b3bf1b20820e1cbc405418d0c19fc9893c592e5d67ece74",
       "expression": "(len(packets), receipt.timeline_changed) == (1, False)",
       "variants": 20,
       "parameters": [
@@ -1227,7 +1227,7 @@
       "observer": "No second inference after failed terminal",
       "path": "apps/backend/tests/integration/database/test_chat_memory_delivery.py",
       "function": "test_structured_delivery",
-      "function_sha256": "3f03e20c20f60fad326d90f02699f30e1b9cd9139b6d6e8b1d3b772c85ce87c9",
+      "function_sha256": "bb3c30929456a26a6b3bf1b20820e1cbc405418d0c19fc9893c592e5d67ece74",
       "expression": "signals == [{'unknown': Signal.P2_UNAVAILABLE, 'invalid': Signal.P2_MALFORMED, 'incomplete': Signal.P2_INCOMPLETE, 'refused': Signal.P2_REFUSED, 'completed': Signal.P2_INVALID}[expected_outcome]]",
       "variants": 20,
       "parameters": [
@@ -1280,7 +1280,7 @@
       "observer": "No second inference after failed terminal",
       "path": "apps/backend/tests/integration/database/test_chat_memory_delivery.py",
       "function": "test_structured_delivery",
-      "function_sha256": "3f03e20c20f60fad326d90f02699f30e1b9cd9139b6d6e8b1d3b772c85ce87c9",
+      "function_sha256": "bb3c30929456a26a6b3bf1b20820e1cbc405418d0c19fc9893c592e5d67ece74",
       "expression": "'private marker' not in (row.answer or '')",
       "variants": 20,
       "parameters": [
@@ -1333,7 +1333,7 @@
       "observer": "No second inference after failed terminal",
       "path": "apps/backend/tests/integration/database/test_chat_memory_delivery.py",
       "function": "test_structured_delivery",
-      "function_sha256": "3f03e20c20f60fad326d90f02699f30e1b9cd9139b6d6e8b1d3b772c85ce87c9",
+      "function_sha256": "bb3c30929456a26a6b3bf1b20820e1cbc405418d0c19fc9893c592e5d67ece74",
       "expression": "'segments' not in (row.answer or '')",
       "variants": 20,
       "parameters": [
@@ -1386,7 +1386,7 @@
       "observer": "No second inference after failed terminal",
       "path": "apps/backend/tests/integration/database/test_chat_memory_delivery.py",
       "function": "test_structured_delivery",
-      "function_sha256": "3f03e20c20f60fad326d90f02699f30e1b9cd9139b6d6e8b1d3b772c85ce87c9",
+      "function_sha256": "bb3c30929456a26a6b3bf1b20820e1cbc405418d0c19fc9893c592e5d67ece74",
       "expression": "attempt_row.outcome == expected_outcome",
       "variants": 20,
       "parameters": [
@@ -1439,7 +1439,7 @@
       "observer": "No second inference after failed terminal",
       "path": "apps/backend/tests/integration/database/test_chat_memory_delivery.py",
       "function": "test_structured_delivery",
-      "function_sha256": "3f03e20c20f60fad326d90f02699f30e1b9cd9139b6d6e8b1d3b772c85ce87c9",
+      "function_sha256": "bb3c30929456a26a6b3bf1b20820e1cbc405418d0c19fc9893c592e5d67ece74",
       "expression": "row.charge == attempt_row.charge > 0",
       "variants": 20,
       "parameters": [

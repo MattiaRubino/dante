@@ -508,8 +508,7 @@ def build(t: Intake) -> Projection | None:
     unique = [(x.scope, x.role) for x in pieces if x.role != "forbid_move"]
     if len(set(unique)) != len(unique) or len(pieces) > _LIMITS.parts:
         return None
-    rebuilt = _rebuild(t, canonical, t.revision)
-    if profile is Profile.MOVE and not native.instance_request(rebuilt):
+    if profile is Profile.MOVE and not native.instance_request(_rebuild(t, canonical, t.revision)):
         return None
     return Projection(t, profile, tuple(pieces), canonical)
 

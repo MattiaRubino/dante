@@ -91,10 +91,23 @@ DAY_LABELS: dict[Weekday, tuple[str, str]] = {
     day: (("la " if day == "sunday" else "il ") + name, "on " + day.title() + "s")
     for day, name in WEEKDAYS.items()
 }
+
+
+def _plural(day: Weekday, name: str) -> str:
+    if day == "sunday":
+        return "tutte le domeniche"
+    return "tutti i " + ("sabati" if day == "saturday" else name)
+
+
 _RECURRING: dict[str, Weekday] = {
     form: day
     for day, name in WEEKDAYS.items()
-    for form in (*[label.casefold() for label in DAY_LABELS[day]], "ogni " + name, "every " + day)
+    for form in (
+        *[label.casefold() for label in DAY_LABELS[day]],
+        "ogni " + name,
+        "every " + day,
+        _plural(day, name),
+    )
 }
 _LOCATIONS = {key: scope for key, scope in _PLACES.items() if scope in ("office", "home")}
 _DAY_NAMES = {name: day for day, name in WEEKDAYS.items()}

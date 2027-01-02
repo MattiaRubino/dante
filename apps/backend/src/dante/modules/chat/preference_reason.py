@@ -28,13 +28,19 @@ _QUESTION = re.compile(
     r"|(?P<duration>questa durata|this duration|that duration)"
     r"|(?P<period>(?:hai (?:scelto|proposto|suggerito) )?(?:proprio )?"
     r"(?:questa|quella|tale) fascia|(?:(?:did you (?:choose|suggest|pick|propose)|suggest|pick|choose) )?"
-    r"(?:this|that) time of day)"
+    r"(?:this|that) time (?:of day|band))"
     r"|(?P<name>(?:la )?(?:mattina|sera)|(?:il )?pomeriggio|(?:the )?(?:morning|afternoon|evening)s?)))?"
 )
 
 
 def requested(text: str) -> bool:
     return bool(_QUESTION.fullmatch(normalized(text)))
+
+
+def asks_for_period(text: str) -> bool:
+    """A specific field wins over the generic reason for a proposed time."""
+    match = _QUESTION.fullmatch(normalized(text))
+    return bool(match and match["period"])
 
 
 class Proof(BaseModel):

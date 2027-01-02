@@ -7,7 +7,15 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from . import duration_language, preference_language
-from .timeline_intent import _CLOCK, _DAY, calendar_pointer, minute_value, parse, qualified
+from .timeline_intent import (
+    _CLOCK,
+    _DAY,
+    ambiguous_title,
+    calendar_pointer,
+    minute_value,
+    parse,
+    qualified,
+)
 
 Kind = Literal[
     "outcome",
@@ -296,6 +304,11 @@ def parse_one(line: str, today: date) -> Change | None:
             raw_title = parts["title"].strip()
             if (raw_title[0], raw_title[-1]) not in {('"', '"'), ("«", "»")}:
                 return None
+        raw_title = parts["title"].strip()
+        if kind in {"create", "move", "schedule", "intention", "routine"} and ambiguous_title(
+            raw_title
+        ):
+            return None
         if _unsafe_title(title) or qualified(parts.get("value") or ""):
             return None
         try:

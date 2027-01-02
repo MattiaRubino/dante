@@ -1590,3 +1590,82 @@ def test_shared_activity_requires_one_preceding_explicit_move(language: str) -> 
             text + (" se possibile" if it else " if possible"),
         ):
             assert not mixed_turn(invalid, source.accepted, source.zone), invalid
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Controlla la mia agenda per domani",
+        "Mostrami il calendario di domani",
+        "Fammi vedere il calendario di domani",
+        "Puoi consultare la mia agenda per domani?",
+        "What appointments do I have tomorrow?",
+        "Could you check my calendar tomorrow?",
+    ],
+)
+def test_agenda_variants_resolve_the_same_day_without_a_write(text: str) -> None:
+    expected = parse_ask("Agenda domani", NOW.date(), None)
+    assert expected
+    assert expected.day == NOW.date() + timedelta(days=1)
+    assert parse_ask(text, NOW.date(), None) == expected
+    assert not parse_ask(text + " e sposta il primo", NOW.date(), None)
+
+
+@pytest.mark.parametrize(
+    ("text", "lower", "upper"),
+    [
+        ("Sono libera stasera dopo le 15?", 1080, 1440),
+        ("Am I free tonight after 14?", 1080, 1440),
+        ("Sono libero stasera dalle 17 alle 20?", 1080, 1200),
+        ("Sono libero stasera alle 21?", 1260, 1261),
+        ("Sono libero stasera alle 9?", None, None),
+        ("What do I have tonight from 10 to 11?", None, None),
+    ],
+)
+def test_evening_is_a_constraint_on_the_whole_read(
+    text: str, lower: int | None, upper: int | None
+) -> None:
+    reading = parse_ask(text, NOW.date(), None)
+    assert reading
+    if lower is None:
+        assert reading.day is None
+    else:
+        assert reading.day == NOW.date()
+        assert (reading.after, reading.before) == (lower, upper)
+
+
+def test_title_boundaries_hold_across_independent_calendar_interpreters() -> None:
+    from dante.modules.intelligence.application.change_intent import changes
+    from dante.modules.intelligence.application.timeline_intent import extraction
+
+    for name, clock in product(("Restauro", "Orto", "Volontariato"), ("10", "16")):
+        for verb, extras, tail in (
+            (
+                "Crea evento",
+                (
+                    "con colore verde",
+                    "di colore verde",
+                    "col promemoria",
+                    "e avverti gli altri",
+                    "aggiungendo un avviso",
+                    "con descrizione porta tutto",
+                    "e metti un promemoria",
+                    "e invitami anche Anna",
+                ),
+                f"domani alle {clock} per 30 minuti",
+            ),
+            (
+                "Create event",
+                ("and invite John", "with a reminder", "and set an alert"),
+                f"tomorrow at {clock} for 30 minutes",
+            ),
+        ):
+            plain = f"{verb} {name} {tail}"
+            assert parse(plain, NOW.date())
+            for extra in extras:
+                text = f"{verb} {name} {extra} {tail}"
+                assert not parse(text, NOW.date()), text
+                assert not changes(text, NOW.date()), text
+                assert not changes(plain + "; " + text, NOW.date()), text
+                assert not extraction(text, NOW.date()), text
+                assert home_plan(make(text), lambda *_: None, quoted=False).route != "propose"

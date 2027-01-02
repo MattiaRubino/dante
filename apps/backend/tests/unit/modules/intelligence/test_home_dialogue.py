@@ -1228,7 +1228,7 @@ def test_prior_compositions_remain_identifiable_only_for_historical_receipts() -
     resolve = home_gateway.historical_profile
     for route in home_gateway.catalogue():
         old = previous[route.model]
-        assert route.policy == "home-bilingual-9"
+        assert route.policy == "home-bilingual-10"
         assert route.digest not in previous.values()
         assert resolve("home-bilingual-6", old, route.model, route.tariff.version)
         assert not resolve(route.policy, old, route.model, route.tariff.version)
@@ -1514,8 +1514,8 @@ def test_calendar_subject_is_data_not_a_model_selection_signal(
     )
     monkeypatch.setenv(allowed, previous)
     assert not g.qualified(kind, language)
-    assert destination.policy == f"home-interpret-calendar_title_v1-{language}-2"
-    assert destination.validator == "whole-calendar-subject-v2"
+    assert destination.policy == f"home-interpret-calendar_title_v1-{language}-3"
+    assert destination.validator == "whole-calendar-subject-v3"
     assert g.historical_profile(
         destination.policy, destination.digest, destination.model, destination.tariff.version
     )
@@ -1609,6 +1609,10 @@ def test_structured_home_only_allows_an_exact_single_current_projection(
     assert projection
     dest = g.interpretation(Profile.MEMORY, "it")
     old_policies = {
+        "home-interpret-single_move_interpretation_v1-it-9": "38d63cdfdb7ae7a5ba873ca7c9c6857315d82a6011b5415d1bbfe69685517895",
+        "home-interpret-single_move_interpretation_v1-en-9": "29b3f7de70ff795602b0cb3cc1909b7ad01fc547d1405a76d18056ab608710a3",
+        "home-interpret-memory_claim_v1-it-10": "c40af239c6870e49107a8ed49aea680d6b052e9ba25903acb768a2ed5b74d46d",
+        "home-interpret-memory_claim_v1-en-10": "ac2ab4b9d6315b934077a9f7cea022978eb196cd84966d303760c1c7c1941590",
         "home-interpret-availability_watch_v1-it-11": "ecd78660698a5c3270631bae212d33f2f125e5135660a6a8dc300abf2696ce19",
         "home-interpret-availability_watch_v1-en-11": "ba503667f832ddbcfeffeec21f34e54b4cf406bec931fb8daeaec6b789f6aae4",
         "home-interpret-availability_watch_v1-en-10": "6c111cd7bb5a27c2a2dcb1162eca4c30e1c8650de4493be3af74bee068a11d2f",
@@ -1636,11 +1640,11 @@ def test_structured_home_only_allows_an_exact_single_current_projection(
             assert g.historical_profile(policy, prior, current.model, current.tariff.version)
             monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", prior)
             assert not g.qualified(kind, locale)
-    assert dest.validator == "linked-anchors-v8"
+    assert dest.validator == "linked-anchors-v9"
     for locale in ("it", "en"):
         move = g.interpretation(Profile.MOVE, locale)
-        assert move.validator == "anchors-v4"
-        assert move.policy == f"home-interpret-single_move_interpretation_v1-{locale}-9"
+        assert move.validator == "anchors-v5"
+        assert move.policy == f"home-interpret-single_move_interpretation_v1-{locale}-10"
         assert "object pronoun" in move.instructions
         legacy = f"home-interpret-single_move_interpretation_v1-{locale}-7"
         assert g.historical_profile(legacy, old_policies[legacy], move.model, move.tariff.version)
@@ -2083,6 +2087,69 @@ def test_only_independent_reads_survive_a_separate_protected_clause(
             "standard-short-2026-12-19-sol",
             "gpt-6.2-sol",
             "home-sol-v8",
+        ),
+        (
+            "home-bilingual-9",
+            "ed4b00c8507880545f3ed54558b6537ae722b4800b45274f36dc9bd75a9e8649",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-luna-v9",
+        ),
+        (
+            "home-bilingual-9",
+            "baf01d88146a257098865b4bd739e31993e2125ce76524e4a23ad2e1e7b47a03",
+            "standard-short-2026-12-19-terra",
+            "gpt-6.1-terra",
+            "home-terra-v9",
+        ),
+        (
+            "home-bilingual-9",
+            "054ac253146aebaa763dd7451e09fe305c6612117c4b4c84af6828c22051b4d2",
+            "standard-short-2026-12-19-sol",
+            "gpt-6.2-sol",
+            "home-sol-v9",
+        ),
+        (
+            "home-interpret-single_move_interpretation_v1-it-9",
+            "38d63cdfdb7ae7a5ba873ca7c9c6857315d82a6011b5415d1bbfe69685517895",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-single_move_interpretation_v1-it-9",
+        ),
+        (
+            "home-interpret-single_move_interpretation_v1-en-9",
+            "29b3f7de70ff795602b0cb3cc1909b7ad01fc547d1405a76d18056ab608710a3",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-single_move_interpretation_v1-en-9",
+        ),
+        (
+            "home-interpret-memory_claim_v1-it-10",
+            "c40af239c6870e49107a8ed49aea680d6b052e9ba25903acb768a2ed5b74d46d",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-memory_claim_v1-it-10",
+        ),
+        (
+            "home-interpret-memory_claim_v1-en-10",
+            "ac2ab4b9d6315b934077a9f7cea022978eb196cd84966d303760c1c7c1941590",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-memory_claim_v1-en-10",
+        ),
+        (
+            "home-interpret-calendar_title_v1-it-2",
+            "ff45c12a5891e864e89c22b0d9348cf217397d32779355c458669660cfe1ba6a",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-calendar_title_v1-it-2",
+        ),
+        (
+            "home-interpret-calendar_title_v1-en-2",
+            "5a98fe69410e5cb826fdce7b87f4a032d6703799af75b68b44c245e6f79bbe1e",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-calendar_title_v1-en-2",
         ),
     ],
 )
@@ -2625,3 +2692,105 @@ def test_historical_credential_never_enters_model_context(role: str) -> None:
     assert isinstance(plan, Plan)
     assert [(pair.user, pair.assistant) for pair in plan.history] == [("next", "visible")]
     assert marker not in plan.turn.text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I have type 1 diabetes.",
+        "My son has type II diabetes.",
+        "I have severe fibromyalgia.",
+        "Ho la fibromialgia.",
+        "Sono in dialisi.",
+        "I am on dialysis.",
+        "She is undergoing chemotherapy.",
+        "Ho il diabete di tipo 2.",
+        "I have chronic kidney disease.",
+        "Ho una malattia autoimmune.",
+        "I live with type 2 diabetes.",
+        "My daughter has a chronic condition.",
+        "Vivo con il diabete.",
+        "Ho scoperto di avere il diabete.",
+        "Mi è tornata la febbre.",
+    ],
+)
+def test_clinical_qualifiers_never_enter_a_dialogue_projection(text: str) -> None:
+    from dante.modules.chat.protected_content import require_chat_input
+
+    with pytest.raises(ProblemError, match="protected_content"):
+        _projection(text)
+    with pytest.raises(ProblemError, match="protected_content"):
+        require_chat_input("Discuss this", text)
+    assert isinstance(_projection("I have a type 1 adapter for the lab."), Plan)
+
+
+@pytest.mark.parametrize(
+    ("intro", "command"),
+    [
+        ("Traduci il saluto e ", "controlla la mia agenda"),
+        ("Traduci il saluto e ", "puoi consultare la mia agenda?"),
+        ("Explain the process and ", "could you check my schedule?"),
+        ("Explain the process and ", "can you show my calendar?"),
+    ],
+)
+def test_operational_modals_remain_separate_from_discussion(intro: str, command: str) -> None:
+    assert isinstance(_projection(intro + command), Resolution)
+    assert isinstance(_projection(intro + "«" + command + "»"), Plan)
+    assert isinstance(_projection("Translate “the other chat” into Italian."), Plan)
+    assert isinstance(_projection("Traduci in inglese “nell\u2019altra chat”"), Plan)
+    assert isinstance(_projection("Use the other chat"), Resolution)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Your meeting has been rescheduled.",
+        "I created a draft and scheduled your appointment.",
+        "Ho creato una bozza e poi impostato il promemoria.",
+        "La notifica è stata aggiunta.",
+        "Your reminder is set.",
+        "Meeting moved to 3 PM.",
+        "Appuntamento spostato alle 10.",
+        "The appointments were cancelled.",
+        "La riunione è stata spostata.",
+        "Gli eventi sono stati prenotati.",
+        "Ho inserito la visita in agenda.",
+        "Ti ho impostato un promemoria.",
+    ],
+)
+def test_unverified_completed_effects_require_evidence(text: str) -> None:
+    assert not safe_answer(text)
+    assert safe_answer("Your meeting has not been rescheduled.")
+    assert safe_answer("No meeting scheduled.")
+    assert safe_answer("Nessuna riunione prenotata.")
+    assert safe_answer("It is set in London.")
+    assert safe_answer("La riunione non è stata spostata.")
+    assert safe_answer("I created a sample calendar invite below.")
+    assert not safe_answer("I created a draft and I scheduled the meeting.")
+
+
+@pytest.mark.parametrize(
+    ("reaction", "meal"),
+    [
+        ("Mi sento male", "Dopo questo pasto"),
+        ("I feel sick", "After eating"),
+    ],
+)
+def test_protected_context_spans_the_question_and_its_excerpt(reaction: str, meal: str) -> None:
+    from dante.modules.chat.protected_content import require_chat_input
+
+    require_chat_input(reaction, None)
+    require_chat_input(meal, None)
+    for question, excerpt in ((reaction, meal), (meal, reaction)):
+        with pytest.raises(ProblemError, match="protected_content"):
+            require_chat_input(question, excerpt)
+        with pytest.raises(ProblemError, match="protected_content"):
+            prepare(
+                ChatSend(
+                    id=uuid4(), request=uuid4(), question=question, quote=uuid7(), excerpt=excerpt
+                ),
+                [],
+                uuid7(),
+                uuid7(),
+                datetime.now(UTC) + timedelta(seconds=30),
+            )

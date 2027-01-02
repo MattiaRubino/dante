@@ -51,11 +51,11 @@ MEMORY = StructuredOutputContract(
 
 def profile_validator(profile: HomeProfile) -> str:
     if profile is CalendarProfile.TITLE:
-        return "whole-calendar-subject-v2"
+        return "whole-calendar-subject-v3"
     return {
-        Profile.MEMORY: "linked-anchors-v8",
+        Profile.MEMORY: "linked-anchors-v9",
         Profile.AVAILABILITY: "anchors-v10",
-        Profile.MOVE: "anchors-v4",
+        Profile.MOVE: "anchors-v5",
     }[profile]
 
 

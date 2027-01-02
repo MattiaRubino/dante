@@ -35,6 +35,7 @@ from . import (
     move_receipt,
     occurrence_move,
     personal,
+    preference_reason,
     preferences,
     presentation,
     presentation_retention,
@@ -764,7 +765,11 @@ async def window(
                                 head.question,
                                 head.request_language == "it",
                             )
-                        elif previous.slot_proof and series_reason.requested(head.question):
+                        elif (
+                            previous.slot_proof
+                            and series_reason.requested(head.question)
+                            and not preference_reason.asks_for_period(head.question)
+                        ):
                             family = ExplanationFamily.SERIES_SLOT
                             brief = await previous.slot_proof.project(
                                 db,

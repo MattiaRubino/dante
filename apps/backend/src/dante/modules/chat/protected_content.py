@@ -47,9 +47,28 @@ _CLINICAL_CONTEXT = re.compile(
     r"diagnosis|prescription medication|treatment plan|medical history)"
     r")\b"
 )
+# Routing evidence only. A suspected health disclosure must not be used
+# as a diagnosis, a consent signal or a separable protected command.
+_CLINICAL_QUALIFIER = (
+    r"(?:type|stage|tipo|stadio)[ -]?(?:\d+[a-z]?|[ivx]+|one|two|uno|due)|"
+    r"acute|chronic|severe|mild|early|advanced|recurrent|gestational|autoimmune|"
+    r"acut[ao]|cronic[ao]|grave|lieve|ricorrente|gestazionale|avanzat[oa]"
+)
+_PERSONAL_CONDITION = re.compile(
+    r"\b(?:(?:(?:i|we|you|they) (?:have|had|live with)|i've got|"
+    r"(?:he|she|my [\w-]+) (?:has|had|lives with)|(?:am|are|is|i'm) living with|"
+    r"ho|ha|hai|hanno|avevo|abbiamo|my|mi[oa]|(?:vivo|vive|convivo|convive|conviviamo) con|"
+    r"(?:di|poter) avere) (?:an? |un[ao]? |il |la |l' ?)?"
+    rf"(?:(?:{_CLINICAL_QUALIFIER}) ){{0,3}}"
+    rf"(?:{_NOUN}|fibromialgia|fibromyalgia|diabetes|asthma|epilepsy|multiple sclerosis|"
+    r"(?:chronic|medical|health|autoimmune|congenital) condition|cancer|tumore|malattia|patologia|(?:[\w-]+ ){0,2}(?:disease|syndrome|disorder))"
+    r"|(?:sono|è|siamo|seguo|faccio|sta facendo) (?:in )?(?:dialisi|emodialisi|chemio(?:terapia)?|radioterapia)"
+    r"|(?:am|i'm|are|is|was|were|been) (?:on|undergoing|receiving|starting) "
+    r"(?:dialysis|hemodialysis|haemodialysis|chemo(?:therapy)?|radiotherapy|radiation therapy))\b"
+)
 _SYMPTOM = re.compile(
     r"\b(?:"
-    r"(?:ho|ha|hai|hanno|avevo|aveva|abbiamo|accuso|avverto|mi è stata diagnosticata) "
+    r"(?:ho|ha|hai|hanno|avevo|aveva|abbiamo|accuso|avverto|mi è stata diagnosticata|(?:mi|gli|le) è (?:tornat[ao]|ricompars[ao])) "
     r"(?:(?:spesso|ancora|sempre|anche|il|la|le|lo|un|una|fort[ei]|cronic[oaie]|"
     r"ricorrent[ei]|acut[oaie]|grave|lieve|dei|delle) |(?:l|un)' ?){0,5}"
     r"(?:emicrani[ae]|cefale[ae]|mal di (?:testa|schiena|stomaco|gola)|febbre|"
@@ -188,7 +207,14 @@ def signals(value: str | None) -> Disclosure:
     for part in (text,) if plain == text else (text, plain):
         if any(
             rule.search(part)
-            for rule in (_DISCLOSURE, _CLINICAL_CONTEXT, _SYMPTOM, _MEDICAL_REPORT, _CONSUMPTION)
+            for rule in (
+                _DISCLOSURE,
+                _CLINICAL_CONTEXT,
+                _PERSONAL_CONDITION,
+                _SYMPTOM,
+                _MEDICAL_REPORT,
+                _CONSUMPTION,
+            )
         ):
             return Disclosure.DIRECT
         if _REACTION.search(part):
@@ -198,11 +224,16 @@ def signals(value: str | None) -> Disclosure:
     return result
 
 
+def input_risk(question: str, excerpt: str | None) -> Disclosure:
+    """Combine evidence without splicing words across speakers."""
+    return signals(question) | signals(excerpt)
+
+
 def require_chat_input(question: str, excerpt: str | None) -> None:
-    fields = signals(question), signals(excerpt)
-    if any(field & Disclosure.CREDENTIAL for field in fields):
+    risk = input_risk(question, excerpt)
+    if risk & Disclosure.CREDENTIAL:
         raise problem("invalid", 422)
-    if any(field.blocked for field in fields):
+    if risk.blocked:
         raise problem("protected_content", 422)
 
 

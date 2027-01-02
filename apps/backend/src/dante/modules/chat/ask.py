@@ -59,17 +59,22 @@ _READS = {
 }
 
 
+_READ_PREFIX = re.compile(
+    r"^(?:(?:per favore|please) )?(?:(?:puoi|potresti|can you|could you|would you) )?"
+    r"(?:(?:mostrami|mostra|dimmi|fammi vedere|consultare|consulta|controllare|controlla|"
+    r"show me|show|tell me|check|look at) )?"
+    r"(?:(?:la mia |l'|la |il mio |il )(?=agenda\b|calendario\b|timeline\b))?"
+)
+_APPOINTMENTS = re.compile(r"(?:what|which) (?:appointments|meetings|plans) do i have")
+
+
 def parse_ask(
     question: str, today: date, prior: date | None, *, prior_kind: str | None = "agenda"
 ) -> Ask | None:
     text, allow_preferences = read_scope(question)
     if len(text) > 240:
         return None
-    text = re.sub(
-        r"^(?:per favore |puoi |please )?(?:mostrami |mostra |dimmi |fammi vedere |show me |tell me )?",
-        "",
-        text,
-    )
+    text = _READ_PREFIX.sub("", text, count=1)
     qualified = re.search(r" (?:con (?:le )?mie preferenze|with my preferences)$", text)
     if qualified:
         text = text[: qualified.start()].strip(" ,")
@@ -90,16 +95,20 @@ def parse_ask(
         if which in {"prima", "before"}:
             upper = clock
         else:
-            lower = clock
+            lower = max(lower, clock)
             if which in {"alle", "at"}:
-                upper = lower + 1
+                upper = clock + 1
         if h2:
             upper = int(h2) * 60 + int(m2 or 0)
         text = text[: match.start()].strip()
     if text in {"e", "and", ""} and (match or (token and (prior or text))):
         kind = prior_kind
     else:
-        kind = next((key for key, pattern in _READS.items() if re.fullmatch(pattern, text)), "")
+        kind = (
+            "agenda"
+            if _APPOINTMENTS.fullmatch(text)
+            else next((key for key, pattern in _READS.items() if re.fullmatch(pattern, text)), "")
+        )
     if not kind:
         return None
     if qualified and kind not in {"agenda", "activity"}:

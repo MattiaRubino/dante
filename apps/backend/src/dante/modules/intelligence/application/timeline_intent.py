@@ -78,11 +78,29 @@ def calendar_pointer(title: str) -> bool:
     )
 
 
+# An unquoted modifier cannot silently become the name of a subject
+# when the first parser abstains and a different parser takes over.
+_ADDITIONAL_REQUEST = re.compile(
+    r"\b(?:con|col|coi|colla|with|aggiungendo|impostando|includendo|adding|including|setting) "
+    r"(?:un[ao]? |an? |il |la |the )?"
+    r"(?:color[ei]?|colour|descrizione|description|promemoria|reminder|notific[ah]e?|"
+    r"notification|alert|avvis[oi]|not[ae]|notes?|invit[oi]|invite|luogo|location|durata|duration|area di lavoro|workspace)"
+    r"\b|\b(?:di|in) (?:colore|colou?r|area di lavoro|workspace)\b"
+    r"|\b(?:e|poi|anche|and|then|also) (?:poi |anche |also |please )?"
+    r"(?:invit\w*|avvert\w*|avvis\w*|notific\w*|mett\w*|impost\w*|mand\w*|aggiung\w*|promemoria|"
+    r"set|include|attach|notify|remind|schedule|alert|send|add)\b",
+    re.I,
+)
+
+
 def qualified(text: str) -> bool:
     """An unconsumed clause or scope restriction cannot form a subject."""
     compact = " ".join(text.split())
     return bool(
-        _QUALIFIER.search(compact) or memory_directive(compact) or PREDICATE.search(compact)
+        _QUALIFIER.search(compact)
+        or _ADDITIONAL_REQUEST.search(compact)
+        or memory_directive(compact)
+        or PREDICATE.search(compact)
     )
 
 
@@ -90,6 +108,12 @@ _AMBIGUOUS = re.compile(
     r"[\n\r;?!]|(?:^| )(?:(?:e|and|poi|then|also) (?:poi |anche )?(?:invia|manda|send|crea|sposta|cancella|elimina|inserisci|aggiungi|modifica|add|move|schedule|delete|create)|ogni|every|ricorrente|weekly|repeat|tutti i|tranne|except|se |if |non |not |senza |with |con |remind|ricordami|avvisami|invita|invite)\b",
     re.I,
 )
+
+
+def ambiguous_title(raw: str) -> bool:
+    if len(raw) > 1 and (raw[0], raw[-1]) in {('"', '"'), ("«", "»")}:
+        return False
+    return bool(_AMBIGUOUS.search(raw))
 
 
 def minute_value(value: str) -> int:

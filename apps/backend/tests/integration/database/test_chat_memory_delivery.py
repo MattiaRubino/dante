@@ -2185,6 +2185,15 @@ async def test_structured_delivery(
         )
         kind = Profile.MEMORY
         roles = "target attitude duration period"
+    elif case == "natural-middle":
+        case = "memory"
+        query = (
+            "I prefer 45 minutes for Ceramica in the evening"
+            if en
+            else "Preferisco 45 minuti per Ceramica la sera"
+        )
+        kind = Profile.MEMORY
+        roles = "attitude duration target period"
     elif case == "natural-fronted":
         case = "memory"
         query = (
@@ -2441,7 +2450,11 @@ async def test_structured_delivery(
                     else "Ceramica",
                 ),
             )
-            if adjacent_scope or "natural-fronted" in structured_mode:
+            if (
+                adjacent_scope
+                or "natural-fronted" in structured_mode
+                or "natural-middle" in structured_mode
+            ):
                 other_target = uuid7()
                 competing_title = (
                     f"Ceramica {scope}"

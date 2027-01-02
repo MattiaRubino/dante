@@ -47,7 +47,9 @@ Reply language:
 1. Use the language explicitly requested for your reply. Otherwise use the language of the latest direct question or instruction, ignoring the language inside quotations. Use the conversation when unclear.
 2. For questions about meaning or facts, TRANSLATE the answer into the reply language before returning it, even for one-word answers. English question about Italian text: answer in English. Italian question about English text: answer in Italian.
 3. Keep proper names, codes and explicitly requested verbatim extracts unchanged. An instruction to be brief does not request a verbatim extract."""
-POLICY = "home-bilingual-9"
+DIALOGUE_VERSION = 10
+DIALOGUE_VALIDATOR = "safe-answer-v2"
+POLICY = f"home-bilingual-{DIALOGUE_VERSION}"
 _MIN_CACHEABLE_PREFIX = 1024  # Standard GPT-6 family, visible input tokens.
 ROLES = ("luna", "terra", "sol")
 MODELS = {PRICES[k][0]: k for k in ROLES}
@@ -88,9 +90,9 @@ def profile_prompt(profile: HomeProfile, language: str) -> str:
 
 def profile_policy(profile: HomeProfile, language: str) -> str:
     version = (
-        2
+        3
         if profile is CalendarProfile.TITLE
-        else {Profile.MOVE: 9, Profile.AVAILABILITY: 12, Profile.MEMORY: 10}[profile]
+        else {Profile.MOVE: 10, Profile.AVAILABILITY: 12, Profile.MEMORY: 11}[profile]
     )
     return f"home-interpret-{profile.value}-{language}-{version}"
 
@@ -108,7 +110,7 @@ def snapshot(
     if role not in ROLES:
         raise ValueError("unapproved role")
     ref = "home-" + role
-    revision = ref + "-v9"
+    revision = f"{ref}-v{DIALOGUE_VERSION}"
     modes = [
         "provider_storage:off",
         "streaming:off",
@@ -135,7 +137,7 @@ def snapshot(
             "estimator:utf8-envelope-v1",
             "history:branch-v2",
             "output:text-only-v1",
-            "validator:safe-answer-v1",
+            f"validator:{DIALOGUE_VALIDATOR}",
             "language:it-en",
             "treatment:home-authorized-branch",
             "attempts:1",

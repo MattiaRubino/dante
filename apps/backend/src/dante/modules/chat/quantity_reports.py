@@ -153,11 +153,15 @@ async def compare_quantity(
 _TOTAL = re.compile(
     r"(?<!\w)(?:a quanto sono arrivat[oa]|quanto ho (?:fatto|raggiunto) in totale|"
     r"qual [eè] (?:il )?(?:mio )?totale|quanto fa in totale|what(?: is|['\u2019]s) (?:my |the )?total|"
-    r"how much (?:is that|have i (?:done|covered|read)) in total)(?!\w)(?:[ \t]*\?)?",
+    r"how much (?:is that|have i (?:done|covered|read)) in total|"
+    r"quant[ei] (?P<it_unit>[^\W\d_]+) ho (?P<it_action>[^\W\d_]+) in totale|"
+    r"how many (?P<en_unit>[^\W\d_]+) have i (?P<en_action>[^\W\d_]+) in total)(?!\w)(?:[ \t]*\?)?",
     re.I,
 )
 _WHEN = r"(?:oggi|ieri|today|yesterday|\d{4}-\d{2}-\d{2})"
 _SCOPE = re.compile(
+    rf"(?<!\w)(?P<leading>{_WHEN})\s+(?:per|for)\s+(?P<first_title>[^;?!\n]{{1,240}}?)"
+    r"(?=\s+(?:ho|i)\s+|[,;])|"
     rf"(?<!\w)(?:per|for)\s+(?P<title>[^;?!\n]{{1,240}}?)\s+(?:(?:del|di|il|on)\s+)?(?P<day>{_WHEN})(?!\w)",
     re.I,
 )
@@ -248,44 +252,59 @@ def _parts(
     return (*span, link) if span else None
 
 
+@dataclass(frozen=True, slots=True, repr=False)
+class TotalIntent:
+    """One local scan per admission. Never reuse this across the authority check."""
+
+    total: Total | None = None
+    addressed: bool = False
+    continuing: bool = False
+
+
+def classify(turn: Intake, today: date, *, previous: Total | None = None) -> TotalIntent:
+    if not direct_metadata(turn):
+        return TotalIntent()
+    raw = turn.text
+    questions = list(_TOTAL.finditer(raw))
+    if not questions or not re.search(r"\d", raw):
+        return TotalIntent()
+    scopes = list(_SCOPE.finditer(raw))
+    total = _bind(raw, today, previous, questions[0], scopes) if len(questions) == 1 else None
+    return TotalIntent(total, bool(scopes), not scopes)
+
+
 def addressed(turn: Intake) -> bool:
     """Fence incomplete direct requests without granting access to any objective."""
-    return bool(
-        direct_metadata(turn)
-        and _TOTAL.search(turn.text)
-        and _SCOPE.search(turn.text)
-        and re.search(r"\d", turn.text)
-    )
+    return classify(turn, turn.accepted.date()).addressed
 
 
 def continuing(turn: Intake) -> bool:
     """A possible reference, not permission to traverse the history."""
-    return bool(
-        direct_metadata(turn)
-        and _TOTAL.search(turn.text)
-        and not _SCOPE.search(turn.text)
-        and re.search(r"\d", turn.text)
-    )
+    return classify(turn, turn.accepted.date()).continuing
 
 
 def total_request(turn: Intake, today: date, *, previous: Total | None = None) -> Total | None:
+    return classify(turn, today, previous=previous).total
+
+
+def _bind(
+    raw: str,
+    today: date,
+    previous: Total | None,
+    question: re.Match[str],
+    scopes: list[re.Match[str]],
+) -> Total | None:
     """Bind the independent request, dated target and literal in any order."""
-    if not direct_metadata(turn):
-        return None
-    raw = turn.text
-    questions = list(_TOTAL.finditer(raw))
-    if len(questions) != 1:
-        return None
-    scopes = list(_SCOPE.finditer(raw))
     if len(scopes) == 1 and not previous:
         scope = scopes[0]
-        day = _civil_day(scope["day"], today)
-        title = title_key(scope["title"].strip())
-        span = _report_span(raw, questions[0], scope)
+        day = _civil_day(scope["day"] or scope["leading"], today)
+        title = title_key((scope["title"] or scope["first_title"]).strip())
+        if not title or _REPORT_DAY.search(title):
+            return None
+        span = _report_span(raw, question, scope)
     elif not scopes and previous and previous.day <= today:
         day = previous.day
         title = previous.title
-        question = questions[0]
         span = _parts(raw, ((0, question.start()), (question.end(), len(raw))))
     else:
         return None
@@ -303,6 +322,15 @@ def total_request(turn: Intake, today: date, *, previous: Total | None = None) -
         statement = statement[: linked.start()].rstrip()
     if not statement or _LINKED.search(statement) or not re.search(r"\d", statement):
         return None
+    # A specific question cannot silently change the unit or reported action.
+    if unit := question["it_unit"] or question["en_unit"]:
+        action = question["it_action"] or question["en_action"]
+        if not re.search(
+            rf"(?<!\w){re.escape(action)}\s+\d+(?:[.,]\d+)?\s+{re.escape(unit)}(?!\w)",
+            statement,
+            re.I,
+        ):
+            return None
     return Total(
         title,
         day,

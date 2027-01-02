@@ -25,8 +25,8 @@ def requested(text: str) -> bool:
     return bool(
         re.fullmatch(
             r"(?:(?:perch[éeè]|come mai|per quale motivo)(?: (?:hai (?:scelto|proposto|suggerito) )?"
-            r"(?:(?:proprio )?(?:quest[oa]|quell[oa]|quell'|quest'|tale) ?(?:orario|ora|proposta)))?"
-            r"|why(?: (?:(?:did you (?:choose|suggest|pick|propose)|suggest|pick|choose) )?(?:that|this) (?:time|slot|time slot|suggestion))?)",
+            r"(?:(?:proprio )?(?:quest[oa]|quell[oa]|quell'|quest'|tale) ?(?:orario|ora|fascia|proposta)))?"
+            r"|why(?: (?:(?:did you (?:choose|suggest|pick|propose)|suggest|pick|choose) )?(?:that|this) (?:time|slot|time slot|time band|suggestion))?)",
             normalized(text),
         )
     )

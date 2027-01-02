@@ -1246,3 +1246,59 @@ def test_corrected_quantity_keeps_one_role_across_complete_lines(language: str, 
                 ]
             else:
                 assert scalar.contribution is None
+
+
+@pytest.mark.parametrize(
+    ("language", "day", "subject", "report", "question"),
+    [
+        ("it", "Ieri", "per Lettura", "ho letto 20 pagine", "quante pagine ho letto in totale?"),
+        (
+            "en",
+            "Yesterday",
+            "for Cycling",
+            "I covered 20 miles",
+            "how many miles have I covered in total?",
+        ),
+    ],
+)
+def test_dated_totals_preserve_the_report_and_unit_in_either_order(
+    language: str, day: str, subject: str, report: str, question: str
+) -> None:
+    from dante.modules.chat.quantity_reports import addressed, total_request
+
+    now = datetime(2026, 1, 8, tzinfo=UTC)
+    for scope in (f"{day} {subject}", f"{subject} {day}"):
+        for ask in (question, "qual è il mio totale?" if language == "it" else "what is my total?"):
+            text = f"{scope} {report}, {ask}"
+            source = prepare(
+                text,
+                request=uuid7(),
+                owner=uuid7(),
+                branch=uuid7(),
+                revision=3,
+                accepted=now,
+                zone="Europe/Rome",
+                locale=language,
+            )
+            assert addressed(source)
+            result = total_request(source, now.date())
+            assert result
+            assert result.day.isoformat() == "2026-01-07"
+            assert text[result.start : result.end] == report
+            assert result.title == subject.split()[1].casefold()
+        for bad in (
+            question.replace("letto", "scritto").replace("covered", "swum"),
+            question.replace("pagine", "ore").replace("miles", "hours"),
+            question + " " + question,
+        ):
+            source = prepare(
+                f"{scope} {report}, {bad}",
+                request=uuid7(),
+                owner=uuid7(),
+                branch=uuid7(),
+                revision=3,
+                accepted=now,
+                zone="Europe/Rome",
+                locale=language,
+            )
+            assert not total_request(source, now.date())

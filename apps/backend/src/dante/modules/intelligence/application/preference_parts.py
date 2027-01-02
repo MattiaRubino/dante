@@ -166,12 +166,13 @@ def _target(
     """Bind preceding modifiers only on a target that introduces a declaration."""
     text, literal = match.string, match["target"]
     location = offset + match.start("target")
-    # Only a leading target followed by the predicate permits unpunctuated
-    # values. Bind a maximal suffix of distinct roles, from right to left.
+    # Bind an unpunctuated modifier only after proving which other roles
+    # surround the subject. A bare final target remains a literal.
     boundary = _DELIMITER.match(text, match.end())
     leading = "attitude" not in fields and boundary and forms.PREDICATE.match(text, boundary.end())
+    between_values = "attitude" in fields and len(_DIMENSIONS.intersection(fields)) == 1
     while True:
-        if leading and (fronted := _FRONTED.search(literal)):
+        if (leading or between_values) and (fronted := _FRONTED.search(literal)):
             part = fronted.lastgroup
             if (
                 not part
@@ -181,6 +182,7 @@ def _target(
                 return None
             fields[part] = Field(part, "base", location + fronted.start(part), fronted[part])
             literal = literal[: fronted.start()]
+            between_values = False
         elif when := forms.scope_in_name(literal):
             if (
                 "attitude" in fields

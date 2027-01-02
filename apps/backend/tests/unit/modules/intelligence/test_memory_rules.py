@@ -1798,6 +1798,7 @@ def test_slot_reason_requires_a_different_feasible_start_without_the_period(
         "Why did you suggest that slot?",
         "Why this time?",
         "Why did you pick that time slot?",
+        "Why this time band?",
     ],
 )
 def test_only_a_standalone_reason_question_can_request_the_previous_proof(message: str) -> None:
@@ -3799,3 +3800,42 @@ def test_personal_restrictions_stay_local_across_objects_and_speech_acts() -> No
         "Quali sono le cause della celiachia?",
     ):
         assert not excluded(plain), plain
+
+
+def test_recurring_plural_weekdays_are_not_one_off_dates() -> None:
+    for day, singular in habits.WEEKDAYS.items():
+        recurring = {"saturday": "tutti i sabati", "sunday": "tutte le domeniche"}.get(
+            day, "tutti i " + singular
+        )
+        for action in (
+            "mi alzo",
+            "faccio colazione",
+            "pranzo",
+            "ceno",
+            "mi sveglio",
+            "vado a letto",
+        ):
+            for clause in (f"{recurring} {action} alle 7", f"{action} alle 7 {recurring}"):
+                item = habits.statement(clause)
+                assert item, clause
+                assert item.condition == day, clause
+                assert item.minute == 420, clause
+            assert not habits.statement(f"{singular} {action} alle 7")
+
+
+@pytest.mark.parametrize(
+    ("field", "slot"),
+    [
+        ("Perché proprio questa fascia?", "Perché questo orario?"),
+        ("Why did you pick that time band?", "Why did you pick that time slot?"),
+        ("Why this time of day?", "Why?"),
+    ],
+)
+def test_period_explanation_does_not_authorize_an_entire_slot(field: str, slot: str) -> None:
+    from dante.modules.chat.preference_reason import asks_for_period
+    from dante.modules.chat.series_reason import requested
+
+    assert asks_for_period(field)
+    assert not asks_for_period(slot)
+    assert requested(slot)
+    assert not asks_for_period(field + " Change it.")

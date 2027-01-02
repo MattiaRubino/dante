@@ -45,6 +45,8 @@ STRUCTURED_PROBES = (
     "natural-topic-en",
     "natural-inner",
     "natural-inner-en",
+    "natural-middle",
+    "natural-middle-en",
     "natural-fronted",
     "natural-fronted-en",
     "natural-length",

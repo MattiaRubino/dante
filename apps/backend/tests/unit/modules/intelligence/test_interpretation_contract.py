@@ -4138,3 +4138,32 @@ def test_duplicate_role_cannot_be_resolved_by_property_order(
     with pytest.raises(ProposalError, match="invalid_json") as failure:
         propose(intake(TEXT), payload)
     assert failure.value.args == ("invalid_json",)
+
+
+@pytest.mark.parametrize("lang", ["it", "en"])
+def test_middle_subject_keeps_independent_duration_and_band_without_exposure(lang: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build
+    from dante.modules.memory.admission import ActivityClaim
+
+    for subject in ("Legatoria", "Orto comune", "Danza moderna"):
+        for minutes in (25, 45, 75):
+            raw = (
+                f"Preferisco {minutes} minuti per {subject} la mattina"
+                if lang == "it"
+                else f"I prefer {minutes} minutes for {subject} in the morning"
+            )
+            t = replace(intake(raw), locale=lang)
+            projection = build(t)
+            assert projection, raw
+            assert projection.profile is Profile.MEMORY, raw
+            assert subject not in projection.payload("route")
+            assert [x.role for x in projection.pieces] == [
+                "attitude",
+                "duration",
+                "target",
+                "period",
+            ]
+            assert [x.literal for x in projection.pieces if x.role == "target"] == [subject]
+            assert ActivityClaim.from_source(projection.native_intake())
+            for residue in (" se possibile", " unless busy", "?", " e cambia il calendario"):
+                assert not build(replace(intake(raw + residue), locale=lang))
