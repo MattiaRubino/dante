@@ -718,27 +718,18 @@ class Pair:
     request: Request
     memory: str
     parts: MixedParts
-    linked_source: str | None = None
-
-    @property
-    def shared_activity(self) -> bool:
-        return self.linked_source is not None
+    original: str
+    shared_activity: bool
 
     def graph(self, turn: Intake) -> ClauseGraph | None:
-        if (
-            self.linked_source != turn.text
-            or turn.text[slice(*self.parts.agenda)] != self.agenda
-            or turn.text[slice(*self.parts.personal)] != self.memory
+        if self.original != turn.text or self != paired(
+            turn.text, turn.accepted, turn.zone, allow_link=self.shared_activity
         ):
             return None
-        return coordinated_turn.graph(
-            turn,
-            (
-                coordinated_turn.Directive(*self.parts.agenda, False),
-                coordinated_turn.Directive(*self.parts.personal, True),
-            ),
-            shared_activity=True,
-        )
+        agenda = coordinated_turn.Directive(*self.parts.agenda, False)
+        personal = coordinated_turn.Directive(*self.parts.personal, True)
+        ordered = (agenda, personal) if agenda.start < personal.start else (personal, agenda)
+        return coordinated_turn.graph(turn, ordered, shared_activity=self.shared_activity)
 
 
 def paired(text: str, accepted: datetime, zone: str, *, allow_link: bool = False) -> Pair | None:
@@ -753,7 +744,8 @@ def paired(text: str, accepted: datetime, zone: str, *, allow_link: bool = False
         split.operation,
         split.memory,
         split.parts,
-        text if forms.indirect_subject(split.choice.title) else None,
+        text,
+        forms.indirect_subject(split.choice.title),
     )
 
 
@@ -772,7 +764,7 @@ class Coordinated:
         return tuple((p.start, p.end) for p in self.directives)
 
     def graph(self, turn: Intake) -> ClauseGraph | None:
-        if turn.text != self.original:
+        if turn.text != self.original or self != coordinated(turn.text, turn.accepted, turn.zone):
             return None
         return coordinated_turn.graph(turn, self.directives)
 

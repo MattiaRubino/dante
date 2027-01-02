@@ -401,6 +401,7 @@ async def admit(
     offered_times = None
     reading = None
     intake = None
+    native = None
     agenda_only = None
     protect_next = exclude_from_memory = False
     if view and not (existing and existing.replay):
@@ -614,34 +615,13 @@ async def admit(
                     if series or q.presentation_ref
                     else mixed_turn(q.question, now, view.effective_zone_id)
                 )
-                if (
-                    isinstance(pair, Coordinated)
-                    or (isinstance(pair, Pair) and pair.shared_activity)
-                ) and not pair.graph(intake):
+                if pair and not pair.graph(intake):
                     pair = None
                     route = "clarify"
                     personal_request = summary = course = fact = reading = None
                 if pair or series:
                     route = "mixed"
                     personal_request = summary = course = fact = reading = None
-    candidate_view = None
-    allow_title = False
-    if intake:
-        disposition = home_route(
-            intake,
-            route,
-            current=q.parent == q.head,
-            contextual=bool(q.source or q.quote or q.excerpt or q.presentation_ref),
-            writing=writing,
-            agenda_only=agenda_only is not None,
-            memory_excluded=exclude_from_memory,
-            personal_hint=personal.requires_local_handling,
-            native_personal=lambda: preferences.requested_operation(q, None) is not None,
-        )
-        route = disposition.route
-        candidate_view = disposition.projection
-        local_schedule_gap = disposition.local_schedule_gap
-        allow_title = disposition.allow_title
     if (
         view
         and existing
@@ -823,6 +803,26 @@ async def admit(
                 route = "objective_reply"
             elif binding.quantity_reply and quantity.continuing:
                 route = "objective_total"
+    # Finish local scope, veto and continuation resolution before considering
+    # any interpretation. No stale projection survives a later owner decision.
+    candidate_view = None
+    allow_title = False
+    if native is not None:
+        disposition = home_route(
+            native,
+            route,
+            current=q.parent == q.head,
+            contextual=bool(q.source or q.quote or q.excerpt or q.presentation_ref),
+            writing=writing,
+            agenda_only=agenda_only is not None,
+            memory_excluded=exclude_from_memory,
+            personal_hint=personal.requires_local_handling,
+            native_personal=lambda: preferences.requested_operation(q, None) is not None,
+        )
+        route = disposition.route
+        candidate_view = disposition.projection
+        local_schedule_gap = disposition.local_schedule_gap
+        allow_title = disposition.allow_title
     operation = route in {"simulate", "propose", "plan_clarification"}
     limited = route in {"availability", "move", "clarify", "monthly_clarify"}
     conversational = route in {"discussion", "dialogue", "interpret"}

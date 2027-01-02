@@ -4167,3 +4167,145 @@ def test_middle_subject_keeps_independent_duration_and_band_without_exposure(lan
             assert ActivityClaim.from_source(projection.native_intake())
             for residue in (" se possibile", " unless busy", "?", " e cambia il calendario"):
                 assert not build(replace(intake(raw + residue), locale=lang))
+
+
+@pytest.mark.parametrize("lang", ["it", "en"])
+@pytest.mark.parametrize("gap", ["  ", "\t", " \u00a0 "])
+def test_projection_restores_source_spans_and_masks_each_constituent(lang: str, gap: str) -> None:
+    from itertools import permutations
+
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+
+    en = lang == "en"
+    blocks = (
+        ("could you find me", "tomorrow", "43 free minutes", "from 2 pm to 6 pm")
+        if en
+        else ("mi puoi trovare", "domani", "43 minuti liberi", "dalle 14 alle 18")
+    )
+    ban = "Do not move anything" if en else "Non spostare niente"
+    protect = "Do not touch the series" if en else "Non toccare la serie"
+    verb = "Would you reschedule" if en else "Mi riprogrammi"
+    dest = "to 13:15" if en else "alle 13:15"
+    subject = "only Clay and glass on 2092-04-04" if en else "solo Argilla e vetro del 2092-04-04"
+    cases = [" ".join(order) + ". " + ban for order in permutations(blocks)]
+    cases.extend(
+        f"{protect}. {command}?"
+        for command in (
+            f"{verb} {subject} {dest}",
+            f"{dest}, {verb} {subject}",
+            f"{verb} {dest} {subject}",
+        )
+    )
+    for text in cases:
+        source = replace(intake(text.replace(" ", gap)), locale=lang)
+        clean = build(replace(intake(text), locale=lang))
+        projection = build(source)
+        assert clean
+        assert projection, text
+        assert projection.canonical == clean.canonical
+        assert projection.payload("route") == clean.payload("route")
+        assert restricted(source)
+        for part in projection.pieces:
+            assert source.text[part.start : part.start + len(part.literal)] == part.literal
+        extra = " Only if confirmed." if en else " Solo se confermato."
+        qualified = replace(intake(source.text + extra), locale=lang)
+        assert not build(qualified)
+        assert restricted(qualified)
+        cut = replace(intake(source.text.replace(gap, "\n", 1)), locale=lang)
+        assert not build(cut)
+    for prefix in (
+        "The document says " if en else "Il documento dice ",
+        "Show me how " if en else "Mostrami come ",
+    ):
+        assert not build(replace(intake((prefix + cases[0]).replace(" ", gap)), locale=lang))
+
+
+def test_revisit_follows_only_the_open_premise_on_verified_adjacent_sources() -> None:
+    from dante.modules.intelligence.application.turn_policy import resume_availability
+
+    root = replace(
+        intake(
+            TEXT.replace(
+                "oggi tra le 15 e le 18 ho 45 minuti consecutivi",
+                "domani dalle 02:30 alle 04:00 ho uno spazio libero",
+            ).replace("prima delle 14", "prima delle 02:15")
+        ),
+        accepted=datetime(2027, 10, 30, 20, tzinfo=UTC),
+    )
+
+    def step(text: str, rev: int) -> Intake:
+        return replace(
+            intake(text),
+            owner=root.owner,
+            branch=root.branch,
+            accepted=root.accepted + timedelta(minutes=rev),
+        ).bind_new_turn(root.branch, rev)
+
+    amount, window, deadline = step("45 minuti", 2), step("la seconda", 3), step("la prima", 4)
+    for prior in (
+        replace(root, revision=True),
+        replace(root, segments=(replace(root.segments[0], start=True), *root.segments[1:])),
+    ):
+        assert not resume_availability((prior,), amount, SCOPE).intent
+        assert not resume_availability((prior, amount, window), deadline, SCOPE).intent
+    first = resume_availability((root,), amount, SCOPE)
+    assert first.open_question
+    assert first.open_question.goal == "availability"
+    pending = resume_availability((root, amount), window, SCOPE)
+    assert pending.open_question
+    assert pending.open_question.goal == "watch"
+    resolved = resume_availability((root, amount, window), deadline, SCOPE)
+    assert resolved.intent
+    assert resolved.intent.conditional_request
+    assert pending.intent
+    assert pending.intent.window_start == resolved.intent.window_start
+    read, monitor = resolved.graph.parts
+    assert read.revision == 3
+    assert monitor.revision == 4
+    assert "reply2" not in read.sources
+    assert "reply2" in monitor.sources
+    assert not resolved.open_question
+    for invalid in (
+        step("la prima", 5),
+        replace(deadline, segments=(replace(deadline.segments[0], ref="foreign"),)),
+        step("45 minuti", 4),
+    ):
+        assert not resume_availability((root, amount, window), invalid, SCOPE).intent
+    assert not resume_availability((root, amount, window), deadline, Scope(15, True, False)).intent
+    completed = replace(intake(TEXT), owner=root.owner, branch=root.branch, accepted=root.accepted)
+    assert not resume_availability((completed,), amount, SCOPE).intent
+
+
+@pytest.mark.parametrize("lang", ["it", "en"])
+def test_indirect_questions_bind_to_their_own_punctuation_and_whole_interval(lang: str) -> None:
+    from itertools import permutations
+
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+
+    en = lang == "en"
+    questions = ("would I have", "would there be") if en else ("avrei", "ci sarebbero")
+    details = (
+        ("tomorrow", "43 free minutes", "from 2 pm to 6 pm")
+        if en
+        else ("domani", "43 minuti liberi", "dalle 14 alle 18")
+    )
+    for question in questions:
+        for parts in permutations((*details, question)):
+            body = ", ".join(parts)
+            turn = replace(intake(body + "?"), locale=lang)
+            projection = build(turn)
+            assert projection
+            (phrase,) = (piece for piece in projection.pieces if piece.role == "ask")
+            assert phrase.literal == question
+            assert phrase.public == f"[question] {question} ...?"
+            intent = partition(projection.native_intake(), SCOPE).intent
+            assert intent
+            assert intent.duration_minutes == 43
+            for suffix in (
+                ".",
+                ". Why?" if en else ". Perché?",
+                " unless it rains?" if en else " salvo pioggia?",
+            ):
+                different = replace(intake(body + suffix), locale=lang)
+                assert not build(different)
+                assert restricted(different)

@@ -3839,3 +3839,34 @@ def test_period_explanation_does_not_authorize_an_entire_slot(field: str, slot: 
     assert not asks_for_period(slot)
     assert requested(slot)
     assert not asks_for_period(field + " Change it.")
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_mixed_plan_binds_both_owners_and_rejects_stale_relative_dates(reverse: bool) -> None:
+    from dante.modules.memory.admission import coordinated
+
+    agenda = "Move Weaving tomorrow at 14"
+    memory = "Remember that for Cycling I prefer 45 minutes"
+    ordered = [agenda, memory]
+    if reverse:
+        ordered.reverse()
+    text = " and ".join(ordered)
+    turn = source(text)
+    pair = paired(text, START, turn.zone)
+    assert pair
+    assert not pair.shared_activity
+    plan = pair.graph(turn)
+    assert plan
+    assert not plan.links
+    assert [part.goal for part in plan.parts] == (
+        ["preference", "propose"] if reverse else ["propose", "preference"]
+    )
+    assert not replace(pair, memory=memory.replace("45", "20")).graph(turn)
+    assert not pair.graph(replace(turn, accepted=START + DAY))
+    assert not pair.graph(source(text + " if free"))
+    extended = text + ". Move Pottery tomorrow at 16"
+    group = coordinated(extended, START, turn.zone)
+    assert group
+    assert group.graph(source(extended))
+    assert not replace(group, agenda=agenda).graph(source(extended))
+    assert not replace(group, directives=group.directives[:-1]).graph(source(extended))

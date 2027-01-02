@@ -2144,6 +2144,33 @@ async def test_structured_delivery(
         )
         kind = Profile.AVAILABILITY
         roles = "day ask duration continuous window_start window_end"
+    elif case == "natural-modal":
+        case = "spoken-window"
+        query = (
+            "Tomorrow, from 3 pm to 6 pm, would I have 45 free minutes?"
+            if en
+            else "Domani, dalle 15 alle 18, avrei 45 minuti liberi?"
+        )
+        kind = Profile.AVAILABILITY
+        roles = "day window_start window_end ask duration continuous"
+    elif case == "natural-spaced":
+        case = "spoken-window"
+        query = (
+            "Tomorrow,  could  you  find me  45  free  minutes  from 3 pm  to 6 pm?"
+            if en
+            else "Domani,  mi  puoi trovare  45  minuti  liberi  dalle 15  alle 18?"
+        )
+        kind = Profile.AVAILABILITY
+        roles = "day ask duration continuous window_start window_end"
+    elif case == "natural-infix":
+        case = "move"
+        query = (
+            f"Could  you move  to  11:30  just  Inglese on {NEXT}?"
+            if en
+            else f"Mi  sposti  alle  11:30  solo  Inglese del {NEXT}?"
+        )
+        kind = Profile.MOVE
+        roles = "move new_start one_occurrence target"
     elif case == "natural-move":
         case = "move"
         query = (

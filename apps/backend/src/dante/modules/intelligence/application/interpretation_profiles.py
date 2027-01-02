@@ -54,8 +54,8 @@ def profile_validator(profile: HomeProfile) -> str:
         return "whole-calendar-subject-v3"
     return {
         Profile.MEMORY: "linked-anchors-v9",
-        Profile.AVAILABILITY: "anchors-v10",
-        Profile.MOVE: "anchors-v5",
+        Profile.AVAILABILITY: "anchors-v11",
+        Profile.MOVE: "anchors-v6",
     }[profile]
 
 

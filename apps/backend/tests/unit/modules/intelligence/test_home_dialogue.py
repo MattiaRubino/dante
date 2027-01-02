@@ -1609,6 +1609,10 @@ def test_structured_home_only_allows_an_exact_single_current_projection(
     assert projection
     dest = g.interpretation(Profile.MEMORY, "it")
     old_policies = {
+        "home-interpret-single_move_interpretation_v1-it-10": "b7e899ce0ae760c3b686d7a2d3f1f59d3f02e0ee1cd8d234717c118bf8692c91",
+        "home-interpret-single_move_interpretation_v1-en-10": "d8711f43cfce88c6431dbaa64714a3f825e2acf0dc251437f1be16a093740180",
+        "home-interpret-availability_watch_v1-it-12": "57236531a868a042e0d53286efd864a9e2d7fe1eea91a12e268bc4e31fb9c3ae",
+        "home-interpret-availability_watch_v1-en-12": "b674010909bc006d3c517e2935b208bb037bf76d53fe25a90ef1379e6877c517",
         "home-interpret-single_move_interpretation_v1-it-9": "38d63cdfdb7ae7a5ba873ca7c9c6857315d82a6011b5415d1bbfe69685517895",
         "home-interpret-single_move_interpretation_v1-en-9": "29b3f7de70ff795602b0cb3cc1909b7ad01fc547d1405a76d18056ab608710a3",
         "home-interpret-memory_claim_v1-it-10": "c40af239c6870e49107a8ed49aea680d6b052e9ba25903acb768a2ed5b74d46d",
@@ -1643,8 +1647,8 @@ def test_structured_home_only_allows_an_exact_single_current_projection(
     assert dest.validator == "linked-anchors-v9"
     for locale in ("it", "en"):
         move = g.interpretation(Profile.MOVE, locale)
-        assert move.validator == "anchors-v5"
-        assert move.policy == f"home-interpret-single_move_interpretation_v1-{locale}-10"
+        assert move.validator == "anchors-v6"
+        assert move.policy == f"home-interpret-single_move_interpretation_v1-{locale}-11"
         assert "object pronoun" in move.instructions
         legacy = f"home-interpret-single_move_interpretation_v1-{locale}-7"
         assert g.historical_profile(legacy, old_policies[legacy], move.model, move.tariff.version)
@@ -1658,8 +1662,8 @@ def test_structured_home_only_allows_an_exact_single_current_projection(
         )
         monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", old_policies[legacy])
         assert not g.qualified(Profile.AVAILABILITY, locale)
-        assert current.validator == "anchors-v10"
-        assert current.policy == f"home-interpret-availability_watch_v1-{locale}-12"
+        assert current.validator == "anchors-v11"
+        assert current.policy == f"home-interpret-availability_watch_v1-{locale}-13"
         assert "role continuous, never ask or duration" in current.instructions
         assert "single slot phrase" in current.instructions
     monkeypatch.setenv("DANTE_UAT_INTERPRETATION_ROUTES", dest.digest)
@@ -2108,6 +2112,34 @@ def test_only_independent_reads_survive_a_separate_protected_clause(
             "standard-short-2026-12-19-sol",
             "gpt-6.2-sol",
             "home-sol-v9",
+        ),
+        (
+            "home-interpret-single_move_interpretation_v1-it-10",
+            "b7e899ce0ae760c3b686d7a2d3f1f59d3f02e0ee1cd8d234717c118bf8692c91",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-single_move_interpretation_v1-it-10",
+        ),
+        (
+            "home-interpret-single_move_interpretation_v1-en-10",
+            "d8711f43cfce88c6431dbaa64714a3f825e2acf0dc251437f1be16a093740180",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-single_move_interpretation_v1-en-10",
+        ),
+        (
+            "home-interpret-availability_watch_v1-it-12",
+            "57236531a868a042e0d53286efd864a9e2d7fe1eea91a12e268bc4e31fb9c3ae",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-availability_watch_v1-it-12",
+        ),
+        (
+            "home-interpret-availability_watch_v1-en-12",
+            "b674010909bc006d3c517e2935b208bb037bf76d53fe25a90ef1379e6877c517",
+            "standard-short-2026-12-19-luna",
+            "gpt-6-luna",
+            "home-interpret-availability_watch_v1-en-12",
         ),
         (
             "home-interpret-single_move_interpretation_v1-it-9",

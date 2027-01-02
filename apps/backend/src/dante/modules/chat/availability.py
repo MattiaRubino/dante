@@ -199,24 +199,19 @@ def _prompted(record: Historical, decision: Decision) -> bool:
     """Match the question actually presented, including a conditional deadline."""
     reading = record.reading
     query = decision.part("availability")
-    if query is None or query.ref != reading.clause or record.offer:
+    pending = decision.open_question
+    if not pending or query is None or query.ref != reading.clause or record.offer:
         return False
     if isinstance(reading, LimitPart):
-        return (
-            reading.reason == "needs_input"
-            and record.conditional is None
-            and query.reason in {"duration", "missing_time", "repeated_time"}
-        )
-    watch = decision.part("watch")
+        return reading.reason == "needs_input" and record.conditional is None and pending is query
     return bool(
         reading.result == "NO_WINDOW"
         and decision.condition_known
         and record.conditional
         and record.conditional.admission == "UNRESOLVED"
         and record.conditional.current is None
-        and watch
-        and record.conditional.clause == watch.ref
-        and watch.reason in {"missing_time", "repeated_time"}
+        and pending.goal == "watch"
+        and record.conditional.clause == pending.ref
     )
 
 

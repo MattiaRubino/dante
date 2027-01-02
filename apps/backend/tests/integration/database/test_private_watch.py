@@ -3671,3 +3671,38 @@ async def test_two_workers_preserve_one_grid_across_revision_gap_and_stop(
         ]
         assert all(row.due_at == BASE + row.slot * 15 * MIN for row in history)
         assert [row.revision for row in history] == [1] * 6 + [2] * 2
+
+
+async def test_unresolved_search_condition_never_reads_or_delegates(
+    home: Scenario,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from itertools import permutations
+
+    from dante.modules.chat import availability as reads
+
+    def unexpected(*args: object, **kwargs: object) -> None:
+        pytest.fail("A residual condition cannot authorize calendar or model access")
+
+    monkeypatch.setattr(reads, "assess", unexpected)
+    monkeypatch.setattr(service, "prepare", unexpected)
+    for parts in permutations(
+        ("could you check whether", "tomorrow", "from 9 am to 11 am", "an hour free")
+    ):
+        for separator in (", ", "  "):
+            question = separator.join(parts) + " unless it rains?"
+            request = ChatSend(id=uuid4(), request=uuid4(), question=question, language="en")
+            async with home.factory.begin() as db:
+                result, job = await service.admit(
+                    db, home.ctx.principal, request, IDLE, identity=home.ctx, watch_cadence=15
+                )
+                assert not job
+                assert not result.timeline_changed
+                row = await db.get(Turn, result.turn)
+                assert row
+                assert not row.charge
+                assert row.availability_receipt
+                detail = reads.Historical.load(row.availability_receipt)
+                assert isinstance(detail.reading, LimitPart)
+                assert not detail.offer
+    assert await counts(home) == (0, 0, 0)

@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from . import preference_language as forms
 from .conversation import CHOICE
 from .timeline_intent import qualified
+from .turn_graph import compact_spacing, source_edges
 
 _ORDER = r"ricorda(?:ti)?(?: che)?|correggi|aggiorna|remember(?: that)?|update"
 _ATTITUDE = forms.ATTITUDE
@@ -109,13 +110,6 @@ def list_reference(text: str) -> bool:
     )
 
 
-_GAP = re.compile(r"[^\S\r\n]+")
-
-
-def _compact(text: str) -> str:
-    return _GAP.sub(" ", text)
-
-
 # Broad personal scheduling signals only. Do not treat colloquial
 # suitability as an instruction to save, or infer the missing subject.
 _SUITABILITY = re.compile(
@@ -132,7 +126,7 @@ def _personal_signal(value: str) -> bool:
 
 def restricted(text: str) -> bool:
     # Negative signal only. Home verifies native ownership before using this fence.
-    text = _compact(text)
+    text = compact_spacing(text)
     return forms.memory_directive(text) or bool(_personal_signal(text) and _VALUE.search(text))
 
 
@@ -141,7 +135,7 @@ _DIMENSION_VALUE = re.compile(rf"\b(?:{_AMOUNT}|{_PERIOD})\b", re.I)
 
 def fragmented(direct: list[str]) -> bool:
     """A cross-sentence hint with a typed value never joins two claims."""
-    direct = [_compact(s) for s in direct]
+    direct = [compact_spacing(s) for s in direct]
     return any(_personal_signal(s) for s in direct) and any(
         _DIMENSION_VALUE.search(s) for s in direct
     )
@@ -292,16 +286,16 @@ def preference(
 ) -> tuple[list[Field], str] | None:
     if len(text) > 350:
         return None
-    compact = _compact(text)
-    secondary = (_compact(tail[0]), tail[1]) if tail else None
+    compact = compact_spacing(text)
+    secondary = (compact_spacing(tail[0]), tail[1]) if tail else None
     parsed = _parse(compact, start, secondary, it, allow_reference=allow_reference)
     if not parsed or (compact == text and secondary == tail):
         return parsed
     # Keep offsets in the original statement, including any correction after a
     # comma. Only the local canonical form may lose repeated spaces.
     fields, canonical = parsed
-    first = _boundaries(text, start)
-    second = _boundaries(*tail) if tail else []
+    first = source_edges(text, start)
+    second = source_edges(*tail) if tail else []
     restored = []
     for field in fields:
         offset, edges = (tail[1], second) if tail and field.start >= tail[1] else (start, first)
@@ -310,13 +304,6 @@ def preference(
         raw = tail[0] if tail and edges is second else text
         restored.append(Field(field.role, field.scope, left, raw[left - offset : right - offset]))
     return restored, canonical
-
-
-def _boundaries(raw: str, offset: int) -> list[int]:
-    """Original character boundary for each compacted character, plus the end."""
-    return [offset + m.start() for m in re.finditer(r"[^\S\r\n]+|[\s\S]", raw)] + [
-        offset + len(raw)
-    ]
 
 
 def _coordinated_week(text: str) -> re.Match[str] | None:

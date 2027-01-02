@@ -10,6 +10,19 @@ from itertools import pairwise
 from uuid import UUID, uuid5
 from zoneinfo import ZoneInfo
 
+_GAP = re.compile(r"[^\S\r\n]+")
+
+
+def compact_spacing(text: str) -> str:
+    return _GAP.sub(" ", text)
+
+
+def source_edges(raw: str, offset: int) -> list[int]:
+    """Original character boundary for each compacted character, plus the end."""
+    return [offset + m.start() for m in re.finditer(r"[^\S\r\n]+|[\s\S]", raw)] + [
+        offset + len(raw)
+    ]
+
 
 class Mode(StrEnum):
     DIRECT = "direct"
@@ -95,7 +108,7 @@ _NO_LOOKUP_EXAMPLE = re.compile(
 
 def discussion(text: str) -> bool:
     """Only explicit discussion can bypass the operational recognizers."""
-    clean = text.strip()
+    clean = compact_spacing(text.strip())
     return bool(
         _example(clean)
         or _REPORTED.search(clean)
@@ -171,7 +184,7 @@ def prepare(
         ):
             continue
         fragment = text[start : i + 1]
-        clean = fragment.strip()
+        clean = compact_spacing(fragment.strip())
         mode = Mode.DIRECT
         if external:
             mode = Mode.EXTERNAL
@@ -472,12 +485,19 @@ def revise(
     affected = previous.affected(changed)
     if affected & uncertain:
         return Revision(RevisionState.RECONCILE, previous, affected)
-    if affected & terminal:
+    # Invalidating a prerequisite is not authority to reopen a withdrawn,
+    # denied or unsupported dependent. Keep its original revision and reason.
+    closed = {
+        p.ref
+        for p in previous.parts
+        if p.state in (State.SUPERSEDED, State.BLOCKED, State.UNSUPPORTED)
+    }
+    if affected & terminal or changed & closed:
         return Revision(RevisionState.TERMINAL, previous, affected)
     revision = expected_revision + 1
     parts = tuple(
         replace(p, revision=revision, state=State.NEEDS_INPUT, reason="basis_changed")
-        if p.ref in affected
+        if p.ref in affected and p.ref not in closed
         else p
         for p in previous.parts
     )

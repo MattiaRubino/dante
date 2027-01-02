@@ -46,7 +46,12 @@ from dante.modules.intelligence.application.turn_graph import (
     revise,
     revisit,
 )
-from dante.modules.intelligence.application.turn_policy import Scope, home_plan, partition
+from dante.modules.intelligence.application.turn_policy import (
+    NativePlan,
+    Scope,
+    home_plan,
+    partition,
+)
 
 NOW = datetime(2027, 1, 14, 11, tzinfo=UTC)
 
@@ -1501,7 +1506,8 @@ def test_home_route_applies_one_gate_to_structured_requests_and_titles(language:
         )
 
         for source in (subject, move, availability):
-            decision = select(source, "dialogue")
+            plan: NativePlan[None] = home_plan(source, lambda *_: None, quoted=False)
+            decision = select(plan, "dialogue")
             expected = (
                 "clarify"
                 if not allowed
@@ -1513,7 +1519,7 @@ def test_home_route_applies_one_gate_to_structured_requests_and_titles(language:
             assert bool(decision.projection) == (expected == "interpret")
             assert not decision.allow_title
             for native in ("read", "simulate", "mixed", "discussion", "silent", "personal"):
-                protected = select(source, native)
+                protected = select(plan, native)
                 assert protected.route == native
                 assert not protected.projection
                 assert not protected.allow_title
@@ -1528,14 +1534,32 @@ def test_home_route_applies_one_gate_to_structured_requests_and_titles(language:
                 ),
                 language,
             )
-            gap = select(undated, "dialogue")
+            gap = select(home_plan(undated, lambda *_: None, quoted=False), "dialogue")
             assert gap.route == "clarify"
             assert not gap.projection
             assert not gap.allow_title
             assert gap.local_schedule_gap == allowed
-        assert select(title, "dialogue").allow_title == allowed
-        assert select(subject, "propose").route == "propose"
-        assert select(move, "propose").route == ("interpret" if allowed else "propose")
+        assert (
+            select(home_plan(title, lambda *_: None, quoted=False), "dialogue").allow_title
+            == allowed
+        )
+        assert (
+            select(home_plan(subject, lambda *_: None, quoted=False), "propose").route == "propose"
+        )
+        # Another owner changed the native disposition. Never reinterpret that decision.
+        move_plan: NativePlan[None] = home_plan(move, lambda *_: None, quoted=False)
+        assert select(move_plan, "propose").route == "propose"
+        assert not select(move_plan, "propose").projection
+        # A generic title match must not absorb a qualifier in the original plan.
+        (item,) = move_plan.graph.parts
+        generic = replace(
+            move_plan,
+            graph=replace(
+                move_plan.graph,
+                parts=(replace(item, goal="propose", state=State.READY, reason="native"),),
+            ),
+        )
+        assert select(generic, "propose").route == ("interpret" if allowed else "propose")
 
 
 @pytest.mark.parametrize("language", ["it", "en"])
@@ -1669,3 +1693,182 @@ def test_title_boundaries_hold_across_independent_calendar_interpreters() -> Non
                 assert not changes(plain + "; " + text, NOW.date()), text
                 assert not extraction(text, NOW.date()), text
                 assert home_plan(make(text), lambda *_: None, quoted=False).route != "propose"
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_split_or_resolved_plan_cannot_be_replaced_by_a_masked_request(language: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, home_route
+
+    original = make(
+        "Domani mi trovi 32 minuti liberi dalle 14 alle 18? Non spostare niente."
+        if language == "it"
+        else "Tomorrow find me 32 free minutes from 2 pm to 6 pm. Do not move anything.",
+        language,
+    )
+    assert build(original)
+    unresolved: NativePlan[None] = home_plan(original, lambda *_: None, quoted=False)
+    (first,) = unresolved.graph.parts
+    second = replace(first, ref=uuid4(), goal="watch", state=State.BLOCKED, reason="access")
+    for parts in ((first, second), (second, first), (replace(first, state=State.READY),)):
+        plan = replace(unresolved, graph=ClauseGraph(original, parts))
+        route = home_route(
+            plan,
+            "dialogue",
+            current=True,
+            contextual=False,
+            writing=False,
+            agenda_only=False,
+            memory_excluded=False,
+            personal_hint=lambda _: False,
+            native_personal=lambda: False,
+        )
+        assert route.route == "clarify"
+        assert not route.projection
+        assert not route.allow_title
+
+    command = (
+        "Controlla se domani dalle 14 alle 18 ho 32 minuti liberi."
+        if language == "it"
+        else "Check tomorrow from 2 pm to 6 pm for 32 free minutes."
+    )
+    for gap in (" ", "   ", "\t", "\u00a0 "):
+        turn = make(command.replace(" ", gap), language)
+        native: NativePlan[None] = home_plan(turn, lambda *_: None, quoted=False)
+        assert native.route == "availability"
+        assert not native.permits_interpretation(native.route)
+        decision = partition(turn, Scope(own_calendar=True))
+        assert decision.intent
+        assert decision.intent.duration_minutes == 32
+        assert decision.graph.intake is turn
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_dated_occurrence_never_absorbs_a_second_coordinate(language: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import build, restricted
+    from dante.modules.intelligence.application.turn_policy import instance_request
+
+    en = language == "en"
+    subject = "North Studio" if en else "Studio Nord"
+    date = "on 2090-03-07" if en else "del 2090-03-07"
+    time = "to 15" if en else "alle 15"
+    verb = "Move only" if en else "Sposta solo"
+    modal = "Would you move just" if en else "Mi sposti solo"
+    extras = (
+        ("today", "on 2090-03-06", "for 18 minutes", "at 11")
+        if en
+        else ("oggi", "del 2090-03-06", "di 18 minuti", "alle 11")
+    )
+    for gap in (" ", "   ", "\t"):
+        native = make(f"{verb} {subject} {date} {time}".replace(" ", gap), language)
+        resolved = instance_request(native)
+        assert resolved
+        assert resolved.title == subject
+        assert not build(native)
+        for extra in extras:
+            for action, tail in ((verb, ""), (modal, "?")):
+                turn = make(
+                    f"{action} {subject} {extra} {date} {time}{tail}".replace(" ", gap), language
+                )
+                assert not instance_request(turn)
+                assert not build(turn)
+                assert restricted(turn)
+                assert not partition(turn, Scope(own_calendar=True)).preview
+                assert home_plan(turn, lambda *_: None, quoted=False).route not in {
+                    "propose",
+                    "simulate",
+                }
+
+
+@pytest.mark.parametrize("closed", [State.SUPERSEDED, State.BLOCKED, State.UNSUPPORTED])
+@pytest.mark.parametrize("relation", [Relation.WHEN, Relation.REQUIRES, Relation.LIMITS])
+def test_revision_does_not_restore_authority_to_a_closed_dependent(
+    closed: State, relation: Relation
+) -> None:
+    turn = make("Leggi. Avvisa. Proponi.")
+    a, b, c = tuple(
+        Part(turn.key(s.ref, "work"), (s.ref,), "work", State.READY, "ok", 1) for s in turn.segments
+    )
+    b = replace(b, state=closed, reason="closed")
+    graph = ClauseGraph(
+        turn,
+        (a, b, c),
+        (
+            Link(a.ref, b.ref, relation, "verified" if relation is Relation.WHEN else None),
+            Link(b.ref, c.ref, Relation.REQUIRES),
+        ),
+    )
+    changed = frozenset({a.ref})
+    revised = revise(graph, changed, 1)
+    assert revised.state is RevisionState.UPDATED
+    assert revised.invalidated == {a.ref, b.ref, c.ref}
+    assert revised.graph.parts[1] is b
+    assert revised.graph.parts[2].state is State.NEEDS_INPUT
+    assert not revised.graph.ordered()
+    assert revise(graph, frozenset({b.ref}), 1).state is RevisionState.TERMINAL
+    assert revise(graph, changed, 1, uncertain=frozenset({b.ref})).state is RevisionState.RECONCILE
+
+
+@pytest.mark.parametrize("language", ["it", "en"])
+def test_open_scopes_across_constituent_orders_and_unrepresented_conditions(language: str) -> None:
+    from dante.modules.intelligence.application.interpretation_routes import home_route
+
+    en = language == "en"
+    details = (
+        ("tomorrow", "from 9 am to 11 am", "an hour free")
+        if en
+        else ("domani", "dalle 9 alle 11", "un\u2019ora libera")
+    )
+    requests = (
+        ("would I have", "can you find me", "could you check whether")
+        if en
+        else ("avrei", "mi cercheresti", "riesci a verificare se")
+    )
+    cases = [
+        (gap.join(sequence), " unless it rains?" if en else " se non piove?")
+        for request in requests
+        for sequence in permutations((request, *details))
+        for gap in (", ", "  ")
+    ]
+    verbs = (
+        ("Can you move", "Would you reschedule") if en else ("Riesci a spostare", "Mi riprogrammi")
+    )
+    for title, verb in product(
+        ("Restauro 3D", "Mosaico", "Piano e voce", "A7", "North Studio"), verbs
+    ):
+        target = ("only " + title + " on " if en else "solo " + title + " del ") + "2091-02-14"
+        time = "to 11:10" if en else "alle 11:10"
+        cases.extend(
+            ("  ".join(order), " only if approved?" if en else " solo se approvato?")
+            for order in ((time, verb, target), (verb, target, time), (verb, time, target))
+        )
+    for body, condition in cases:
+        for suffix in ("?", condition):
+            turn = make(body + suffix, language)
+            native = home_plan(
+                turn,
+                lambda question, today: parse_ask(question, today, None, prior_kind="follow"),
+                quoted=False,
+            )
+            selected = home_route(
+                native,
+                native.route,
+                current=True,
+                contextual=False,
+                writing=False,
+                agenda_only=False,
+                memory_excluded=False,
+                personal_hint=lambda _: False,
+                native_personal=lambda: False,
+            )
+            assert not selected.allow_title
+            if suffix == "?":
+                assert selected.route == "interpret", turn.text
+                assert selected.projection
+                assert selected.projection.current()
+            else:
+                assert not selected.projection
+                assert selected.route in {"clarify", "availability"}
+                if selected.route == "availability":
+                    decision = partition(turn, Scope(15, True, True))
+                    assert not decision.intent
+                    assert decision.graph.parts[0].reason == "residual_scope"

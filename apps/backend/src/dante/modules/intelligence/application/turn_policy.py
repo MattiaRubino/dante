@@ -20,7 +20,20 @@ from .duration_language import explicit_minutes
 from .interpretation import Anchor, Candidate, ProposalError
 from .interpretation_profiles import Profile
 from .preference_language import ADDITIVE
-from .turn_graph import ClauseGraph, Intake, Link, Mode, Part, Relation, State, discussion
+from .turn_graph import (
+    ClauseGraph,
+    Intake,
+    Link,
+    Mode,
+    Part,
+    Relation,
+    RevisionState,
+    State,
+    compact_spacing,
+    direct_source,
+    discussion,
+    revise,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,6 +123,28 @@ class Decision:
             and query.state is State.BLOCKED
             and query.reason == "alert_required"
         )
+
+    @property
+    def open_question(self) -> Part | None:
+        """Only one unresolved semantic premise may receive the next reply."""
+        query = self.part("availability")
+        if not query:
+            return None
+        if query.state is State.NEEDS_INPUT and query.reason in {
+            "duration",
+            "missing_time",
+            "repeated_time",
+        }:
+            return query
+        if query.state is State.READY and self.condition_known:
+            watch = self.part("watch")
+            if (
+                watch
+                and watch.state is State.NEEDS_INPUT
+                and watch.reason in {"missing_time", "repeated_time"}
+            ):
+                return watch
+        return None
 
     def part(self, goal: str) -> Part | None:
         return next((p for p in self.graph.parts if p.goal == goal), None)
@@ -382,6 +417,22 @@ def _anchors(match: re.Match[str], ref: str, start: int, scope: str) -> set[Anch
     }
 
 
+def calendar_surface(turn: Intake) -> Intake:
+    """Parse horizontal gaps without ever joining clauses or changing the source record."""
+    raw = turn.text
+    compact = compact_spacing(raw)
+    if raw == compact:
+        return turn
+    # Segments always end at punctuation or a newline, never inside a gap.
+    segments = []
+    offset = 0
+    for segment in turn.segments:
+        text = compact_spacing(segment.text)
+        segments.append(replace(segment, start=offset, text=text))
+        offset += len(text)
+    return replace(turn, segments=tuple(segments))
+
+
 def _requires_alert(turn: Intake) -> bool:
     """The alert is a prerequisite, never a stand-alone grant to start monitoring."""
     required = False
@@ -469,7 +520,8 @@ def _week_bounds(day: datetime, zone: str, week: str) -> tuple[datetime, datetim
 def _availability(
     t: Intake, scope: Scope, candidate: Candidate | None, *, replies: tuple[Intake, ...] = ()
 ) -> Decision:
-    if _requires_alert(t):
+    surface = calendar_surface(t) if candidate is None else t
+    if _requires_alert(surface):
         if scope.panel is not True:
             return _single(t, "availability", State.BLOCKED, "alert_required")
         # A channel by itself supplies neither terms nor an authorized mandate.
@@ -481,7 +533,7 @@ def _availability(
     wrefs: list[str] = []
     bans: list[str] = []
     cancelled = unknown = choice = False
-    for ref, start, text, guard in calendar_clauses(t, _AVAILABILITY_GUARDS):
+    for ref, start, text, guard in calendar_clauses(surface, _AVAILABILITY_GUARDS):
         if not guard:
             parts_here = _query(text, ref, start)
             if not parts_here and candidate is None and availability_language.slot_hint(text):
@@ -652,6 +704,10 @@ def _availability(
     )
 
 
+_DATED_SUBJECT = re.compile(
+    r"(?:solo|only) (?:l['\u2019]occorrenza |the occurrence )?(.{1,160}?) (?:del|il|on) (\d{4}-\d{2}-\d{2}|oggi|domani|today|tomorrow)",
+    re.I,
+)
 _ACK = re.compile(r"(?:(?:e|poi) )?avvisami quando hai fatto|(?:then )?let me know when done", re.I)
 
 
@@ -661,7 +717,8 @@ def _move(t: Intake, scope: Scope, candidate: Candidate | None) -> Decision:
     follow: list[str] = []
     move = None
     preview = False
-    for s in t.segments:
+    surface = calendar_surface(t) if candidate is None else t
+    for s in surface.segments:
         text = s.text.strip(" \t\r\n.?!;")
         start = s.start + s.text.find(text)
         correction = re.search(r",\s*(?=(?:anzi|actually)\b)", text, re.I)
@@ -696,7 +753,9 @@ def _move(t: Intake, scope: Scope, candidate: Candidate | None) -> Decision:
         expected.update(_anchors(m, s.ref, start, "change"))
     if not move:
         return _single(t, "move", State.NEEDS_INPUT, "target")
-    if timeline_intent.qualified(move["target"].partition(" ")[2]):
+    dated = _DATED_SUBJECT.fullmatch(move["target"])
+    subject = dated[1] if dated else move["target"].partition(" ")[2]
+    if timeline_intent.qualified(subject) or timeline_intent.unresolved_coordinates(subject):
         return _single(t, "move", State.NEEDS_INPUT, "residual_scope")
     _check(candidate, expected, recoverable=frozenset({"preview_only", "protect_series"}))
     selected = [item for item in scope.occurrences if item.label == move["target"]]
@@ -743,18 +802,43 @@ def resume_availability(history: tuple[Intake, ...], reply: Intake, scope: Scope
             turn.owner != reply.owner
             or turn.branch != reply.branch
             or turn.zone != reply.zone
-            or any(s.mode is not Mode.DIRECT for s in turn.segments)
+            or not direct_source(turn)
             for turn in previous
         )
         or any(
             len(new.segments) != 1
-            or old.revision >= new.revision
+            or old.revision + 1 != new.revision
             or old.accepted.astimezone(UTC) > new.accepted.astimezone(UTC)
             for old, new in zip(history, previous[1:], strict=True)
         )
     ):
         return _single(reply, "availability", State.NEEDS_INPUT, "scope")
-    return _availability(history[0], scope, None, replies=previous[1:])
+    # Reconstruct each question on the original civil date, with today's
+    # authority. No provider, observation or effect is replayed here.
+    decision = partition(history[0], scope)
+    for index, answer in enumerate(previous[1:], 1):
+        changed = decision.open_question
+        if changed is None:
+            return _single(reply, "availability", State.NEEDS_INPUT, "scope")
+        delta = revise(decision.graph, frozenset({changed.ref}), answer.revision - 1)
+        if delta.state is not RevisionState.UPDATED:
+            return _single(reply, "availability", State.NEEDS_INPUT, "scope")
+        updated = _availability(history[0], scope, None, replies=previous[1 : index + 1])
+        # A reply to a deadline cannot revise the window. Keep the semantic
+        # revision of unaffected parts but bind the new read to this request.
+        for part in decision.graph.parts:
+            if part.ref in delta.invalidated:
+                continue
+            current = updated.part(part.goal)
+            if not current or replace(current, ref=part.ref, revision=part.revision) != part:
+                return _single(reply, "availability", State.NEEDS_INPUT, "scope")
+            parts = tuple(
+                replace(p, revision=part.revision) if p is current else p
+                for p in updated.graph.parts
+            )
+            updated = replace(updated, graph=replace(updated.graph, parts=parts))
+        decision = updated
+    return decision
 
 
 def partition(turn: Intake, scope: Scope, proposal: Candidate | None = None) -> Decision:
@@ -767,7 +851,7 @@ def partition(turn: Intake, scope: Scope, proposal: Candidate | None = None) -> 
     if proposal and proposal.profile is Profile.MEMORY:
         return _single(turn, "memory", State.INFORMATION_ONLY, "candidate_only")
     if (proposal and proposal.profile is Profile.MOVE) or (
-        not proposal and _MOVE.match(turn.text.strip())
+        not proposal and _MOVE.match(compact_spacing(turn.text.strip()))
     ):
         return _move(turn, scope, proposal)
     return _availability(turn, scope, proposal)
@@ -838,17 +922,17 @@ def following_request(turn: Intake) -> FollowingRequest | None:
 
 def instance_request(turn: Intake) -> InstanceRequest | None:
     """Bind the entire direct clause graph to a dated, uniquely resolvable title."""
-    if len(turn.text) > 480 or "?" in turn.text or not (match := _MOVE.match(turn.text.strip())):
+    if (
+        len(turn.text) > 480
+        or "?" in turn.text
+        or not (match := _MOVE.match(compact_spacing(turn.text.strip())))
+    ):
         return None
     outcome = partition(turn, Scope())
     part = outcome.part("move")
     if not part or part.reason != "target_or_time":
         return None
-    name = re.fullmatch(
-        r"(?:solo|only) (?:l['\u2019]occorrenza |the occurrence )?(.{1,160}?) (?:del|il|on) (\d{4}-\d{2}-\d{2}|oggi|domani|today|tomorrow)",
-        match["target"],
-        re.I,
-    )
+    name = _DATED_SUBJECT.fullmatch(match["target"])
     if not name or timeline_intent.qualified(name[1]) or timeline_intent.calendar_pointer(name[1]):
         return None
     today = turn.accepted.astimezone(ZoneInfo(turn.zone)).date()
@@ -984,6 +1068,24 @@ class NativePlan[T]:
     def route(self) -> str:
         return self.graph.parts[0].goal
 
+    def permits_interpretation(self, route: str) -> bool:
+        """P2 may resolve one open scope, never replace a resolved or split plan."""
+        if route != self.route or len(self.graph.parts) != 1:
+            return False
+        (part,) = self.graph.parts
+        if route == "dialogue":
+            return part.state is State.INFORMATION_ONLY
+        if route == "propose":
+            # The calendar projection independently excludes a resolved instance.
+            # A generic title may still hide an occurrence qualifier.
+            return part.state is State.READY
+        return part.state is State.NEEDS_INPUT and part.reason in {
+            "residual_scope",
+            "correction",
+            "query",
+            "restricted",
+        }
+
 
 def home_plan[T](
     turn: Intake, recognize: Callable[[str, date], T | None], *, quoted: bool
@@ -1007,7 +1109,8 @@ def home_plan[T](
         return result("clarify", State.NEEDS_INPUT)
     if quoted:
         return result("dialogue", State.INFORMATION_ONLY)
-    if _requires_alert(turn):
+    calendar = calendar_surface(turn)
+    if _requires_alert(calendar):
         return NativePlan(partition(turn, Scope()).graph)
     day = turn.accepted.astimezone(ZoneInfo(turn.zone)).date()
     if timeline_intent.one_off_minutes(text) is not None:
@@ -1035,6 +1138,7 @@ def home_plan[T](
     batch = change_intent.changes(text, day)
     if batch:
         return result("simulate" if batch[0] else "propose")
+    text = calendar.text
     if (
         (_QUERY_HINT.search(text) and availability_language.has_window(text))
         or _MOVE.match(text)
@@ -1057,7 +1161,7 @@ def home_plan[T](
         }:
             return NativePlan(decision.graph)
     if availability_language.has_window(text) and any(
-        _MISSING[-1].search(segment.text.rstrip(".?!; ")) for segment in turn.segments
+        _MISSING[-1].search(segment.text.rstrip(".?!; ")) for segment in calendar.segments
     ):
         decision = partition(turn, Scope())
         if decision.graph.parts[0].reason == "duration":

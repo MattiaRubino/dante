@@ -110,6 +110,16 @@ _AMBIGUOUS = re.compile(
 )
 
 
+def unresolved_coordinates(title: str) -> bool:
+    """A second time, date or duration cannot be part of an implicit name."""
+    return bool(
+        _DATE.search(title)
+        or _RESIDUAL_CLOCK.search(title)
+        or _TYPED_AMOUNT.search(title)
+        or forms.unresolved_length(title)
+    )
+
+
 def ambiguous_title(raw: str) -> bool:
     if len(raw) > 1 and (raw[0], raw[-1]) in {('"', '"'), ("«", "»")}:
         return False

@@ -7,7 +7,7 @@ by the interpreter is ever used to construct a domain request.
 import json
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from uuid import UUID
 
 from ..contracts.bounded_json import Bounds
@@ -25,7 +25,16 @@ from .interpretation import (
     prepare_view,
 )
 from .interpretation_profiles import Profile
-from .turn_graph import Intake, Mode, Segment, direct_source, matches_direct, prepare
+from .turn_graph import (
+    Intake,
+    Mode,
+    Segment,
+    compact_spacing,
+    direct_source,
+    matches_direct,
+    prepare,
+    source_edges,
+)
 
 _LIMITS = Limits(Bounds(8192, 6, 400, 5), 40, 180, 12000, 19968, 1536, 100, 45000, 100_000_000)
 
@@ -224,7 +233,9 @@ _QUERY = tuple(
 )
 _QUESTIONS = (_INTERROGATIVE, *_QUERY)
 _MOVE_VERB = r"(?:(?:mi )?(?:sposti|riprogrammi)|sposta(?:re|rmi|mi)?|move|reschedule|riprogramma(?:re|rmi|mi)?)"
-_ACTION = rf"(?P<move>{_REQUEST}{_MOVE_VERB}) (?P<one_occurrence>solo|soltanto|only|just)"
+_VERB = rf"(?P<move>{_REQUEST}{_MOVE_VERB})"
+_ONLY = r"(?P<one_occurrence>solo|soltanto|only|just)"
+_ACTION = rf"{_VERB} {_ONLY}"
 _TARGET = rf"(?P<target>{_NAME} (?:del|il|on) (?:\d{{4}}-\d\d-\d\d|oggi|domani|today|tomorrow))"
 _DESTINATION = rf"(?P<new_start>(?:alle|to|at) {_CLOCK})"
 _FREE = re.compile(r"(?P<only_if_free>se c[\u2019']è ancora spazio|if (?:still )?free)", re.I)
@@ -240,8 +251,22 @@ _PLACEMENT = re.compile(
     r"(?:alle|dalle|at|from|to) [0-9]{1,2}|occorrenza|occurrence|routine|ricorrenza|series|serie|appuntamento|appointment)\b",
     re.I,
 )
-_MOVE = re.compile(rf"{_ACTION} {_TARGET} {_DESTINATION}(?:,? {_FREE.pattern})?", re.I)
-_EARLY = re.compile(rf"{_DESTINATION},? {_ACTION} {_TARGET}(?:,? {_FREE.pattern})?", re.I)
+# Destination may precede, interrupt or follow the request. Keep the
+# exclusive qualifier attached to the full dated subject in every order.
+_MOVE_FORMS = tuple(
+    re.compile(rf"{expression}(?:,? {_FREE.pattern})?", re.I)
+    for expression in (
+        rf"{_ACTION} {_TARGET} {_DESTINATION}",
+        rf"{_DESTINATION},? {_ACTION} {_TARGET}",
+        rf"{_VERB} {_DESTINATION},? {_ONLY} {_TARGET}",
+    )
+)
+
+
+def _move_request(text: str) -> re.Match[str] | None:
+    return next((m for pattern in _MOVE_FORMS if (m := pattern.fullmatch(text))), None)
+
+
 # Permission to publish or monitor requires its antecedent in source order.
 _GUARDS = (
     *(
@@ -371,7 +396,7 @@ def restricted(t: Intake) -> bool:
     """
     if preference_parts.list_reference(t.text.strip()):
         return False
-    direct = [s.text.strip() for s in t.segments if s.mode is Mode.DIRECT]
+    direct = [compact_spacing(s.text.strip()) for s in t.segments if s.mode is Mode.DIRECT]
     if any(_MOVE_HINT.search(text) or preference_parts.restricted(text) for text in direct):
         return True
     if preference_parts.fragmented(direct):
@@ -433,8 +458,9 @@ def _calendar(t: Intake) -> tuple[Profile, list[Piece], str] | None:
     condition = ""
     watch_seen = False
     canonical = ""
+    surface = native.calendar_surface(t)
     questions = {s.ref for s in t.segments if s.text.rstrip().endswith("?")}
-    for ref, start, core, guard in native.calendar_clauses(t, _GUARD_PATTERNS):
+    for ref, start, core, guard in native.calendar_clauses(surface, _GUARD_PATTERNS):
         if guard:
             pattern = guard.re
             kind, scope = _GUARD_ROLES[pattern]
@@ -464,7 +490,7 @@ def _calendar(t: Intake) -> tuple[Profile, list[Piece], str] | None:
             profile = Profile.AVAILABILITY
             fields, canonical = query
             pieces.extend(fields)
-        elif move := _MOVE.fullmatch(core) or _EARLY.fullmatch(core):
+        elif move := _move_request(core):
             if native.instance_request(t):
                 return None
             profile = Profile.MOVE
@@ -483,6 +509,17 @@ def _calendar(t: Intake) -> tuple[Profile, list[Piece], str] | None:
             return None
     if not profile:
         return None
+    if surface is not t:
+        raw = t.text
+        edges = source_edges(raw, 0)
+        pieces = [
+            replace(
+                piece,
+                start=edges[piece.start],
+                literal=raw[edges[piece.start] : edges[piece.start + len(piece.literal)]],
+            )
+            for piece in pieces
+        ]
     pieces.sort(key=lambda item: item.start)
     return profile, pieces, ". ".join([canonical + condition, *suffix])
 
@@ -524,7 +561,7 @@ class HomeRoute:
 
 
 def home_route(
-    t: Intake,
+    plan: native.NativePlan[object],
     route: str,
     *,
     current: bool,
@@ -538,12 +575,14 @@ def home_route(
     """One eligibility check for masked interpretations and title extraction."""
     if route not in {"dialogue", "move", "availability", "clarify", "propose"}:
         return HomeRoute(route)
-    original = current and not contextual and not agenda_only
-    eligible = original and not writing
+    t = plan.graph.intake
+    eligible = current and not contextual and not agenda_only and not writing
+    open_scope = plan.permits_interpretation(route)
     # Native occurrences already took precedence in _calendar. A generic
     # proposal must not swallow a single-occurrence qualifier as a title.
     if (
         eligible
+        and open_scope
         and (candidate := build(t))
         and (route != "propose" or candidate.profile is Profile.MOVE)
     ):
@@ -552,6 +591,8 @@ def home_route(
         return HomeRoute("interpret", candidate)
     if route != "dialogue":
         return HomeRoute(route)
+    if not open_scope:
+        return HomeRoute("clarify")
     if restricted(t) or personal_hint(t):
         # A reply, edit or presentation can restrict disclosure. It can never
         # supply a missing subject or grant permission to disclose a new turn.

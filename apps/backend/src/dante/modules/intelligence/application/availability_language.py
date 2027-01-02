@@ -182,6 +182,7 @@ _FIND = (
 SLOT_REQUEST = rf"(?<!\w)(?P<ask>{_FIND}|ritagliami|fit me in for)"
 SPOKEN_REQUEST = (
     rf"(?<!\w)(?P<ask>{_FIND}"
+    r"|mi (?:troveresti|cercheresti)"
     r"|(?:can|could|would) you (?:please )?(?:check|see) (?:if|whether)"
     r"|(?:puoi|potresti|riesci a) (?:verificare|controllare) se)"
 )
@@ -247,10 +248,10 @@ def indirect_request(direct: list[str]) -> bool:
 
 # These forms can also be assertions. Only punctuation on this very segment
 # can make them questions. Do not treat a later question as authority.
-_INVERTED = r"am i|do i have|is there|are there"
+_INVERTED = r"am i|do i have|would i have|is there|are there|would there be"
 INVERTED_HINT = re.compile(rf"(?<!\w)(?:{_INVERTED})(?=$|[, ])", re.I)
 INTERROGATIVE = re.compile(
-    rf"(?<!\w)(?P<ask>ho|sono|ci sono|c['\u2019]è|{_INVERTED})(?=$|[, ])",
+    rf"(?<!\w)(?P<ask>ho|avrei|sono|sarei|ci sono|ci sarebbero|c['\u2019]è|{_INVERTED})(?=$|[, ])",
     re.I,
 )
 
