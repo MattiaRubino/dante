@@ -1,0 +1,382 @@
+{
+  "$schema": "../schema/object-v1.schema.json",
+  "dictionary_version": 1,
+  "object": {
+    "key": "table:dante.world",
+    "type": "table",
+    "schema": "dante",
+    "name": "world",
+    "ownership_class": "dante_owned"
+  },
+  "purpose": "Personal world identity and display metadata with a required initial page.",
+  "classification": {
+    "persistence_role": "world",
+    "canonicality": "canonical",
+    "family": "worlds"
+  },
+  "semantic_traceability": {
+    "authority_sources": [
+      "docs/workstreams/mondi/V01/database.md",
+      "docs/workstreams/mondi/V01/contratti.md"
+    ],
+    "domain_concepts": [
+      "Person"
+    ],
+    "logical_families": [
+      "Worlds"
+    ],
+    "reference_families": [],
+    "material_facets": []
+  },
+  "implementation": {
+    "introducing_stage": "WORLDS-CATALOG",
+    "alembic_revision": "20270114_254",
+    "sqlalchemy": {
+      "mode": "orm_row",
+      "module": "dante.platform.database.mappings.worlds",
+      "symbol": "WorldRow"
+    },
+    "runtime_acl_stage": "WORLDS-CATALOG"
+  },
+  "structure": {
+    "columns": [
+      {
+        "name": "account_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Authenticated personal account acting on its own catalog.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "self_person_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Self person bound to this account by the application context.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "world_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Application-assigned UUIDv7 of the world in this personal context.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "name",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Trimmed single-line NFC title. Different worlds may have the same title.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "search_key",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Search projection derived from the normalized title by the writer.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "icon_key",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "V01 catalog icon key.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "color_key",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Lowercase color token from the V01 palette.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "revision",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Optimistic revision of content, independent of preferences and opening.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "initial_page_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Own page that must exist when the transaction commits.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "created_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Server instant at initial insertion.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "changed_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Latest effective content modification.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      }
+    ],
+    "primary_key": {
+      "name": "pk_world",
+      "columns": [
+        "account_ref",
+        "self_person_ref",
+        "world_ref"
+      ],
+      "reason": "One stable identity in the exact personal context.",
+      "deferrable": false,
+      "initially": "NOT DEFERRABLE",
+      "enforced": true
+    },
+    "foreign_keys": [
+      {
+        "name": "fk_world_context",
+        "columns": [
+          "account_ref",
+          "self_person_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "account_application_context",
+          "columns": [
+            "account_ref",
+            "self_person_ref"
+          ]
+        },
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Reject a mismatched account and self person."
+      },
+      {
+        "name": "fk_world_initial_page",
+        "columns": [
+          "account_ref",
+          "self_person_ref",
+          "world_ref",
+          "initial_page_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "world_page",
+          "columns": [
+            "account_ref",
+            "self_person_ref",
+            "world_ref",
+            "page_ref"
+          ]
+        },
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": true,
+        "initially": "DEFERRED",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Forbid a missing initial page, including one borrowed from a sibling world."
+      }
+    ],
+    "unique_constraints": [],
+    "check_constraints": [
+      {
+        "name": "ck_world_ref",
+        "expression_contract": "uuid_extract_version(world_ref) IS NOT DISTINCT FROM 7",
+        "reason": "Reserve native identities for UUIDv7.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_world_name",
+        "expression_contract": "char_length(name) BETWEEN 1 AND 60 AND name IS NFC NORMALIZED AND name !~ '[\\x01-\\x1f\\x7f-\\x9f\\u2028\\u2029]' AND name !~ '^[[:space:]\\u00a0\\u1680\\u2000-\\u200a\\u202f\\u205f\\u3000\\ufeff]|[[:space:]\\u00a0\\u1680\\u2000-\\u200a\\u202f\\u205f\\u3000\\ufeff]$'",
+        "reason": "Bound normalized titles and reject controls, line separators and untrimmed edges.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_world_search_key",
+        "expression_contract": "search_key ~ '[^[:space:]]'",
+        "reason": "Require a usable search projection.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_world_icon",
+        "expression_contract": "icon_key IN ('run', 'book-2', 'music', 'plane', 'plant-2', 'heart', 'camera', 'coin', 'bike', 'mountain', 'brush', 'language', 'dumbbell', 'code', 'school', 'paw', 'briefcase', 'world', 'compass', 'rocket', 'tools-kitchen-2', 'leaf', 'home', 'target')",
+        "reason": "Restrict persisted icon keys to the V01 set.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_world_color",
+        "expression_contract": "color_key IN ('#57e0d2', '#ad99ff', '#ff8eb9', '#79baff', '#a3e381', '#ffd07c', '#ff9557', '#7ce0ff', '#ed93ff', '#f87e7c')",
+        "reason": "Restrict persisted colors to the V01 palette.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_world_revision",
+        "expression_contract": "revision BETWEEN 1 AND 9007199254740991",
+        "reason": "Preserve exact positive client revisions.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_world_time",
+        "expression_contract": "isfinite(created_at) AND isfinite(changed_at) AND created_at <= changed_at",
+        "reason": "Preserve finite, ordered content timestamps.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      }
+    ],
+    "indexes": [
+      {
+        "name": "pk_world",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "world_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "primary_key",
+        "reason": "Enforce the scoped primary key.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "ix_world_created",
+        "method": "btree",
+        "unique": false,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "created_at",
+          "world_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "explicit_index",
+        "reason": "Stable personal catalog order with identity tie break.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      }
+    ],
+    "triggers": [],
+    "table": {
+      "persistence": "permanent",
+      "access_method": "heap",
+      "partitioned": false,
+      "row_security": false,
+      "force_row_security": false,
+      "replica_identity": "default",
+      "reloptions": []
+    },
+    "view": null,
+    "routine": null
+  },
+  "state_history": {
+    "material_state_behavior": null,
+    "current_binding": "Personal world identity and display metadata with a required initial page.",
+    "chronology": "Creation and last effective content change. No timestamp inferred from an identifier.",
+    "immutability_policy": "Owner and identity are stable. No direct runtime writes in this revision."
+  },
+  "lifecycle": {
+    "retention": "Remove the content permanently with its pages and scoped state in one transaction.",
+    "redaction": "Keep private field values out of logs, traces and diagnostics.",
+    "retirement_tombstone": null,
+    "delete_behavior": "Explicit deletion only. No cascades across ownership boundaries."
+  },
+  "security": {
+    "owner_role": "dante_owner",
+    "default_deny_non_owner": true,
+    "expected_grants": []
+  },
+  "proof": {
+    "obligations": [
+      "Personal world identity and display metadata with a required initial page.",
+      "Creation and last effective content change. No timestamp inferred from an identifier."
+    ],
+    "test_refs": [
+      "apps/backend/tests/integration/database/test_current_catalog.py",
+      "apps/backend/tests/integration/database/test_database_current_catalog.py",
+      "apps/backend/tests/integration/database/test_world_catalog.py"
+    ],
+    "staged_evidence": []
+  }
+}

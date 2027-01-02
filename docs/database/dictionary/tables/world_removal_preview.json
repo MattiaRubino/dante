@@ -1,0 +1,351 @@
+{
+  "$schema": "../schema/object-v1.schema.json",
+  "dictionary_version": 1,
+  "object": {
+    "key": "table:dante.world_removal_preview",
+    "type": "table",
+    "schema": "dante",
+    "name": "world_removal_preview",
+    "ownership_class": "dante_owned"
+  },
+  "purpose": "Expiring removal intention bound to a live target and an impact digest.",
+  "classification": {
+    "persistence_role": "world_removal_preview",
+    "canonicality": "control",
+    "family": "worlds"
+  },
+  "semantic_traceability": {
+    "authority_sources": [
+      "docs/workstreams/mondi/V01/database.md",
+      "docs/workstreams/mondi/V01/contratti.md"
+    ],
+    "domain_concepts": [
+      "Person"
+    ],
+    "logical_families": [
+      "Worlds"
+    ],
+    "reference_families": [],
+    "material_facets": []
+  },
+  "implementation": {
+    "introducing_stage": "WORLDS-CATALOG",
+    "alembic_revision": "20270114_254",
+    "sqlalchemy": {
+      "mode": "orm_row",
+      "module": "dante.platform.database.mappings.worlds",
+      "symbol": "WorldRemovalPreviewRow"
+    },
+    "runtime_acl_stage": "WORLDS-CATALOG"
+  },
+  "structure": {
+    "columns": [
+      {
+        "name": "account_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Authenticated personal account acting on its own catalog.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "self_person_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Self person bound to this account by the application context.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "world_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Application-assigned UUIDv7 of the world in this personal context.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "preview_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Opaque UUIDv4 preview handle. Possession alone grants no permission.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "operation_id",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Client UUIDv4 identifying one intention within the authenticated context.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "expected_revision",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Content revision checked when computing the impact.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "impact_fingerprint",
+        "postgres_type": "bytea",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Keyed digest of the reviewed impact and removal policy.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "created_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Server instant at initial insertion.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "expires_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Exclusive end of validity, assigned by server policy.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      }
+    ],
+    "primary_key": {
+      "name": "pk_world_removal_preview",
+      "columns": [
+        "account_ref",
+        "self_person_ref",
+        "preview_ref"
+      ],
+      "reason": "One stable identity in the exact personal context.",
+      "deferrable": false,
+      "initially": "NOT DEFERRABLE",
+      "enforced": true
+    },
+    "foreign_keys": [
+      {
+        "name": "fk_world_removal_preview_world",
+        "columns": [
+          "account_ref",
+          "self_person_ref",
+          "world_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "world",
+          "columns": [
+            "account_ref",
+            "self_person_ref",
+            "world_ref"
+          ]
+        },
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Require a live world in the exact same personal context."
+      }
+    ],
+    "unique_constraints": [
+      {
+        "name": "uq_world_removal_preview_intent",
+        "columns": [
+          "account_ref",
+          "self_person_ref",
+          "operation_id"
+        ],
+        "reason": "Bind each removal intention to at most one live preview.",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true
+      }
+    ],
+    "check_constraints": [
+      {
+        "name": "ck_world_removal_preview_ids",
+        "expression_contract": "uuid_extract_version(preview_ref) IS NOT DISTINCT FROM 4 AND uuid_extract_version(operation_id) IS NOT DISTINCT FROM 4 AND preview_ref <> operation_id",
+        "reason": "Use distinct UUIDv4 handles and command identifiers.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_world_removal_preview_revision",
+        "expression_contract": "expected_revision BETWEEN 1 AND 9007199254740991",
+        "reason": "Bind the preview to a valid content revision.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_world_removal_preview_digest",
+        "expression_contract": "octet_length(impact_fingerprint) = 32",
+        "reason": "Require a 32-byte impact fingerprint.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_world_removal_preview_window",
+        "expression_contract": "isfinite(created_at) AND isfinite(expires_at) AND expires_at > created_at",
+        "reason": "Require a bounded preview validity interval.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      }
+    ],
+    "indexes": [
+      {
+        "name": "pk_world_removal_preview",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "preview_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "primary_key",
+        "reason": "Enforce the scoped primary key.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "uq_world_removal_preview_intent",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "operation_id"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "unique_constraint",
+        "reason": "Bind each removal intention to at most one live preview.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "ix_world_removal_preview_target",
+        "method": "btree",
+        "unique": false,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "world_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "explicit_index",
+        "reason": "Find every preview to invalidate when removing the world.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "ix_world_removal_preview_expiry",
+        "method": "btree",
+        "unique": false,
+        "keys": [
+          "expires_at"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "explicit_index",
+        "reason": "Bound expiry scans for abandoned previews.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      }
+    ],
+    "triggers": [],
+    "table": {
+      "persistence": "permanent",
+      "access_method": "heap",
+      "partitioned": false,
+      "row_security": false,
+      "force_row_security": false,
+      "replica_identity": "default",
+      "reloptions": []
+    },
+    "view": null,
+    "routine": null
+  },
+  "state_history": {
+    "material_state_behavior": null,
+    "current_binding": "Expiring removal intention bound to a live target and an impact digest.",
+    "chronology": "Revalidate the revision, authorization, impact and expiry at confirmation.",
+    "immutability_policy": "Owner and identity are stable. No direct runtime writes in this revision."
+  },
+  "lifecycle": {
+    "retention": "Consume or invalidate explicitly. Remove all previews before deleting the world.",
+    "redaction": "Keep private field values out of logs, traces and diagnostics.",
+    "retirement_tombstone": null,
+    "delete_behavior": "Explicit deletion only. No cascades across ownership boundaries."
+  },
+  "security": {
+    "owner_role": "dante_owner",
+    "default_deny_non_owner": true,
+    "expected_grants": []
+  },
+  "proof": {
+    "obligations": [
+      "Expiring removal intention bound to a live target and an impact digest.",
+      "Revalidate the revision, authorization, impact and expiry at confirmation."
+    ],
+    "test_refs": [
+      "apps/backend/tests/integration/database/test_current_catalog.py",
+      "apps/backend/tests/integration/database/test_database_current_catalog.py",
+      "apps/backend/tests/integration/database/test_world_catalog.py"
+    ],
+    "staged_evidence": []
+  }
+}

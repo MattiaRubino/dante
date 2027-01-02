@@ -148,21 +148,22 @@
       "AI-UNSENT-ATTEMPT",
       "AI-CONNECTOR-ACCESS",
       "AI-SCHEDULED-OCCURRENCES",
-      "AI-RECEIPT-ACCESS"
+      "AI-RECEIPT-ACCESS",
+      "WORLDS-CATALOG"
     ],
     "standalone_entries": {
-      "tables": 286,
+      "tables": 292,
       "views": 5,
       "routines": 285,
-      "total": 576
+      "total": 582
     },
     "embedded_objects": {
       "triggers": 222,
-      "physical_indexes": 600
+      "physical_indexes": 613
     },
     "constraints": {
-      "foreign_keys": 502,
-      "check_constraints": 712
+      "foreign_keys": 509,
+      "check_constraints": 733
     }
   },
   "technical_foundation": {

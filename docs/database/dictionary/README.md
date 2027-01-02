@@ -24,6 +24,10 @@ Current checked-out DB Reference
 
 A mismatch is a defect. Protected `main` remains integration authority; candidate branch truth remains explicitly separate until integration.
 
+## Personal world catalog
+
+[Revision 254](../../../apps/backend/migrations/versions/20270114_254_world_catalog.py) adds [world](tables/world.json), [page](tables/world_page.json), [personal state](tables/world_personal_state.json), [generation](tables/world_catalog_generation.json), [receipt](tables/world_operation.json) and [removal preview](tables/world_removal_preview.json). These tables have no direct runtime grants. See the [transaction boundaries](../../workstreams/mondi/V01/database.md) and [PostgreSQL proofs](../../../apps/backend/tests/integration/database/test_world_catalog.py). The candidate adds six tables, thirteen indexes, seven foreign keys and twenty-one checks.
+
 ## Receipt access on the candidate
 
 [Revision 253](../../../apps/backend/migrations/versions/20270113_253_actual_receipt_access.py) removes direct migrator SELECT from [Actual receipts](tables/actual_realization_operation.json). The [reconciliation ownership function](routines/_reconciliation_outcome_owned.json) records the existing runtime EXECUTE permission from revision 80. Object counts are unchanged. Compare the [effective rights matrix](../../../apps/backend/tests/integration/database/test_recovery_access.py) with `current_materialization` in [scope.json](scope.json).

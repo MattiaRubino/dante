@@ -3,6 +3,7 @@
   "baseline_commit": "181c58049c95d4914987a9c22f1d2cd6bc3c2f17",
   "source": "Remote Git tree inventory. Contract IDs are provisional; no semantic qualification claimed.",
   "contracts": {
+    "WORLDS-CATALOG": "docs/workstreams/mondi/V01/database.md",
     "HTTP-OBSERVABILITY": "docs/architecture/observability-runtime-contract.md",
     "AI-CONTINUITY": "docs/architecture/ai/43-low-level-design/26-compatibilita.md",
     "AI-MODEL-TRANSPORT": "docs/architecture/ai/43-low-level-design/18-gateway.md",
@@ -6508,6 +6509,14 @@
       "contract_id": "AI-RETRIEVAL",
       "purpose": "Reject conflicting stale revisions even behind a newer delivery. Reconstruct three pages after loss, changed interpretation and withdrawn authority without reusing previously observed facts. Verify linked corrections across duplicate origins, separate fresh readings with an incoherent joint basis, cumulative reservations before sibling reads, source closure and counterevidence before context packing, including typed, read-only simulation of external pages. Exercise multi-source counting rights, repeated civil hours on both clocks and typed authority at page admission and release. Reject type aliases in repeated grants, invalid coverage upgrades, interrupted permission checks and malformed batches before releasing any staged source. H10 separates adopted editions from collection snapshots, revalidates the decision between pages and binds mandatory challenges to their source. Distinguish incompatible equal-authority deadline reports from corrections, aliases, unavailable evidence and agreement. Enforce peer-local proof chains for deadlines and adopted methods before releasing a joint proposition. Reject repeated acquisitions with fresh call identifiers, withhold missing prerequisites and allow new evidence only within shared limits.",
       "invariant": "Missing, mixed, stale or cyclic reads cannot become exhaustive. A sale defeats current possession and a short window cannot drop a challenge.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/backend/tests/integration/database/test_world_catalog.py",
+      "suite": "postgresql",
+      "contract_id": "WORLDS-CATALOG",
+      "purpose": "Exercise the V01 catalog on PostgreSQL, including deferred page integrity, personal context, command receipts, removal previews and explicit physical deletion.",
+      "invariant": "Every world has its own initial page at commit. Scoped references cannot cross contexts. Receipt identity survives content removal and the application has no implicit direct access.",
       "status": "QUALIFIED"
     },
     {

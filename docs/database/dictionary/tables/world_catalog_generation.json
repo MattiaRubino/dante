@@ -1,0 +1,189 @@
+{
+  "$schema": "../schema/object-v1.schema.json",
+  "dictionary_version": 1,
+  "object": {
+    "key": "table:dante.world_catalog_generation",
+    "type": "table",
+    "schema": "dante",
+    "name": "world_catalog_generation",
+    "ownership_class": "dante_owned"
+  },
+  "purpose": "Single cursor invalidation counter per personal catalog.",
+  "classification": {
+    "persistence_role": "world_catalog_generation",
+    "canonicality": "control",
+    "family": "worlds"
+  },
+  "semantic_traceability": {
+    "authority_sources": [
+      "docs/workstreams/mondi/V01/database.md",
+      "docs/workstreams/mondi/V01/contratti.md"
+    ],
+    "domain_concepts": [
+      "Person"
+    ],
+    "logical_families": [
+      "Worlds"
+    ],
+    "reference_families": [],
+    "material_facets": []
+  },
+  "implementation": {
+    "introducing_stage": "WORLDS-CATALOG",
+    "alembic_revision": "20270114_254",
+    "sqlalchemy": {
+      "mode": "orm_row",
+      "module": "dante.platform.database.mappings.worlds",
+      "symbol": "WorldCatalogGenerationRow"
+    },
+    "runtime_acl_stage": "WORLDS-CATALOG"
+  },
+  "structure": {
+    "columns": [
+      {
+        "name": "account_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Authenticated personal account acting on its own catalog.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "self_person_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Self person bound to this account by the application context.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "generation",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Positive generation for stable cursor validation across catalog changes.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      }
+    ],
+    "primary_key": {
+      "name": "pk_world_catalog_generation",
+      "columns": [
+        "account_ref",
+        "self_person_ref"
+      ],
+      "reason": "One stable identity in the exact personal context.",
+      "deferrable": false,
+      "initially": "NOT DEFERRABLE",
+      "enforced": true
+    },
+    "foreign_keys": [
+      {
+        "name": "fk_world_catalog_generation_context",
+        "columns": [
+          "account_ref",
+          "self_person_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "account_application_context",
+          "columns": [
+            "account_ref",
+            "self_person_ref"
+          ]
+        },
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "one_to_one",
+        "semantic_reason": "Reject a mismatched account and self person."
+      }
+    ],
+    "unique_constraints": [],
+    "check_constraints": [
+      {
+        "name": "ck_world_catalog_generation_generation",
+        "expression_contract": "generation > 0",
+        "reason": "Zero is reserved for an absent catalog.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      }
+    ],
+    "indexes": [
+      {
+        "name": "pk_world_catalog_generation",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "primary_key",
+        "reason": "Enforce the scoped primary key.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      }
+    ],
+    "triggers": [],
+    "table": {
+      "persistence": "permanent",
+      "access_method": "heap",
+      "partitioned": false,
+      "row_security": false,
+      "force_row_security": false,
+      "replica_identity": "default",
+      "reloptions": []
+    },
+    "view": null,
+    "routine": null
+  },
+  "state_history": {
+    "material_state_behavior": null,
+    "current_binding": "Single cursor invalidation counter per personal catalog.",
+    "chronology": "The writer advances this generation with visible mutations, even for the last removal.",
+    "immutability_policy": "Owner and identity are stable. No direct runtime writes in this revision."
+  },
+  "lifecycle": {
+    "retention": "Preserve across deletion of individual worlds. Retire with the owner context.",
+    "redaction": "Keep private field values out of logs, traces and diagnostics.",
+    "retirement_tombstone": null,
+    "delete_behavior": "Explicit deletion only. No cascades across ownership boundaries."
+  },
+  "security": {
+    "owner_role": "dante_owner",
+    "default_deny_non_owner": true,
+    "expected_grants": []
+  },
+  "proof": {
+    "obligations": [
+      "Single cursor invalidation counter per personal catalog.",
+      "The writer advances this generation with visible mutations, even for the last removal."
+    ],
+    "test_refs": [
+      "apps/backend/tests/integration/database/test_current_catalog.py",
+      "apps/backend/tests/integration/database/test_database_current_catalog.py",
+      "apps/backend/tests/integration/database/test_world_catalog.py"
+    ],
+    "staged_evidence": []
+  }
+}

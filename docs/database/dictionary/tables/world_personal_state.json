@@ -1,0 +1,255 @@
+{
+  "$schema": "../schema/object-v1.schema.json",
+  "dictionary_version": 1,
+  "object": {
+    "key": "table:dante.world_personal_state",
+    "type": "table",
+    "schema": "dante",
+    "name": "world_personal_state",
+    "ownership_class": "dante_owned"
+  },
+  "purpose": "Independent favorite and recent opening state of a single personal world.",
+  "classification": {
+    "persistence_role": "world_personal_state",
+    "canonicality": "contextual",
+    "family": "worlds"
+  },
+  "semantic_traceability": {
+    "authority_sources": [
+      "docs/workstreams/mondi/V01/database.md",
+      "docs/workstreams/mondi/V01/contratti.md"
+    ],
+    "domain_concepts": [
+      "Person"
+    ],
+    "logical_families": [
+      "Worlds"
+    ],
+    "reference_families": [],
+    "material_facets": []
+  },
+  "implementation": {
+    "introducing_stage": "WORLDS-CATALOG",
+    "alembic_revision": "20270114_254",
+    "sqlalchemy": {
+      "mode": "orm_row",
+      "module": "dante.platform.database.mappings.worlds",
+      "symbol": "WorldPersonalStateRow"
+    },
+    "runtime_acl_stage": "WORLDS-CATALOG"
+  },
+  "structure": {
+    "columns": [
+      {
+        "name": "account_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Authenticated personal account acting on its own catalog.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "self_person_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Self person bound to this account by the application context.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "world_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Application-assigned UUIDv7 of the world in this personal context.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "favorite",
+        "postgres_type": "boolean",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Explicit desired favorite state.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "favorite_revision",
+        "postgres_type": "bigint",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Revision for concurrent favorite changes only.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "last_opened_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Latest confirmed opening, absent before W08.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Optional only in the documented command or lifecycle state."
+      }
+    ],
+    "primary_key": {
+      "name": "pk_world_personal_state",
+      "columns": [
+        "account_ref",
+        "self_person_ref",
+        "world_ref"
+      ],
+      "reason": "One stable identity in the exact personal context.",
+      "deferrable": false,
+      "initially": "NOT DEFERRABLE",
+      "enforced": true
+    },
+    "foreign_keys": [
+      {
+        "name": "fk_world_personal_state_world",
+        "columns": [
+          "account_ref",
+          "self_person_ref",
+          "world_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "world",
+          "columns": [
+            "account_ref",
+            "self_person_ref",
+            "world_ref"
+          ]
+        },
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "one_to_one",
+        "semantic_reason": "Require a live world in the exact same personal context."
+      }
+    ],
+    "unique_constraints": [],
+    "check_constraints": [
+      {
+        "name": "ck_world_personal_state_revision",
+        "expression_contract": "favorite_revision BETWEEN 1 AND 9007199254740991",
+        "reason": "Keep preference revisions exact for clients.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_world_personal_state_opened",
+        "expression_contract": "last_opened_at IS NULL OR isfinite(last_opened_at)",
+        "reason": "Distinguish never opened from a real opening.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      }
+    ],
+    "indexes": [
+      {
+        "name": "pk_world_personal_state",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "world_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "primary_key",
+        "reason": "Enforce the scoped primary key.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "ix_world_personal_state_opened",
+        "method": "btree",
+        "unique": false,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "last_opened_at",
+          "world_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "explicit_index",
+        "reason": "Recent openings scoped by owner, excluding nulls in the query.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      }
+    ],
+    "triggers": [],
+    "table": {
+      "persistence": "permanent",
+      "access_method": "heap",
+      "partitioned": false,
+      "row_security": false,
+      "force_row_security": false,
+      "replica_identity": "default",
+      "reloptions": []
+    },
+    "view": null,
+    "routine": null
+  },
+  "state_history": {
+    "material_state_behavior": null,
+    "current_binding": "Independent favorite and recent opening state of a single personal world.",
+    "chronology": "Favorite revision is independent of opening time and content revision.",
+    "immutability_policy": "Owner and identity are stable. No direct runtime writes in this revision."
+  },
+  "lifecycle": {
+    "retention": "Remove with the world in the same transaction.",
+    "redaction": "Keep private field values out of logs, traces and diagnostics.",
+    "retirement_tombstone": null,
+    "delete_behavior": "Explicit deletion only. No cascades across ownership boundaries."
+  },
+  "security": {
+    "owner_role": "dante_owner",
+    "default_deny_non_owner": true,
+    "expected_grants": []
+  },
+  "proof": {
+    "obligations": [
+      "Independent favorite and recent opening state of a single personal world.",
+      "Favorite revision is independent of opening time and content revision."
+    ],
+    "test_refs": [
+      "apps/backend/tests/integration/database/test_current_catalog.py",
+      "apps/backend/tests/integration/database/test_database_current_catalog.py",
+      "apps/backend/tests/integration/database/test_world_catalog.py"
+    ],
+    "staged_evidence": []
+  }
+}

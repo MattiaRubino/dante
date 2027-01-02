@@ -1,0 +1,362 @@
+{
+  "$schema": "../schema/object-v1.schema.json",
+  "dictionary_version": 1,
+  "object": {
+    "key": "table:dante.world_operation",
+    "type": "table",
+    "schema": "dante",
+    "name": "world_operation",
+    "ownership_class": "dante_owned"
+  },
+  "purpose": "Minimal successful command receipt independent of live world content.",
+  "classification": {
+    "persistence_role": "world_operation",
+    "canonicality": "technical",
+    "family": "worlds"
+  },
+  "semantic_traceability": {
+    "authority_sources": [
+      "docs/workstreams/mondi/V01/database.md",
+      "docs/workstreams/mondi/V01/contratti.md"
+    ],
+    "domain_concepts": [
+      "Person"
+    ],
+    "logical_families": [
+      "Worlds"
+    ],
+    "reference_families": [],
+    "material_facets": []
+  },
+  "implementation": {
+    "introducing_stage": "WORLDS-CATALOG",
+    "alembic_revision": "20270114_254",
+    "sqlalchemy": {
+      "mode": "orm_row",
+      "module": "dante.platform.database.mappings.worlds",
+      "symbol": "WorldOperationRow"
+    },
+    "runtime_acl_stage": "WORLDS-CATALOG"
+  },
+  "structure": {
+    "columns": [
+      {
+        "name": "account_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Authenticated personal account acting on its own catalog.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "self_person_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Self person bound to this account by the application context.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "world_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Application-assigned UUIDv7 of the world in this personal context.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "operation_id",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Client UUIDv4 identifying one intention within the authenticated context.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "command",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "V01 mutating command code. Preview does not take this key.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "fingerprint",
+        "postgres_type": "bytea",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Fixed-size keyed digest of the canonical intention.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "outcome",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Closed outcome for the recorded command.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "result_revision",
+        "postgres_type": "bigint",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Content or favorite revision at commit when applicable.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Optional only in the documented command or lifecycle state."
+      },
+      {
+        "name": "first_page_ref",
+        "postgres_type": "uuid",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Original first page for creation replay only.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Optional only in the documented command or lifecycle state."
+      },
+      {
+        "name": "favorite",
+        "postgres_type": "boolean",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Confirmed favorite value for W07 only.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Optional only in the documented command or lifecycle state."
+      },
+      {
+        "name": "opened_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Original opening time for W08 only.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Optional only in the documented command or lifecycle state."
+      },
+      {
+        "name": "created_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Server instant at initial insertion.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "replay_until",
+        "postgres_type": "timestamp with time zone",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Exclusive end of authorized result replay.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "expires_at",
+        "postgres_type": "timestamp with time zone",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Exclusive end of validity, assigned by server policy.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      }
+    ],
+    "primary_key": {
+      "name": "pk_world_operation",
+      "columns": [
+        "account_ref",
+        "self_person_ref",
+        "operation_id"
+      ],
+      "reason": "One stable identity in the exact personal context.",
+      "deferrable": false,
+      "initially": "NOT DEFERRABLE",
+      "enforced": true
+    },
+    "foreign_keys": [
+      {
+        "name": "fk_world_operation_context",
+        "columns": [
+          "account_ref",
+          "self_person_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "account_application_context",
+          "columns": [
+            "account_ref",
+            "self_person_ref"
+          ]
+        },
+        "on_delete": "NO ACTION",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Reject a mismatched account and self person."
+      }
+    ],
+    "unique_constraints": [],
+    "check_constraints": [
+      {
+        "name": "ck_world_operation_ids",
+        "expression_contract": "uuid_extract_version(operation_id) IS NOT DISTINCT FROM 4 AND uuid_extract_version(world_ref) IS NOT DISTINCT FROM 7",
+        "reason": "Separate the UUIDv4 intent from the UUIDv7 target.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_world_operation_digest",
+        "expression_contract": "octet_length(fingerprint) = 32",
+        "reason": "Require a 32-byte command fingerprint.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_world_operation_window",
+        "expression_contract": "isfinite(created_at) AND isfinite(expires_at) AND expires_at > created_at AND created_at < replay_until AND replay_until <= expires_at",
+        "reason": "Separate authorized replay from duplicate suppression.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_world_operation_result",
+        "expression_contract": "(result_revision IS NULL OR result_revision BETWEEN 1 AND 9007199254740991) AND\n(first_page_ref IS NULL OR uuid_extract_version(first_page_ref) IS NOT DISTINCT FROM 7) AND\n(opened_at IS NULL OR isfinite(opened_at)) AND\n((command = 'W03' AND outcome = 'created' AND result_revision = 1 AND result_revision IS NOT NULL AND first_page_ref IS NOT NULL AND favorite IS NULL AND opened_at IS NULL)\nOR (command = 'W04' AND outcome IN ('updated','unchanged') AND result_revision IS NOT NULL AND first_page_ref IS NULL AND favorite IS NULL AND opened_at IS NULL)\nOR (command = 'W06' AND outcome = 'removed' AND result_revision IS NULL AND first_page_ref IS NULL AND favorite IS NULL AND opened_at IS NULL)\nOR (command = 'W07' AND outcome IN ('updated','unchanged') AND result_revision IS NOT NULL AND first_page_ref IS NULL AND favorite IS NOT NULL AND opened_at IS NULL)\nOR (command = 'W08' AND outcome = 'opened' AND result_revision IS NULL AND first_page_ref IS NULL AND favorite IS NULL AND opened_at IS NOT NULL))",
+        "reason": "Reject preview receipts and data unrelated to the recorded command.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      }
+    ],
+    "indexes": [
+      {
+        "name": "pk_world_operation",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "operation_id"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "primary_key",
+        "reason": "Enforce the scoped primary key.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "ix_world_operation_expiry",
+        "method": "btree",
+        "unique": false,
+        "keys": [
+          "expires_at"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "explicit_index",
+        "reason": "Bound expiry scans across the receipt store.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      }
+    ],
+    "triggers": [],
+    "table": {
+      "persistence": "permanent",
+      "access_method": "heap",
+      "partitioned": false,
+      "row_security": false,
+      "force_row_security": false,
+      "replica_identity": "default",
+      "reloptions": []
+    },
+    "view": null,
+    "routine": null
+  },
+  "state_history": {
+    "material_state_behavior": null,
+    "current_binding": "Minimal successful command receipt independent of live world content.",
+    "chronology": "Each committed intention has one stable result independent of later changes.",
+    "immutability_policy": "Owner and identity are stable. No direct runtime writes in this revision."
+  },
+  "lifecycle": {
+    "retention": "Retain technical evidence only through its deduplication window. Never recreate removed content on replay.",
+    "redaction": "Keep private field values out of logs, traces and diagnostics.",
+    "retirement_tombstone": null,
+    "delete_behavior": "Explicit deletion only. No cascades across ownership boundaries."
+  },
+  "security": {
+    "owner_role": "dante_owner",
+    "default_deny_non_owner": true,
+    "expected_grants": []
+  },
+  "proof": {
+    "obligations": [
+      "Minimal successful command receipt independent of live world content.",
+      "Each committed intention has one stable result independent of later changes."
+    ],
+    "test_refs": [
+      "apps/backend/tests/integration/database/test_current_catalog.py",
+      "apps/backend/tests/integration/database/test_database_current_catalog.py",
+      "apps/backend/tests/integration/database/test_world_catalog.py"
+    ],
+    "staged_evidence": []
+  }
+}

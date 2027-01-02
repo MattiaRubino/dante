@@ -6,7 +6,9 @@
 
 [V01 · Specifica della pagina Mondi e prototipo approvato](V01/README.md) · [Percorsi di verifica](V01/verifica.md)
 
-**Stato** — Progettazione per verticali. [Roadmap V00–V09](ROADMAP.md) · [V00 · Architettura comune](V00/README.md) · [Prima dimostrazione prevista](V00/03-primo-percorso.md) · [Decisioni aperte](V00/07-decisioni.md)
+[V01 · Persistenza del catalogo](V01/database.md) · Migrazione candidata 254, mapping e prove PostgreSQL. API e collegamento Timeline ancora da implementare.
+
+**Stato** — Sviluppo per verticali. [Roadmap V00–V09](ROADMAP.md) · [V00 · Architettura comune](V00/README.md) · [Prima dimostrazione prevista](V00/03-primo-percorso.md) · [Decisioni aperte](V00/07-decisioni.md)
 
 La sequenza operativa è quella della roadmap. I documenti numerati e i prototipi riportati sotto restano materiale di studio. V00 definisce le responsabilità condivise e prepara V01. Non dichiara implementati i comportamenti descritti.
 

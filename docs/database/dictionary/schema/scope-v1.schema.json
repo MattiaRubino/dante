@@ -252,7 +252,8 @@
               "AI-UNSENT-ATTEMPT",
               "AI-CONNECTOR-ACCESS",
               "AI-SCHEDULED-OCCURRENCES",
-              "AI-RECEIPT-ACCESS"
+              "AI-RECEIPT-ACCESS",
+              "WORLDS-CATALOG"
             ]
           }
         },
@@ -616,7 +617,8 @@
                   "AI-UNSENT-ATTEMPT",
                   "AI-CONNECTOR-ACCESS",
                   "AI-SCHEDULED-OCCURRENCES",
-                  "AI-RECEIPT-ACCESS"
+                  "AI-RECEIPT-ACCESS",
+                  "WORLDS-CATALOG"
                 ]
               }
             }

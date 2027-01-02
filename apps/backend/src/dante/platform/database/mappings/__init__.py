@@ -56,6 +56,7 @@ from . import (
     temporal_constraint,
     temporal_constraint_duration,
     watches,
+    worlds,
 )
 
 MAPPED_TABLES: tuple[Table, ...] = cast(
@@ -347,6 +348,12 @@ MAPPED_TABLES: tuple[Table, ...] = cast(
         email_delivery.EmailDeliveryAttemptRow.__table__,
         email_delivery.EmailProviderEventRow.__table__,
         email_delivery.EmailRecipientSuppressionRow.__table__,
+        worlds.WorldRow.__table__,
+        worlds.WorldPageRow.__table__,
+        worlds.WorldPersonalStateRow.__table__,
+        worlds.WorldCatalogGenerationRow.__table__,
+        worlds.WorldOperationRow.__table__,
+        worlds.WorldRemovalPreviewRow.__table__,
     ),
 )
 
