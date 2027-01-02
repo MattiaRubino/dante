@@ -1,5 +1,7 @@
 # Dante · Mondi
 
+[V05 · Architettura candidata dei dati](V05/README.md) · [54 schede](V05/schede.md) · [Input e output](V05/matrice.csv) · [Documento PDF](V05/Dante-Mondi-Architettura.pdf)
+
 [V04.1 · Revisione visiva e funzionale delle 54 voci](V04/README.md) · [Prototipo](V04/Dante-Mondi-Strumenti.html) · [Atlante](V04/Dante-Mondi-Atlante.pdf) · [Matrice](V04/strumenti.csv)
 
 [V01 · Specifica della pagina Mondi e prototipo approvato](V01/README.md) · [Percorsi di verifica](V01/verifica.md)

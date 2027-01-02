@@ -1,0 +1,339 @@
+{
+  "stato": "Esempi logici candidati con dati sintetici. Le risposte sono attese, non osservate su API. Lo stato di autorizzazione è esterno al payload.",
+  "peso": [
+    {
+      "caso": "Creazione della fonte",
+      "operazione": "Proposta locale",
+      "ingresso": {
+        "operationId": "op_100",
+        "subjectRef": "self",
+        "metric": "mass",
+        "unit": "kg"
+      },
+      "risposta": {
+        "sourceRef": "peso_1",
+        "definitionVersion": 1,
+        "status": "confirmed"
+      },
+      "verifica": "La serie non contiene ancora campioni."
+    },
+    {
+      "caso": "Prima misura",
+      "operazione": "M-C07",
+      "ingresso": {
+        "schema": "M-C07.v1",
+        "operationId": "op_101",
+        "sourceRef": "peso_1",
+        "field": "mass",
+        "definitionVersion": 1,
+        "observedAt": "2026-12-30T08:10:00+01:00",
+        "value": "72.4",
+        "unit": "kg"
+      },
+      "risposta": {
+        "operationId": "op_101",
+        "nativeRef": "misura_85",
+        "ownerRevision": 1,
+        "status": "confirmed"
+      },
+      "verifica": "Una misura e una ricevuta."
+    },
+    {
+      "caso": "Ritento identico",
+      "operazione": "M-C07",
+      "ingresso": {
+        "schema": "M-C07.v1",
+        "operationId": "op_101",
+        "sourceRef": "peso_1",
+        "field": "mass",
+        "definitionVersion": 1,
+        "observedAt": "2026-12-30T08:10:00+01:00",
+        "value": "72.4",
+        "unit": "kg"
+      },
+      "risposta": {
+        "operationId": "op_101",
+        "nativeRef": "misura_85",
+        "ownerRevision": 1,
+        "status": "replayed"
+      },
+      "verifica": "Rimane un solo fatto."
+    },
+    {
+      "caso": "Riutilizzo improprio",
+      "operazione": "M-C07",
+      "ingresso": {
+        "schema": "M-C07.v1",
+        "operationId": "op_101",
+        "sourceRef": "peso_1",
+        "field": "mass",
+        "definitionVersion": 1,
+        "observedAt": "2026-12-30T08:10:00+01:00",
+        "value": "73.0",
+        "unit": "kg"
+      },
+      "risposta": {
+        "status": "intent_conflict"
+      },
+      "verifica": "Nessuna scrittura."
+    },
+    {
+      "caso": "Unità non ammessa",
+      "operazione": "M-C07",
+      "ingresso": {
+        "schema": "M-C07.v1",
+        "operationId": "op_bad",
+        "sourceRef": "peso_1",
+        "field": "mass",
+        "definitionVersion": 1,
+        "observedAt": "2026-12-30T08:10:00+01:00",
+        "value": "72.4",
+        "unit": "km"
+      },
+      "risposta": {
+        "status": "invalid",
+        "field": "unit"
+      },
+      "verifica": "Nessun campione creato."
+    },
+    {
+      "caso": "Secondo giorno",
+      "operazione": "M-C07",
+      "ingresso": {
+        "schema": "M-C07.v1",
+        "operationId": "op_103",
+        "sourceRef": "peso_1",
+        "field": "mass",
+        "definitionVersion": 1,
+        "observedAt": "2026-12-31T08:10:00+01:00",
+        "value": "72.0",
+        "unit": "kg"
+      },
+      "risposta": {
+        "operationId": "op_103",
+        "nativeRef": "misura_86",
+        "ownerRevision": 1,
+        "status": "confirmed"
+      },
+      "verifica": "Due fatti validi."
+    },
+    {
+      "caso": "Rettifica retroattiva",
+      "operazione": "M-C08",
+      "ingresso": {
+        "schema": "M-C08.v2-proposta",
+        "operationId": "op_102",
+        "sourceRef": "peso_1",
+        "nativeRef": "misura_85",
+        "field": "mass",
+        "definitionVersion": 1,
+        "expectedRevision": 1,
+        "value": "72.1",
+        "unit": "kg"
+      },
+      "risposta": {
+        "operationId": "op_102",
+        "nativeRef": "misura_85",
+        "ownerRevision": 2,
+        "status": "confirmed"
+      },
+      "verifica": "Aggiornare entrambe le letture della stessa serie."
+    },
+    {
+      "caso": "Risposta persa",
+      "operazione": "M-C08",
+      "ingresso": {
+        "schema": "M-C08.v2-proposta",
+        "operationId": "op_102",
+        "sourceRef": "peso_1",
+        "nativeRef": "misura_85",
+        "field": "mass",
+        "definitionVersion": 1,
+        "expectedRevision": 1,
+        "value": "72.1",
+        "unit": "kg"
+      },
+      "risposta": {
+        "operationId": "op_102",
+        "nativeRef": "misura_85",
+        "ownerRevision": 2,
+        "status": "replayed"
+      },
+      "verifica": "Nessuna revisione 3."
+    },
+    {
+      "caso": "Base superata",
+      "operazione": "M-C08",
+      "ingresso": {
+        "schema": "M-C08.v2-proposta",
+        "operationId": "op_104",
+        "sourceRef": "peso_1",
+        "nativeRef": "misura_85",
+        "field": "mass",
+        "definitionVersion": 1,
+        "expectedRevision": 1,
+        "value": "71.9",
+        "unit": "kg"
+      },
+      "risposta": {
+        "status": "revision_conflict",
+        "currentRevision": 2
+      },
+      "verifica": "Nessuna sovrascrittura."
+    },
+    {
+      "caso": "Ultima e differenza",
+      "operazione": "M-C12",
+      "ingresso": {
+        "sourceRef": "peso_1",
+        "metrics": [
+          "latest",
+          "difference"
+        ],
+        "fromDate": "2026-12-30",
+        "untilDateExclusive": "2027-01-01",
+        "zone": "Europe/Rome"
+      },
+      "risposta": {
+        "latest": "72.0",
+        "difference": "-0.1",
+        "unit": "kg",
+        "evidence": [
+          "misura_85@2",
+          "misura_86@1"
+        ],
+        "coverage": "complete_for_source"
+      },
+      "verifica": "Nessuna somma dei pesi."
+    },
+    {
+      "caso": "Ritento senza accesso",
+      "operazione": "M-C08",
+      "ingresso": {
+        "schema": "M-C08.v2-proposta",
+        "operationId": "op_102",
+        "sourceRef": "peso_1",
+        "nativeRef": "misura_85",
+        "field": "mass",
+        "definitionVersion": 1,
+        "expectedRevision": 1,
+        "value": "72.1",
+        "unit": "kg"
+      },
+      "risposta": {
+        "status": "unavailable"
+      },
+      "verifica": "Stesso corpo dopo revoca. Non restituire ricevuta, revisione o titolo."
+    }
+  ],
+  "altriCasiIndipendenti": [
+    {
+      "caso": "Una corsa con due titolari",
+      "operazione": "M-C07 · estensione da qualificare",
+      "ingresso": {
+        "episodeRef": "run_1",
+        "existing": [
+          "temporal/distance_1",
+          "temporal/time_1"
+        ],
+        "fields": [
+          {
+            "field": "gain",
+            "value": "40",
+            "unit": "m"
+          }
+        ],
+        "sourceRef": "run_extra",
+        "operationId": "op_r1"
+      },
+      "risposta": {
+        "status": "confirmed",
+        "created": [
+          "gain_1"
+        ],
+        "episodeRef": "run_1"
+      },
+      "verifica": "Lettura di 5 km già attestati, 28 minuti e 40 m. Un episodio."
+    },
+    {
+      "caso": "Programma con risposta incerta",
+      "operazione": "M-C10 · riepilogo di lotto",
+      "ingresso": {
+        "operationId": "op_p1",
+        "previewRef": "prev_1",
+        "expectedPlanRevision": 3,
+        "items": 42
+      },
+      "risposta": {
+        "confirmed": 39,
+        "rejected": [
+          "slot40",
+          "slot41"
+        ],
+        "unknown": [
+          "slot42"
+        ]
+      },
+      "verifica": "Riconciliare slot42 prima del ritento. Nella specifica definitiva serve una ricevuta per ciascuna intenzione."
+    },
+    {
+      "caso": "Porzione effettiva",
+      "operazione": "M-C07 · uso di contenuto",
+      "ingresso": {
+        "operationId": "op_u1",
+        "assignmentRef": "pranzo_1",
+        "useRef": "uso_1",
+        "recipeRef": "ricetta_1@3",
+        "rowRef": "r1",
+        "field": "consumed",
+        "value": "160",
+        "unit": "g"
+      },
+      "risposta": {
+        "status": "confirmed",
+        "planned": "180",
+        "actual": "160",
+        "delta": "-20",
+        "unit": "g"
+      },
+      "verifica": "Il modello, l’agenda e la dispensa restano invariati."
+    },
+    {
+      "caso": "Trasferimento locale",
+      "operazione": "Comando del registro",
+      "ingresso": {
+        "operationId": "op_t1",
+        "origin": "conto",
+        "destination": "contanti",
+        "amount": "50.00",
+        "currency": "EUR"
+      },
+      "risposta": {
+        "transferRef": "tx1",
+        "legs": [
+          "-50.00",
+          "50.00"
+        ],
+        "currency": "EUR",
+        "status": "confirmed"
+      },
+      "verifica": "Somma dei due lati pari a zero."
+    },
+    {
+      "caso": "Ambiguità AI",
+      "operazione": "Proposta di rettifica",
+      "ingresso": {
+        "text": "Erano sei",
+        "visibleCandidates": [
+          "run_1",
+          "run_2"
+        ]
+      },
+      "risposta": {
+        "status": "clarification_required",
+        "effects": []
+      },
+      "verifica": "Nessuna scrittura prima di identificare l’uscita e la metrica."
+    }
+  ]
+}
