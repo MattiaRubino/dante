@@ -1,0 +1,65 @@
+test_C01 (__main__.Corsa.test_C01)
+Le proiezioni sovrapposte non raddoppiano una sessione. ... ok
+test_C02 (__main__.Corsa.test_C02)
+Correzione, rilettura e rapporto su 25 km. ... ok
+test_C03 (__main__.Corsa.test_C03)
+Ritento identico dopo risposta persa, senza seconda scrittura. ... ok
+test_C04 (__main__.Corsa.test_C04)
+La stessa chiave non può correggere un altro valore. ... ok
+test_C05 (__main__.Corsa.test_C05)
+Dopo la revoca il totale composto e la ricevuta non sono accessibili. ... ok
+test_C06 (__main__.Corsa.test_C06)
+Una discrepanza fra due letture della stessa corsa ferma il totale. ... ok
+test_C07 (__main__.Corsa.test_C07)
+Una fonte di Temporal non diventa una serie locale dopo lo scollegamento. ... ok
+test_C08 (__main__.Corsa.test_C08)
+Nessun dato è diverso da una corsa di zero km. ... ok
+test_C09 (__main__.Corsa.test_C09)
+La somma non mescola grandezze incompatibili. ... ok
+test_A01 (__main__.Pasti.test_A01)
+Tre pasti per quattordici giorni con ID distinti. ... ok
+test_A02 (__main__.Pasti.test_A02)
+Un pasto spostato nello stesso giorno di un altro conserva l’identità. ... ok
+test_A03 (__main__.Pasti.test_A03)
+Una variante e un pasto saltato sopravvivono al nuovo piano futuro. ... ok
+test_A04 (__main__.Pasti.test_A04)
+Una dipendenza futura blocca la rimozione silenziosa. ... ok
+test_A05 (__main__.Pasti.test_A05)
+Pianificato non significa consumato né saltato. ... ok
+test_P01 (__main__.Peso.test_P01)
+Un solo slot alimenta due viste del modello. ... ok
+test_P02 (__main__.Peso.test_P02)
+Un nuovo modello parte senza storico, anche se usa lo stesso nome. ... ok
+test_P03 (__main__.Peso.test_P03)
+Duplica pagina, modifica periodo sulla copia e conserva la fonte. ... ok
+test_P04 (__main__.Peso.test_P04)
+Eliminare il Mondo di origine conserva il dato nel secondo. ... ok
+test_P05 (__main__.Peso.test_P05)
+Dopo l’ultimo riferimento si può ricollegare la serie locale. ... ok
+test_P06 (__main__.Peso.test_P06)
+Una revoca impedisce di ritrovare la serie locale. ... ok
+test_P07 (__main__.Peso.test_P07)
+Un collegamento concorrente invalida il riepilogo di eliminazione. ... ok
+test_P08 (__main__.Peso.test_P08)
+Un nuovo valore invalida un impatto calcolato prima della modifica. ... ok
+test_P09 (__main__.Peso.test_P09)
+Un Mondo archiviato conserva riferimenti e blocca modifiche. ... ok
+test_P10 (__main__.Peso.test_P10)
+Rimuovere la pagina iniziale senza sostituzione fallisce atomicamente. ... ok
+test_P11 (__main__.Peso.test_P11)
+L’ultima pagina resta disponibile anche se vuota. ... ok
+test_P12 (__main__.Peso.test_P12)
+Spostamento fra Mondi mantiene identità e avanza due revisioni. ... ok
+test_P13 (__main__.Peso.test_P13)
+La revisione superata del destinatario non svuota l’origine. ... ok
+test_P14 (__main__.Peso.test_P14)
+Un ID di vista già in uso blocca il secondo inserimento. ... ok
+test_P15 (__main__.Peso.test_P15)
+Una revoca dopo l’anteprima impedisce il riuso della conferma. ... ok
+test_P16 (__main__.Peso.test_P16)
+Bloccare un tentativo di copiare un record di un altro soggetto. ... ok
+
+----------------------------------------------------------------------
+Ran 30 tests in 0.006s
+
+OK

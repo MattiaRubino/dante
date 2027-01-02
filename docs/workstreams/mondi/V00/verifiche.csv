@@ -1,0 +1,46 @@
+﻿ID,Verticale,Contratti,Invariante,Livello,Scenario,Esito atteso,Stato
+PV01,V01,M-C01 W01,I12,UI,"Prima risposta lenta, poi zero risultati",Attesa distinta da primo accesso e filtro vuoto,Da eseguire
+PV02,V01,M-C01 W01,I01,Stack reale,Cambio account durante la paginazione,Nessun titolo precedente o conteggio privato,Da eseguire
+PV03,V01,M-C01 W02,I01,Stack reale,Aprire un ID appartenente ad altro account,Nessuna differenza sensibile rispetto a oggetto non accessibile,Da eseguire
+PV04,V01,M-C01 W02,I07,Browser,"Aprire da Home, link diretto e ritorno dopo scadenza animazione",Provenienza coerente e Topbar preservata,Da eseguire
+PV05,V01,M-C02 M-C04 W03,I02,PostgreSQL,Errore nell'inserimento della prima pagina,Nessun Mondo incompleto o ricevuta di successo,Da eseguire
+PV06,V01,M-C02 M-C04 W03,I04,Stack reale,Perdere risposta al commit e ripetere lo stesso comando,"Un solo Mondo, rilettura da nuova sessione",Da eseguire
+PV07,V01,M-C04 W03,I04,API,Ripetere la chiave cambiando il nome,Conflitto senza secondo effetto,Da eseguire
+PV08,V01,M-C04 W04,I05,PostgreSQL,Due aggiornamenti simultanei alla stessa revisione,"Uno solo confermato, conflitto leggibile",Da eseguire
+PV09,V01,M-C04 W04,I11,API,Rinominare con un campo futuro nella composizione,Il campo non coinvolto sopravvive,Da eseguire
+PV10,V01,M-C06 W05 W06,I06,Stack reale,Annullare poi confermare la rimozione dell'ultimo Mondo vuoto,"La prima azione conserva il Mondo, la seconda lo esclude e il vecchio URL è sicuro",Da eseguire
+PV11,V01,M-C13 W02,I10,Browser,"Logout a richiesta pendente, altro account e indietro",Nessun dato o bozza del precedente account,Da eseguire
+PV12,V01,M-C01 W01,I08,Browser,"Aprire, espandere e chiudere la barra con chat invariata","Nessun nuovo invio al servizio AI, focus recuperato e comandi visibili funzionanti",Da eseguire
+PV13,V01,M-C01 W01,I12,Browser,Cambiare vista a elenco parziale,"Stessi ID, copertura esplicita, creazione fuori dal conteggio",Da eseguire
+PV14,V01,W03 W04 W06,I01,API,"Sessione assente, CSRF non valido, campi di autorità aggiunti",Nessuna scrittura o informazione privata,Da eseguire
+PV15,V02,M-C04 W02,I02,Stack reale,Sostituire pagina iniziale con pagina di un altro Mondo,Rifiuto atomico,Da eseguire
+PV16,V02,M-C04 M-C06,I02,PostgreSQL,Due eliminazioni simultanee di pagine diverse,Almeno una pagina iniziale valida al commit,Da eseguire
+PV17,V02,M-C04,I05,Browser,Uscire da modifica con bozza non salvata,"Nessuna pubblicazione implicita, comportamento concordato alla riapertura",Da eseguire
+PV18,V03,M-C03,I07,Proprietà,Permutare ordine di ingresso e ripetere calcolo,Stessa posizione e nessuna intersezione,Da eseguire
+PV19,V03,M-C03 M-C04,I07,Browser,"Aprire chat e catalogo, poi richiuderli","Ripristino delle coordinate primarie, nessuna scrittura implicita",Da eseguire
+PV20,V03,M-C03 M-C04,I07,Stack reale,"Inserire da tastiera, salvare e riaprire a larghezza diversa",Stessa collocazione logica senza perdita di elementi,Da eseguire
+PV21,V03,M-C04,I05,PostgreSQL,Spostamento fra due Mondi con destinazione cambiata,Origine intatta ed esito recuperabile,Da eseguire
+PV22,V04,M-C03 M-C04,I11,Browser,Tipo sconosciuto o indisponibile,"Errore isolato, nessuna cancellazione silenziosa",Da eseguire
+PV23,V04,M-C03 M-C04,I04,Browser,Doppio click e completamento dell'anteprima,Una sola aggiunta per intenzione,Da eseguire
+PV24,V05,M-C05 M-C07 M-C08,I03,Stack reale,Inserire e rettificare Peso da due viste,"Stesso originale aggiornato, filtri indipendenti",Da eseguire
+PV25,V05,M-C07,I04,PostgreSQL,Due semine uguali e ritento della seconda,Due episodi,Da eseguire
+PV26,V05,M-C08,I05,API,Correggere un dato dopo una registrazione più recente,Solo il riferimento scelto cambia,Da eseguire
+PV27,V05,M-C05 M-C06 W05 W06,I06,PostgreSQL,Sostituire un legame mantenendo invariato il conteggio durante la conferma,Ricalcolo e nuova decisione,Da eseguire
+PV28,V05,M-C06,I06,Stack reale,Rimuovere ultima vista e ultimo Mondo,Verificare il recupero secondo M-D02,Da eseguire
+PV29,V05,M-C05 M-C12,I09,Integrazione,Leggere sessioni esistenti senza piano,"Nessuna scrittura in Temporal, nessun consuntivo artificiale",Da eseguire
+PV30,V05,M-C05,I03,Integrazione,Associare due Mondi a una stessa attività ordinaria,Life Area invariata e singola identità di attività,Da eseguire
+PV31,V05,M-C09,I09,Integrazione,Salvare programma di 42 pasti e richiedere anteprima,Nessuna generazione implicita,Da eseguire
+PV32,V05,M-C10,I04,Stack reale,"Esito in parte confermato, in parte rifiutato, in parte incerto","Riconciliare solo gli intenti necessari, nessun evento doppio",Da eseguire
+PV33,V05,M-C11 M-C08,I09,Stack reale,Spostare un pasto e aggiornare le settimane future,Versione assegnata e variante storica preservate secondo T04,Da eseguire
+PV34,V05,M-C13,I10,Integrazione,Revoca tra richiesta e consegna,Scarto del risultato tardivo e dei derivati non più ammessi,Da eseguire
+PV35,V06,M-C02 M-C05,I03,Stack reale,Istanze da modello con due viste sullo stesso parametro,Serie condivisa dentro istanza e indipendente fra copie salvo scelta esplicita,Da eseguire
+PV36,V06,M-C02 M-C09,I09,Browser,Manca un tipo indispensabile al programma,Decisione esplicita senza generazione incompleta,Da eseguire
+PV37,V07,M-C12,I03,Integrazione,Unire due pagine con tre corse e una sovrapposizione,"18,5 km prima e 19 dopo la rettifica su 25 km",Da eseguire
+PV38,V07,M-C12,I12,UI,Analisi Mondo con una fonte mancante e una a zero,Copertura dichiarata senza totale ingannevole,Da eseguire
+PV39,V07,M-C12 M-C13,I10,Integrazione,Revoca durante lettura di un aggregato,Nessuna esposizione di risultati non autorizzati,Da eseguire
+PV40,V08,M-C14,I08,Browser,Interrompere streaming di proposta,Bozza invariata e flusso manuale disponibile,Da eseguire
+PV41,V08,M-C14 M-C15,I05,Integrazione,Cambiare pagina o revisione prima di applicare,Nessuna applicazione sul destinatario sbagliato,Da eseguire
+PV42,V08,M-C15 M-C03,I07,Browser,Annullare gruppo dopo modifica indipendente,La modifica successiva rimane,Da eseguire
+PV43,V08,M-C16 M-C13,I10,Integrazione,Ritirare uso AI prima della consegna di un riepilogo,Nessuna quantità o citazione della fonte ritirata,Da eseguire
+PV44,V09,M-C01 M-C04 M-C13,I11,Stack reale,Riaprire dati scritti dalla versione precedente e simulare ripristino,Lettura sicura con conservazione del contenuto,Da eseguire
+PV45,V09,M-C01 M-C12,I08,Browser,"Rete lenta, AI indisponibile e molti Mondi",Navigazione manuale e dati ammessi restano utilizzabili,Da eseguire

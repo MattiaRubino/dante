@@ -1,0 +1,353 @@
+[
+  {
+    "caso": "prima pagina",
+    "formaValida": true,
+    "richiesta": {
+      "op": "W01",
+      "body": {
+        "version": 1,
+        "collection": "all",
+        "order": "initial",
+        "query": "",
+        "limit": 24
+      }
+    }
+  },
+  {
+    "caso": "ordinamento dei recenti incompatibile",
+    "formaValida": false,
+    "richiesta": {
+      "op": "W01",
+      "body": {
+        "version": 1,
+        "collection": "recent",
+        "order": "name",
+        "query": "",
+        "limit": 24
+      }
+    }
+  },
+  {
+    "caso": "pagina troppo grande",
+    "formaValida": false,
+    "richiesta": {
+      "op": "W01",
+      "body": {
+        "version": 1,
+        "collection": "all",
+        "order": "name",
+        "query": "",
+        "limit": 61
+      }
+    }
+  },
+  {
+    "caso": "link personale",
+    "formaValida": true,
+    "richiesta": {
+      "op": "W02",
+      "worldId": "01940000-0000-7000-8000-000000000001"
+    }
+  },
+  {
+    "caso": "fixture storica esclusa",
+    "formaValida": false,
+    "richiesta": {
+      "op": "W02",
+      "worldId": "music"
+    }
+  },
+  {
+    "caso": "nome sufficiente",
+    "formaValida": true,
+    "richiesta": {
+      "op": "W03",
+      "body": {
+        "version": 1,
+        "name": "Inglese B2",
+        "operationId": "12345678-0000-4000-8000-000000000003"
+      }
+    }
+  },
+  {
+    "caso": "stessa intenzione con default espliciti",
+    "formaValida": true,
+    "richiesta": {
+      "op": "W03",
+      "body": {
+        "version": 1,
+        "name": "Inglese B2",
+        "icon": "compass",
+        "color": "#ff9557",
+        "operationId": "12345678-0000-4000-8000-000000000003"
+      }
+    }
+  },
+  {
+    "caso": "stessa chiave e nome diverso, conflitto applicativo",
+    "formaValida": true,
+    "richiesta": {
+      "op": "W03",
+      "body": {
+        "version": 1,
+        "name": "Corsa",
+        "operationId": "12345678-0000-4000-8000-000000000003"
+      }
+    }
+  },
+  {
+    "caso": "vuoto",
+    "formaValida": false,
+    "richiesta": {
+      "op": "W03",
+      "body": {
+        "version": 1,
+        "name": " ",
+        "operationId": "12345678-0000-4000-8000-000000000003"
+      }
+    }
+  },
+  {
+    "caso": "limite",
+    "formaValida": false,
+    "richiesta": {
+      "op": "W03",
+      "body": {
+        "version": 1,
+        "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "operationId": "12345678-0000-4000-8000-000000000003"
+      }
+    }
+  },
+  {
+    "caso": "controllo",
+    "formaValida": false,
+    "richiesta": {
+      "op": "W03",
+      "body": {
+        "version": 1,
+        "name": "a\nb",
+        "operationId": "12345678-0000-4000-8000-000000000003"
+      }
+    }
+  },
+  {
+    "caso": "proprietario dal browser",
+    "formaValida": false,
+    "richiesta": {
+      "op": "W03",
+      "body": {
+        "version": 1,
+        "name": "A",
+        "ownerId": "01940000-0000-7000-8000-000000000001",
+        "operationId": "12345678-0000-4000-8000-000000000003"
+      }
+    }
+  },
+  {
+    "caso": "icona esterna",
+    "formaValida": false,
+    "richiesta": {
+      "op": "W03",
+      "body": {
+        "version": 1,
+        "name": "A",
+        "icon": "svg",
+        "operationId": "12345678-0000-4000-8000-000000000003"
+      }
+    }
+  },
+  {
+    "caso": "colore arbitrario",
+    "formaValida": false,
+    "richiesta": {
+      "op": "W03",
+      "body": {
+        "version": 1,
+        "name": "A",
+        "color": "red",
+        "operationId": "12345678-0000-4000-8000-000000000003"
+      }
+    }
+  },
+  {
+    "caso": "versione futura",
+    "formaValida": false,
+    "richiesta": {
+      "op": "W03",
+      "body": {
+        "version": 2,
+        "name": "A",
+        "operationId": "12345678-0000-4000-8000-000000000003"
+      }
+    }
+  },
+  {
+    "caso": "solo colore",
+    "formaValida": true,
+    "richiesta": {
+      "op": "W04",
+      "worldId": "01940000-0000-7000-8000-000000000001",
+      "body": {
+        "version": 1,
+        "changes": {
+          "color": "#57e0d2"
+        },
+        "expectedRevision": 1,
+        "operationId": "12345678-0000-4000-8000-000000000004"
+      }
+    }
+  },
+  {
+    "caso": "patch vuota",
+    "formaValida": false,
+    "richiesta": {
+      "op": "W04",
+      "worldId": "01940000-0000-7000-8000-000000000001",
+      "body": {
+        "version": 1,
+        "changes": {},
+        "expectedRevision": 1,
+        "operationId": "12345678-0000-4000-8000-000000000004"
+      }
+    }
+  },
+  {
+    "caso": "patch su pagine",
+    "formaValida": false,
+    "richiesta": {
+      "op": "W04",
+      "worldId": "01940000-0000-7000-8000-000000000001",
+      "body": {
+        "version": 1,
+        "changes": {
+          "pages": []
+        },
+        "expectedRevision": 1,
+        "operationId": "12345678-0000-4000-8000-000000000004"
+      }
+    }
+  },
+  {
+    "caso": "base mancante",
+    "formaValida": false,
+    "richiesta": {
+      "op": "W04",
+      "worldId": "01940000-0000-7000-8000-000000000001",
+      "body": {
+        "version": 1,
+        "changes": {
+          "name": "Orto"
+        },
+        "operationId": "12345678-0000-4000-8000-000000000004"
+      }
+    }
+  },
+  {
+    "caso": "verifica impatto",
+    "formaValida": true,
+    "richiesta": {
+      "op": "W05",
+      "worldId": "01940000-0000-7000-8000-000000000001",
+      "body": {
+        "version": 1,
+        "expectedRevision": 2,
+        "operationId": "12345678-0000-4000-8000-000000000005"
+      }
+    }
+  },
+  {
+    "caso": "conteggio imposto dal client",
+    "formaValida": false,
+    "richiesta": {
+      "op": "W05",
+      "worldId": "01940000-0000-7000-8000-000000000001",
+      "body": {
+        "version": 1,
+        "expectedRevision": 2,
+        "count": 0,
+        "operationId": "12345678-0000-4000-8000-000000000005"
+      }
+    }
+  },
+  {
+    "caso": "conferma da verificare al server",
+    "formaValida": true,
+    "richiesta": {
+      "op": "W06",
+      "worldId": "01940000-0000-7000-8000-000000000001",
+      "body": {
+        "version": 1,
+        "expectedRevision": 2,
+        "previewRef": "demo_reference_000001",
+        "operationId": "12345678-0000-4000-8000-000000000005"
+      }
+    }
+  },
+  {
+    "caso": "senza riferimento",
+    "formaValida": false,
+    "richiesta": {
+      "op": "W06",
+      "worldId": "01940000-0000-7000-8000-000000000001",
+      "body": {
+        "version": 1,
+        "expectedRevision": 2,
+        "operationId": "12345678-0000-4000-8000-000000000005"
+      }
+    }
+  },
+  {
+    "caso": "aggiunta ai preferiti",
+    "formaValida": true,
+    "richiesta": {
+      "op": "W07",
+      "worldId": "01940000-0000-7000-8000-000000000001",
+      "body": {
+        "version": 1,
+        "favorite": true,
+        "expectedPreferenceRevision": 1,
+        "operationId": "12345678-0000-4000-8000-000000000007"
+      }
+    }
+  },
+  {
+    "caso": "valore numerico",
+    "formaValida": false,
+    "richiesta": {
+      "op": "W07",
+      "worldId": "01940000-0000-7000-8000-000000000001",
+      "body": {
+        "version": 1,
+        "favorite": 1,
+        "expectedPreferenceRevision": 1,
+        "operationId": "12345678-0000-4000-8000-000000000007"
+      }
+    }
+  },
+  {
+    "caso": "apertura visibile",
+    "formaValida": true,
+    "richiesta": {
+      "op": "W08",
+      "worldId": "01940000-0000-7000-8000-000000000001",
+      "body": {
+        "version": 1,
+        "operationId": "12345678-0000-4000-8000-000000000008"
+      }
+    }
+  },
+  {
+    "caso": "orologio del client",
+    "formaValida": false,
+    "richiesta": {
+      "op": "W08",
+      "worldId": "01940000-0000-7000-8000-000000000001",
+      "body": {
+        "version": 1,
+        "openedAt": "2026-12-30",
+        "operationId": "12345678-0000-4000-8000-000000000008"
+      }
+    }
+  }
+]

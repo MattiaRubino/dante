@@ -1,0 +1,55 @@
+﻿ID storico,Voce,Classe proposta 10.1,Aggiungibile,Base 10.1,Responsabilità logica candidata 11,Scenari,Interazione
+01,Registro,Autonomo,Sì,T01,Registro degli episodi,"S08, S07","Data precompilata, testo e riferimenti opzionali. Aggiungi un fatto e ritrovalo in ordine temporale."
+02,Diario,Autonomo,Sì,T01 + T05,Diario per data,"S16, S25, S27, S31","Apri la pagina di oggi, scrivi, riprendi una bozza e sfoglia per data. Consentire più note nello stesso giorno."
+03,Misura,Autonomo,Sì,T02,Serie di misure,"S12, S16, S30, X01, X03","Nome, unità e significato. Inserisci un valore, controlla il precedente e apri il campione."
+04,Contatore,Autonomo,Sì,T02,Registro degli incrementi,S01,Pulsanti +1 o +10 e annullamento immediato. Mostra ultimo gesto e totale del periodo.
+05,Posizione raggiunta,Configurazione,Sì,T02 + T03,Serie di posizioni con unità e riferimento,S01,"Seleziona un libro e la posizione corrente. Preimposta valore assoluto, unità e limite facoltativo."
+06,Valutazione,Configurazione,Sì,T02,Serie con scala versionata,S16,"Scegli una scala, etichette e valore facoltativo. Mostra la distribuzione e consenti di cancellare la risposta."
+07,Rilevazione multipla,Configurazione,Sì,T05 + T02,Gruppo di misure con identità comune,"S12, S30, X01","Un modulo salva più campi dello stesso episodio. Se i km esistono, collega la sessione e chiedi soltanto il dislivello."
+08,Conferma datata,Configurazione,Sì,T01,Registro delle conferme,"S24, S14",Un gesto esplicito registra “fatto” con data correggibile. Mostrare lo stato sconosciuto separatamente.
+09,Tempo dedicato,Vista,Sì,Temporal,Lettura sessioni Temporal,"S01, S04, S06, S03","Scegli attività e intervallo, mostra tempo svolto e apri le sessioni originali. Distingui tempo trascorso da durata pianificata."
+10,Raccolta,Autonomo,Sì,T03,Raccolta e suoi elementi,"S02, S05, S09, S18, S29","Crea oggetti con ID stabile, cerca, filtra e cambia stato. Apri il dettaglio da qualsiasi pagina."
+11,Checklist,Autonomo,Sì,T04,Checklist e relative spunte,"S02, S05, S11, S19, S23, S26","Inserisci righe, spunta e annulla. Separa obbligatorio, facoltativo e non pertinente. Nessuna data richiesta."
+12,Lista riutilizzabile,Configurazione,Sì,T04 + T03,Modello di lista e compilazione distinta,"S19, S23, S26",Scegli un modello e premi “Nuova uscita”. Crea spunte vuote mantenendo gli ID delle risorse.
+13,Elementi con stato,Configurazione,Sì,T03 + V52,"Raccolta per cambio stato, layout per posizione","S18, S09, S29",Configura colonne e transizioni della raccolta. Sposta una candidatura da inviata a colloquio.
+14,Scheda oggetto,Configurazione,Sì,T03 + T05 + T01,Raccolta e campi della scheda,"S07, S12, S13","Apri un oggetto, aggiungi proprietà, collega le manutenzioni. Possibilità di fissare un singolo bene sulla pagina."
+15,Soggetto seguito,Configurazione,Sì,T03 + T02,"Raccolta, soggetto con perimetro di accesso","S17, S30",Scegli esplicitamente il soggetto e mostra chi registra. Per una persona verificare delega e scopo prima di proporre il dato.
+16,Documenti,Autonomo,Sì,T03 + file + Temporal,Registro documentale e servizio file,"S05, S13, S22","Elenco delle validità, apertura dell’originale e rinnovo collegato. Scegli documento, titolare e scadenza opzionale."
+17,Risorse e riferimenti,Configurazione,Sì,T03,Raccolta di riferimenti,"S27, S03, S25","Aggiungi titolo e riferimento, poi collegalo a una tappa o a più capitoli. Mostra dove viene usato."
+18,Confronto fra versioni,Rinviato,No,T03 + T05,Nessuna capacità attiva,"S25, S27",Conserva subito il riferimento alla versione usata. In futuro confronta due revisioni di un testo o contenuto multimediale.
+19,Scheda,Autonomo,Sì,T05,Scheda e revisione del contenuto,"S11, S15, S26","Crea contenuti con sezioni, righe e varianti. Consulta, usa una versione o modifica il modello da un comando distinto."
+20,Nota fissa,Autonomo,Sì,T05,Contenuto della nota,"S31, S27","Scrivi direttamente sulla lavagna, modifica in linea, ripristina la bozza. Titolo facoltativo."
+21,Sezione,Azione interna,No,T05,Struttura della scheda,"S11, S15",Nell’editor raggruppa righe sotto un titolo e riordina il gruppo. Limita la profondità.
+22,Elenco con quantità,Azione interna,No,T05 + T02,Righe della scheda con unità,"S11, S15","Inserisci quantità e unità per ingrediente o materiale. Conserva previsto, effettivo e valore mancante."
+23,Righe ripetibili,Azione interna,No,T05,Gruppo ripetibile della scheda,S15,Duplica la struttura di una serie di esercizi e cambia i valori della seconda. Ogni ripetizione ha un ID stabile.
+24,Alternativa,Azione interna,No,T05 + T07,Varianti della scheda,"S11, S15","Scegli una sostituzione per la singola occorrenza. Mostra l’originale, la scelta e il comando di ripristino."
+25,Elemento collegato,Azione interna,No,T03 + riferimenti,Riferimento nella scheda con nuova verifica accessi,"S07, S26, S27",Cerca e collega un oggetto esistente. Apri l’originale o il dettaglio storico esplicitamente assegnato.
+26,Allegato,Azione interna,No,file + riferimenti,Servizio file e legame al contenuto,"S13, S25, S30",Aggiungi a una voce la foto autorizzata. Anteprima essenziale e rimozione del legame separata dall’eliminazione del file.
+27,Usa oggi,Azione interna,No,T05 + T07,Esecuzione distinta dalla scheda originale,"S15, S32","Apri l’esecuzione pertinente. Se ce ne sono più di una nello stesso giorno, chiedi quale. Se manca, proponi una nuova esecuzione."
+28,Movimenti,Autonomo,Sì,T06,Registro dei movimenti,"S09, S12, S20, S21, X02","Seleziona risorsa, entrata o uscita e importo. Lo storico distingue previsione, registrazione e correzione."
+29,Disponibilità attuale,Configurazione,Sì,T02 + T03,Serie di valori puntuali separata dai flussi,"S10, S30",Registra quante unità osservi ora. Mostra data e provenienza dell’ultimo conteggio.
+30,Inventario,Autonomo,Sì,T03 + T06 + T02,Registro inventariale e riconciliazioni,"S07, S10","Trova il bene, carica, scarica o conta. Affianca atteso e osservato con rettifica esplicita."
+31,Trasferimento,Azione interna,No,T06,Registro movimenti con gambe collegate,S21,"Scegli origine, destinazione e quantità compatibile. Mostra i due effetti prima di confermare."
+32,Rettifica,Azione interna,No,T06 + T02,Registro delle rettifiche,"S10, S07","Mostra atteso, osservato e scarto. Conferma la rettifica sulla versione verificata e ricalcola se cambia la base."
+33,Saldo,Vista,Sì,T06,Lettura movimenti e base di apertura,"S20, S21","Scegli una risorsa e una data. Mostra la base, i movimenti inclusi e il saldo risultante."
+34,Budget,Autonomo,Sì,T06 + T09,"Budget per periodo, consuntivi dai movimenti","S28, X02","Imposta tetto, periodo e categorie. Apri le uscite incluse e mostra margine o sforamento."
+35,Soglia di scorta,Azione interna,No,T09 + inventario,Regola inventariale,S10,Imposta la soglia nella riga del bene e scegli se includere il valore limite. Evidenzia solo scorte verificate.
+36,Da incassare,Autonomo,Sì,T03 + T06,Crediti e attribuzioni ai pagamenti da qualificare,"S09, S20","Apri un credito e attribuisci importi già registrati o nuovi. Mostra residuo, eccedenza e quote ancora da assegnare."
+37,Programma,Autonomo,Sì,T07 + T05 + Temporal,Programma versionato,"S15, S32",Componi una rotazione con contenuti e alternative. Simula le date e scegli separatamente se pianificare.
+38,Settimana tipo,Configurazione,Sì,T07,Programma ricorrente e sue varianti,"S15, S32",Apri il programma su sette giorni preimpostati. Copia una giornata e modifica soltanto venerdì.
+39,Percorso,Autonomo,Sì,T08,Percorso e stati delle tappe,"S01, S03, S28, X04","Crea tappe con criteri e prove, ordina e riprendi dalla prossima. Date facoltative."
+40,Obiettivo,Autonomo,Sì,T09 + fonte,"Obiettivi, verificare riuso del titolare esistente","X01, X02, X03, X04","Scegli fonte e regola fra rapporto, limite, fascia e criterio binario. Visualizza le evidenze."
+41,Abitudine,Autonomo,Sì,T09 + T01 + Temporal,Definizione di abitudine e fatti associati,"S03, S32","Scegli occasioni o giorni distinti. Mostra calendario, eccezioni e stato mancante. Riusa la sessione quando è sufficiente."
+42,Attività ed eventi,Comando Timeline,No,Temporal,Temporal per attività ed eventi,"S04, S05, S17, S19",Apri il flusso nativo con Mondo e contenuto ammessi già selezionati. Rientra al punto di partenza.
+43,Routine,Comando Timeline,No,Temporal,Temporal per routine,"S06, S32",Apri la serie o la singola occorrenza nel comando esistente. Mostra chiaramente l’ambito della modifica.
+44,Scadenze,Comando Timeline,No,Temporal + T03,Temporal per scadenze,"S22, S24",Dal documento scegli se pianificare un’azione. Consulta le prossime scadenze tramite Agenda filtrata.
+45,Ripianificazione automatica,Rinviato,No,Temporal + T07,Nessuna capacità attiva,S32,Ora elenca le voci rimaste aperte e offri la modifica manuale. Un futuro ottimizzatore dovrebbe presentare alternative verificabili.
+46,Riepilogo,Vista,Sì,Analisi + fonti,Proiezione delle fonti ammesse,"S28, X01",Scegli ambito e indicatori. Fissa il riepilogo alla pagina e apri le evidenze di ciascun numero.
+47,Andamento,Vista,Sì,Analisi + T02,"Serie ordinata, lettura","S12, S16, S30, X03",Scegli serie e periodo. Evidenzia lacune e apri il campione reale dal grafico.
+48,Confronto,Vista,Sì,Analisi + fonti,"Proiezioni comparabili, lettura","S28, X01, X02","Scegli due periodi o fonti compatibili. Mostra copertura, unità e differenza. Salva i filtri per ripetere l’analisi."
+49,Avanzamento,Vista,Sì,T08 + T09 + T04,"Obiettivo e contributi, lettura","S02, S03, X04",Apri i passi mancanti e il criterio. Distingui conteggio delle tappe e avanzamento ponderato.
+50,Storico,Vista,Sì,Fonti autorizzate,Cronologia del produttore,"S07, S13, S18, S22",Filtra per data e tipo di modifica. Apri il proprietario per la correzione.
+51,Tabella,Vista,Sì,Vista su fonte,Produttore della riga se modificabile,"S02, S10, S20",Scegli colonne e ordina. Una cella è modificabile soltanto se la fonte espone quel comando.
+52,Bacheca,Vista,Sì,T03,"Raccolta per cambio stato, layout per posizione","S18, S09, S29",Definisci le colonne tramite stati esistenti. Sposta la scheda con puntatore o menu accessibile.
+53,Galleria,Vista,Sì,T03 + file,"Raccolta o documenti, lettura","S25, S26, S30",Mostra miniature autorizzate e apri l’originale. Mantieni selezione durante caricamento e filtro.
+54,Agenda del Mondo,Vista,Sì,Temporal,Temporal per eventuali azioni sulle occorrenze,"S06, S19, S23, S32",Scegli periodo e Mondi. Mostra occorrenze pertinenti e apri l’editor temporale con ritorno alla pagina.

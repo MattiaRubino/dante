@@ -1,0 +1,105 @@
+<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Dante · Laboratorio lavagna 09</title>
+<style>*{box-sizing:border-box}body{margin:0;color:#e8effa;font:16px/1.48 system-ui;background:radial-gradient(ellipse at 78% 6%,#153238,transparent 58%),#080f1c;min-height:100vh}main{max-width:1370px;margin:auto;padding:3vw}small{color:#ffa470;letter-spacing:2px}h1{font-size:clamp(28px,4vw,47px);letter-spacing:-.05em;line-height:1.04;margin:17px 0}p{color:#b4c4d7;max-width:860px}nav,section{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:15px 0}button,select{border-radius:12px;padding:10px 14px;border:1px solid #3a4d64;background:#142134;color:#eef6ff;font:inherit;cursor:pointer}button:disabled,select:disabled{opacity:.5;cursor:default}button:enabled:hover{border-color:#ffad77}button:focus-visible,select:focus-visible{outline:3px solid #ffab66;outline-offset:3px}.hot{background:#ff985b;color:#151c27;font-weight:650}output{color:#82e7d2;display:block;padding:12px 0}#stage{overflow:auto;max-height:62vh;border:1px solid #334455;background:#091322;border-radius:20px;padding:12px}#grid{position:relative;background-image:linear-gradient(to right,#afdfed17 1px,transparent 1px),linear-gradient(to bottom,#afdfed17 1px,transparent 1px);background-size:calc(100% / var(--n)) 32px;margin:auto}
+.tile{position:absolute;background:linear-gradient(150deg,#1d3948fa,#102033ed);border:1px solid #79ddc655;padding:15px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;overflow:hidden;text-align:left;overflow-wrap:anywhere;gap:5px}.tile b{font-size:clamp(15px,1.45vw,22px);font-weight:550}.tile em{font-size:14px;color:#99dfd7;font-style:normal}.tile.active{border:2px solid #ffad79;background:#2c2932}.tile.ghost{opacity:1;border:2px dashed #85f1d0;background:#144738aa;pointer-events:none}.tile.fixed{background:#282638;opacity:1}.tile[draggable=true]{cursor:grab}aside{color:#b2c4dc;font-size:15px}#status{overflow-wrap:anywhere}code{color:#b9c9de}details{margin-top:20px;color:#a6bbce}summary{cursor:pointer}pre{overflow:auto}</style>
+<main><small>DANTE　 /　 LABORATORIO 09</small><h1>Corsa · disposizione degli strumenti</h1><p>Prova a inserire il confronto accanto al Registro. Cambia larghezza, occupa il vuoto oppure trascina uno strumento. I rettangoli mostrano gli ingombri tecnici. Le tavole grafiche sono negli studi 07 e 08.</p>
+<nav><select id="size" aria-label="Colonne"><option value="24">24 colonne</option><option value="12">12 colonne</option><option value="4">4 colonne</option></select><button id="add" class="hot">+ Confronto</button><button id="ai">Simula proposta AI</button><button id="apply" hidden>Accetta</button><button id="cancel" hidden>Scarta</button><button id="fill">Occupa lo spazio</button><button id="undo">Annulla</button><button id="reset">Ripristina</button></nav>
+<output id="status" aria-live="polite"></output><div id="stage"><div id="grid"></div></div>
+<section><strong id="pick"></strong><button id="back">← Sinistra</button><button id="forward">Destra →</button><button id="up">↑ Su</button><button id="down">↓ Giù</button><button id="shrink">Riduci</button><button id="grow">Allarga</button></section>
+<aside>Seleziona un elemento e usa i pulsanti o le frecce. A è bloccato. Solo la vista a 24 colonne modifica la disposizione. I comandi automatici restano disponibili nelle proiezioni. Tutte le prove restano in memoria locale fino alla chiusura o al ricaricamento. Nessuna chiamata AI o di rete.</aside>
+<details><summary>Geometria di riferimento · coordinate da zero</summary><pre id="dump"></pre></details><details><summary>Verifica automatica · 120 scenari</summary><p>Verifica separata dalla tua bozza. Controlla il posizionamento ripetibile, le collisioni e i limiti delle tre griglie.</p><button id="test">Esegui le prove</button><output id="report"></output></details></main>
+<script>
+const $=s=>document.getElementById(s)
+const base=[['A','Obiettivo',0,0,6,6],['B','Andamento',6,0,12,6],['C','Agenda',18,0,6,6],['D','Registro',0,6,12,8]].map(([id,name,x,y,w,h])=>({id,name,x,y,w,h}))
+let a=base,rev=0,proposal=null,stack=[],sel='D',cols=24,drag=null
+const overlap=(v,u)=>v.x<u.x+u.w&&u.x<v.x+v.w&&v.y<u.y+u.h&&u.y<v.y+v.h
+const valid=(v,list,n)=>[v.x,v.y,v.w,v.h].every(Number.isInteger)&&v.x>=0&&v.y>=0&&v.w>0&&v.h>0&&v.x+v.w<=n&&!list.some(u=>overlap(u,v))
+function place(v,list,n){
+ const end=Math.max(v.y,0,...list.map(u=>u.y+u.h))
+ let best=null,score=Infinity
+ for(let y=0;y<=end;y++)for(let x=0;x<=n-v.w;x++){
+ const d=Math.abs(x-v.x)+Math.abs(y-v.y),t={...v,x,y}
+ if(d<score&&valid(t,list,n)){best=t;score=d}
+ }
+ if(!best)throw Error('Dimensione incompatibile')
+ return best
+}
+function project(list,n){
+ if(n===24)return list
+ let out=[]
+ for(const v of [...list].sort((a,b)=>a.y-b.y||a.x-b.x||a.id.localeCompare(b.id))){
+ let w=n===4?4:Math.max(4,Math.round(v.w*n/24)),x=Math.min(n-w,Math.floor(v.x*n/24)),t={...v,w,x}
+ if(n===4)t.y=out.reduce((s,u)=>s+u.h,0)
+ else while(!valid(t,out,n))t.y++
+ out.push(t)
+ }
+ return out
+}
+function candidate(list,id='E'){
+ const d=list.find(u=>u.id==='D')
+ return place({id,name:id==='E'?'Confronto':'Note',x:d.x+d.w,y:d.y,w:12,h:8},list,24)
+}
+function draw(msg){
+ const p=project(proposal?a.concat(proposal.v):a,cols),g=$('grid')
+ g.replaceChildren();g.style.setProperty('--n',cols);g.style.minWidth=cols===24?'910px':cols===12?'560px':'230px';g.style.maxWidth=cols===4?'365px':cols===12?'840px':'none'
+ g.style.height=(Math.max(...p.map(v=>v.y+v.h))*32)+'px'
+ for(const v of p){
+ let el=document.createElement('button'),ghost=v.id==='E'&&proposal
+ el.className='tile'+(v.id===sel?' active':'')+(v.id==='A'?' fixed':'')+(ghost?' ghost':'')
+ el.id='node'+v.id;el.style.cssText='left:calc('+v.x*100/cols+'% + 4px);top:'+(v.y*32+4)+'px;width:calc('+v.w*100/cols+'% - 8px);height:'+(v.h*32-8)+'px'
+ el.innerHTML='<b>'+v.id+' · '+v.name+'</b><em>'+v.w+' × '+v.h+'　('+v.x+', '+v.y+')</em>'+(ghost?'Anteprima':v.id==='A'?'Bloccato':'')
+ el.disabled=!!ghost||v.id==='A';el.draggable=!el.disabled&&cols===24&&!proposal
+ el.onclick=()=>{sel=v.id;draw('Selezione aggiornata');$('node'+sel).focus()}
+ el.ondragstart=e=>{drag={id:v.id,dx:e.clientX-el.getBoundingClientRect().left,dy:e.clientY-el.getBoundingClientRect().top};e.dataTransfer.setData('text/plain',v.id)}
+ el.ondragend=()=>drag=null
+ el.onkeydown=e=>{let k={ArrowRight:'forward',ArrowLeft:'back',ArrowUp:'up',ArrowDown:'down'}[e.key];if(k&&cols===24&&!proposal){e.preventDefault();sel=v.id;edit(k);$('node'+sel).focus()}}
+ g.append(el)
+ }
+ $('pick').textContent='Selezione · '+sel
+ $('status').textContent='Rev. '+rev+'　·　'+msg
+ $('dump').textContent=JSON.stringify(a,null,2)
+ for(let k of Object.keys(deltas))$(k).disabled=cols!==24||!!proposal
+ $('add').disabled=$('ai').disabled=!!proposal||a.some(v=>v.id==='E')
+ $('apply').hidden=$('cancel').hidden=!proposal
+ $('fill').disabled=!!proposal||a.some(v=>v.id==='F')
+ $('undo').disabled=!!proposal||!stack.length
+}
+const deltas={back:[-1,0,0],forward:[1,0,0],up:[0,-1,0],down:[0,1,0],shrink:[0,0,-2],grow:[0,0,2]}
+function commit(list,msg){stack.push(a);a=list;rev++;proposal=null;draw(msg)}
+function update(v){
+ if(v.id==='A'||cols!==24||proposal||v.w<6||!valid(v,a.filter(u=>u.id!==v.id),24))return draw('Modifica respinta. Controlla limiti, dimensione e sovrapposizioni.')
+ commit(a.map(u=>u.id===v.id?v:u),'Modifica applicata.')
+}
+function edit(k){const [x,y,w]=deltas[k],v=a.find(u=>u.id===sel);update({...v,x:v.x+x,y:v.y+y,w:v.w+w})}
+for(let k of Object.keys(deltas))$(k).onclick=()=>edit(k)
+$('grid').ondragover=e=>{if(drag)e.preventDefault()}
+$('grid').ondrop=e=>{e.preventDefault();if(!drag)return
+ const g=$('grid').getBoundingClientRect();sel=drag.id
+ update({...a.find(u=>u.id===sel),x:Math.round((e.clientX-g.x-drag.dx-4)*24/g.width),y:Math.round((e.clientY-g.y-drag.dy-4)/32)});drag=null}
+$('size').onchange=e=>{cols=+e.target.value;draw('Proiezione temporanea. Le coordinate salvate restano uguali.')}
+$('add').onclick=()=>commit(a.concat(candidate(a)),'Confronto aggiunto sulla griglia principale.')
+$('ai').onclick=()=>{proposal={rev,v:candidate(a)};draw('Proposta sul riferimento a 24 colonne · ('+proposal.v.x+', '+proposal.v.y+'). Conferma o scarta.')}
+$('apply').onclick=()=>{if(proposal.rev!==rev){proposal=null;draw('Proposta superata. Ricalcola.');return}commit(a.concat(proposal.v),'Proposta confermata.')}
+$('cancel').onclick=()=>{proposal=null;draw('Bozza invariata.')}
+$('fill').onclick=()=>commit(a.concat(candidate(a,'F')),'Note aggiunte nello spazio disponibile.')
+$('undo').onclick=()=>{a=stack.pop();rev++;sel='D';draw('Disposizione precedente ripristinata.')}
+$('reset').onclick=()=>{a=base;stack=[];sel='D';proposal=null;rev++;draw('Scenario iniziale ripristinato.')}
+draw('Pronto · proposte e inserimenti manuali usano lo stesso calcolo.')
+const verify=()=>{let seed=92;const rnd=n=>{seed=(1664525*seed+1013904223)>>>0;return Math.floor(seed/4294967296*n)}
+ let tests=0
+ for(let i=0;i<120;i++){
+ let items=base.slice()
+ for(let j=0;j<8;j++){
+ let p={id:'X'+j,x:rnd(25),y:rnd(23),w:6+rnd(7),h:4+rnd(6)}
+ let u=place(p,items,24)
+ if(JSON.stringify(u)!==JSON.stringify(place(p,items,24)))throw Error('nondeterministic')
+ items.push(u)
+ }
+ for(let n of [24,12,4]){
+ let list=project(items,n)
+ if(list.length!==items.length||list.some((v,i)=>!valid(v,list.slice(0,i),n)))throw Error('overlap')
+ tests++
+ }
+ }
+ return tests}
+$('test').onclick=()=>{try{$('report').textContent=verify()+' proiezioni verificate · nessuna collisione o uscita dai limiti.'}catch(e){$('report').textContent=e.message}}
+</script></html>
