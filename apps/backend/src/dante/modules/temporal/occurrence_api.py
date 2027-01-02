@@ -102,6 +102,7 @@ from dante.modules.temporal.schedule_reminder import (
     ScheduleReminderNotFoundError,
     ScheduleReminderPersistenceError,
 )
+from dante.modules.temporal.world_links import WorldChange, WorldLinks
 from dante.platform.database.references import MaterialStateRef, NativeRef, ScopedRecordRef
 from dante.platform.http.problem import ProblemError
 from dante.platform.observability.logging import log_event
@@ -300,6 +301,7 @@ class ScopedProfileEditResponse(BaseModel):
 
 
 class RecurringSeriesEditCommand(BaseModel):
+    worlds: WorldChange | None = None
     model_config = ConfigDict(extra="forbid")
     operation_id: str = Field(min_length=1, max_length=200)
     expected_revision: int = Field(ge=0)
@@ -385,6 +387,7 @@ class EventOccurrenceLocalStructure(BaseModel):
 
 
 class EventOccurrenceLocalEditCommand(BaseModel):
+    worlds: WorldChange | None = None
     model_config = ConfigDict(extra="forbid")
 
     operation_id: str = Field(min_length=1, max_length=140)
@@ -1232,6 +1235,11 @@ async def _event_local_edit_once(
             if accepted["replayed"]:
                 return ScopedProfileEditResponse(**dict(accepted))
 
+            if body.worlds is not None:
+                await WorldLinks(session, context.principal.account_ref, actor).edit(
+                    "occurrence", occurrence_ref, body.worlds
+                )
+
             async def configure_reminder(change: EventAtomicReminderChange) -> None:
                 await ScheduleReminderApplication(
                     request.app.state.database_runtime.session_factory
@@ -1905,6 +1913,8 @@ async def preview_recurring_series_edit(
             effective_zone_id=context.effective_zone_id,
             proposed_recurrence=_series_spec(body.recurrence),
             proposed_structure=body.structure_snapshot,
+            world_account=context.principal.account_ref,
+            worlds=body.worlds,
             profile_patch=body.profile_patch,
         )
     except (DBAPIError, SQLAlchemyError) as exc:
@@ -1963,6 +1973,8 @@ async def accept_recurring_series_edit(
             effective_zone_id=context.effective_zone_id,
             proposed_recurrence=_series_spec(body.recurrence),
             proposed_structure=body.structure_snapshot,
+            world_account=context.principal.account_ref,
+            worlds=body.worlds,
             profile_patch=body.profile_patch,
             expected_fingerprint=body.expected_preview_fingerprint,
             operation_id=body.operation_id,

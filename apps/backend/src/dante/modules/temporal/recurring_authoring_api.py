@@ -79,6 +79,7 @@ from dante.modules.temporal.routine_occurrence_policy import (
     RoutineOccurrencePolicyNotFoundError,
     RoutineOccurrencePolicyPersistenceError,
 )
+from dante.modules.temporal.world_links import WorldRefs
 from dante.platform.http.problem import ProblemError
 
 router = APIRouter(prefix="/api/v1/temporal", tags=["temporal"])
@@ -108,6 +109,7 @@ class CreateRecurringRoutineRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     operation_id: str = Field(min_length=1, max_length=200)
     title: str = Field(min_length=1, max_length=300)
+    world_refs: WorldRefs = Field(default_factory=list)
     life_area: AuthoringLifeAreaRequest | None = None
     tag_refs: list[UUID] = Field(default_factory=list, max_length=100)
     recurrence: RecurrenceRequest
@@ -162,6 +164,7 @@ class CreateRecurringEventRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     operation_id: str = Field(min_length=1, max_length=200)
     title: str = Field(min_length=1, max_length=300)
+    world_refs: WorldRefs = Field(default_factory=list)
     life_area: AuthoringLifeAreaRequest | None = None
     description: str | None = None
     location: str | None = None
@@ -368,6 +371,7 @@ async def start_existing_activity_recurrence(
         if not isinstance(recurrence, CalendarRecurrence):
             raise RecurringConversionUnsupportedError("Choose a calendar recurrence.")
         result = await application.activity(
+            world_account=context.principal.account_ref,
             self_person_ref=context.self_person_ref,
             operation_id=payload.operation_id,
             basis=ExistingActivityBasis(
@@ -401,6 +405,7 @@ async def start_existing_event_recurrence(
         if not isinstance(recurrence, CalendarRecurrence):
             raise RecurringConversionUnsupportedError("Choose a calendar recurrence.")
         result = await application.event(
+            world_account=context.principal.account_ref,
             self_person_ref=context.self_person_ref,
             operation_id=payload.operation_id,
             basis=ExistingEventBasis(
@@ -487,6 +492,8 @@ async def create_recurring_routine(
             self_person_ref=context.self_person_ref,
             operation_id=payload.operation_id,
             title=payload.title,
+            world_refs=payload.world_refs,
+            world_account=context.principal.account_ref,
             life_area_intent=_life_area_intent(payload.life_area),
             tag_refs=tuple(payload.tag_refs),
             recurrence=_spec(payload.recurrence),
@@ -518,6 +525,8 @@ async def create_recurring_event(
             self_person_ref=context.self_person_ref,
             operation_id=payload.operation_id,
             title=payload.title,
+            world_refs=payload.world_refs,
+            world_account=context.principal.account_ref,
             life_area_intent=_life_area_intent(payload.life_area),
             agenda_parts=tuple(payload.agenda_parts),
             description=payload.description,

@@ -1,0 +1,336 @@
+.temporal-worlds-popup button,
+.worlds button {
+  font: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  color: inherit;
+  padding: 0;
+  box-shadow: none;
+}
+.worlds {
+  position: relative;
+  min-width: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: stretch;
+  overflow: visible;
+}
+.tw-label {
+  justify-content: space-between;
+}
+.tw-label small {
+  color: #9eafc6;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.tw-field {
+  border: 1px solid var(--dante-temporal-editor-border);
+  border-radius: 11px;
+  background: var(--dante-temporal-editor-field-surface);
+  padding: 0 0 0 13px;
+  color: #9eafc6;
+  gap: 10px;
+  height: var(--dante-temporal-control-height);
+  width: 100%;
+  flex: none;
+}
+.worlds .tw-field input {
+  padding: 0 !important;
+  min-width: 0 !important;
+  flex: 1;
+  height: 100% !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  outline: 0 !important;
+  background: none !important;
+  font: inherit !important;
+  font-size: 16px !important;
+  color: #eff4fc !important;
+}
+.tw-field input::placeholder {
+  color: #98a6bb;
+}
+.tw-field.opened,
+.tw-field:focus-within {
+  border-color: #ed8e57;
+  box-shadow: 0 0 0 2px #fa894814;
+}
+.worlds .tw-field button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 40px;
+}
+.tw-field.opened button svg {
+  transform: rotate(180deg);
+}
+.tw-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 108px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  align-content: flex-start;
+  scrollbar-width: thin;
+  scrollbar-color: #50617a transparent;
+  overscroll-behavior: contain;
+}
+.tw-chip {
+  min-width: 0;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  max-width: min(100%, 246px);
+  height: 32px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tone) 10%, #10192a);
+  border: 1px solid color-mix(in srgb, var(--tone) 30%, transparent);
+  color: var(--tone);
+  overflow: hidden;
+}
+.worlds .tw-name,
+.worlds .tw-x,
+.worlds .tw-more {
+  color: inherit;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  width: auto;
+  box-shadow: none;
+  border: 0;
+  background: transparent;
+  padding: 0 0 0 9px;
+  font:
+    550 14px/1.2 Inter,
+    sans-serif;
+}
+.worlds .tw-name span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: color-mix(in srgb, var(--tone) 75%, white);
+}
+.tw-name svg,
+.temporal-worlds-popup svg {
+  flex-shrink: 0;
+}
+.worlds .tw-x {
+  flex: 0 0 29px;
+  justify-content: center;
+  padding: 0;
+  opacity: 0.82;
+}
+.worlds .tw-x:hover {
+  background: #ffffff1a;
+  opacity: 1;
+}
+.tw-chip:focus-within,
+.tw-chip:hover {
+  border-color: var(--tone);
+}
+.worlds button:focus-visible,
+.temporal-worlds-popup button:focus-visible {
+  outline: 2px solid #ff965b;
+  outline-offset: -2px;
+}
+.tw-insp {
+  margin: 18px 0 0;
+  padding: 15px 0 0;
+  border-top: 1px solid var(--dante-semantic-color-home-border-subtle);
+}
+.tw-insp h4 {
+  margin: 0;
+  color: var(--dante-semantic-color-home-text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.tw-insp .tw-name {
+  padding-right: 10px;
+}
+.tw-measure {
+  position: absolute;
+  inset: 0 0 auto;
+  visibility: hidden;
+  pointer-events: none;
+  max-height: 0;
+  overflow: hidden;
+  flex-wrap: nowrap;
+}
+.worlds .tw-more {
+  justify-content: center;
+  font-size: 13px;
+  color: #bbcbe1;
+  background: #27374b;
+  border: 1px solid #435069;
+  border-radius: 10px;
+  height: 32px;
+  padding: 0 11px;
+}
+.worlds .tw-less {
+  align-self: flex-start;
+  color: #f8a574;
+  font-size: 13px;
+}
+.tw-limit {
+  font-size: 13px;
+  color: #ffbe8e;
+}
+.temporal-worlds-popup {
+  position: fixed;
+  z-index: 7000;
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+  padding: 5px;
+  border: 1px solid #405069;
+  border-radius: 14px;
+  background: #131e30;
+  color: #f5f7fa;
+  box-shadow: 0 16px 50px #0009;
+}
+.tw-head {
+  flex: none;
+  padding: 2px 3px 6px;
+  gap: 5px;
+  border-bottom: 1px solid #ffffff14;
+}
+.tw-head button {
+  font-size: 13px;
+  padding: 7px 9px;
+  color: #bbcadc;
+  border-radius: 7px;
+}
+.tw-head button[aria-pressed='true'] {
+  color: white;
+  background: #2c3b53;
+}
+.tw-head button:last-child {
+  margin-left: auto;
+  color: #ffab74;
+  font-weight: 600;
+}
+.temporal-worlds-popup [role='listbox'] {
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #475872 transparent;
+  overscroll-behavior: contain;
+}
+.temporal-worlds-popup [role='option'] {
+  gap: 10px;
+  text-align: left;
+  width: 100%;
+  border-radius: 8px;
+  padding: 9px 10px;
+  min-height: 42px;
+}
+.temporal-worlds-popup [role='option'].hovered {
+  background: #ffffff0d;
+}
+.temporal-worlds-popup [role='option'] span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  flex: 1;
+}
+.temporal-worlds-popup b {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1px solid #64748b;
+  display: grid;
+  place-items: center;
+}
+.temporal-worlds-popup [aria-selected='true'] b {
+  color: #160e06;
+  background: #ff995e;
+  border: 0;
+}
+.temporal-worlds-popup button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.temporal-worlds-popup p {
+  text-align: center;
+  color: #b6c5d6;
+}
+.worlds .tw-x {
+  width: 29px;
+  min-width: 29px;
+}
+.worlds .tw-name {
+  max-width: calc(100% - 29px);
+  cursor: default;
+}
+.tw-insp .tw-name {
+  max-width: 100%;
+}
+.worlds.tw-form {
+  flex: none;
+}
+.temporal-create-composer .worlds.tw-form {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  scroll-margin-bottom: 105px;
+}
+.worlds .tw-tags {
+  flex: none;
+  min-width: 0;
+  scrollbar-color: #667c98 #111b2b;
+}
+.worlds .tw-measure {
+  height: 0;
+}
+.worlds .tw-field button {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+.worlds.tw-insp:not(:has(.tw-less)) .tw-tags:not(.tw-measure) {
+  flex-wrap: nowrap;
+}
+.tw-insp .tw-tags:not(.tw-measure):has(.tw-more) .tw-chip:first-child {
+  max-width: calc(100% - 62px);
+}
+.tw-tags .tw-chip {
+  box-sizing: border-box;
+}
+.tw-name:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: -2px;
+}
+.tw-label,
+.tw-field,
+.tw-head,
+.temporal-worlds-popup [role='option'] {
+  display: flex;
+  align-items: center;
+}
+.worlds button,
+.temporal-worlds-popup button {
+  min-height: 0;
+  min-width: 0;
+}
+.tw-field,
+.tw-chip,
+.temporal-worlds-popup {
+  box-sizing: border-box;
+}
+.tw-head button:hover {
+  background: #ffffff12;
+}

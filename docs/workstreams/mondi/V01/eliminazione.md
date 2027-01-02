@@ -12,6 +12,8 @@ Dopo la conferma il Mondo viene eliminato definitivamente. Nessun cestino o recu
 
 Questa è la regola di prodotto per il momento in cui i legami saranno disponibili. I comandi V01 non acquistano il diritto di cancellare oggetti Temporal.
 
+Con la [revisione 255](timeline.md) il primo legame memorizza la disponibilità manuale. La rimozione fisica pulisce le associazioni. La scelta sulle eliminazioni future richiede ancora il comando di rimozione del Mondo e i controlli Temporal.
+
 ## Stato verificato nel repository
 
 [Controllo esteso dei sorgenti e delle migrazioni](inventario-db.md)

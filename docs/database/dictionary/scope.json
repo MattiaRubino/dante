@@ -149,21 +149,22 @@
       "AI-CONNECTOR-ACCESS",
       "AI-SCHEDULED-OCCURRENCES",
       "AI-RECEIPT-ACCESS",
-      "WORLDS-CATALOG"
+      "WORLDS-CATALOG",
+      "WORLDS-TIMELINE"
     ],
     "standalone_entries": {
-      "tables": 292,
+      "tables": 293,
       "views": 5,
       "routines": 285,
-      "total": 582
+      "total": 583
     },
     "embedded_objects": {
       "triggers": 222,
-      "physical_indexes": 613
+      "physical_indexes": 616
     },
     "constraints": {
-      "foreign_keys": 509,
-      "check_constraints": 733
+      "foreign_keys": 516,
+      "check_constraints": 735
     }
   },
   "technical_foundation": {

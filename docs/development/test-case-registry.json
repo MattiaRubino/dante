@@ -3,6 +3,7 @@
   "baseline_commit": "181c58049c95d4914987a9c22f1d2cd6bc3c2f17",
   "source": "Remote Git tree inventory. Contract IDs are provisional; no semantic qualification claimed.",
   "contracts": {
+    "WORLD-TIMELINE": "docs/workstreams/mondi/V01/timeline.md",
     "WORLDS-CATALOG": "docs/workstreams/mondi/V01/database.md",
     "HTTP-OBSERVABILITY": "docs/architecture/observability-runtime-contract.md",
     "AI-CONTINUITY": "docs/architecture/ai/43-low-level-design/26-compatibilita.md",
@@ -524,6 +525,22 @@
     "tooling/observability/tests/test_grafana_acceptance.py"
   ],
   "tests": [
+    {
+      "path": "apps/web/src/features/temporal/temporal-worlds.test.tsx",
+      "suite": "web-unit-component",
+      "contract_id": "WORLD-TIMELINE",
+      "purpose": "Exercise keyboard selection, limits, missing drafts, network races and read-only expansion.",
+      "invariant": "Only personal world IDs can be selected. A failed read never requests deletion.",
+      "status": "QUALIFIED"
+    },
+    {
+      "path": "apps/web/e2e/auth/temporal-worlds.spec.ts",
+      "suite": "web-browser-real-stack",
+      "contract_id": "WORLD-TIMELINE",
+      "purpose": "Exercise quick and advanced creation, local and series edits, cancellation and overflow in authenticated browser sessions.",
+      "invariant": "World availability survives reload, stays local to the target scope and remains independent from Life Area.",
+      "status": "QUALIFIED"
+    },
     {
       "path": "apps/web/src/features/access/ui/memory-settings.test.tsx",
       "suite": "web-unit-component",

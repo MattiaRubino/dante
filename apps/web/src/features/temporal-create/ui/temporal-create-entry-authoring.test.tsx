@@ -874,6 +874,8 @@ describe('Temporal Create U2 entry', () => {
   it('configures B11 reminder only after accepted scheduled U2 authoring', async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = fetchRequestUrl(input);
+      if (url.endsWith('/api/v1/temporal/worlds'))
+        return Promise.resolve(Response.json({ items: [], selected: [] }));
       if (url.endsWith('/api/v1/auth/session')) {
         return Promise.resolve(
           new Response(
@@ -922,11 +924,85 @@ describe('Temporal Create U2 entry', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Aggiungi' }));
 
     await waitFor(() => expect(activityRequests).toHaveLength(1));
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.filter(
+          ([url]) => !fetchRequestUrl(url).endsWith('/api/v1/temporal/worlds'),
+        ),
+      ).toHaveLength(2),
+    );
+    expect(
+      fetchMock.mock.calls.filter(([url]) =>
+        fetchRequestUrl(url).endsWith('/api/v1/temporal/worlds'),
+      ),
+    ).toHaveLength(1);
     expect(
       document.querySelector('[data-temporal-create="composer"]'),
     ).toBeNull();
   });
+
+  for (const kind of ['activity', 'event'] as const) {
+    for (const advanced of [false, true]) {
+      it(
+        'keeps the selection through a surface switch and submits ' +
+          kind +
+          ' in ' +
+          (advanced ? 'advanced' : 'quick') +
+          ' mode',
+        async () => {
+          const items = ['Corsa', 'Viaggi'].map((name, i) => ({
+            name,
+            id: '0199a111-1111-7111-8111-11111111111' + i,
+            icon: 'run',
+            color: '#57e0d2',
+          }));
+          vi.stubGlobal(
+            'fetch',
+            vi.fn(async (input: RequestInfo | URL) =>
+              Response.json(
+                fetchRequestUrl(input).endsWith('/temporal/worlds')
+                  ? { items, selected: [] }
+                  : [],
+              ),
+            ),
+          );
+          const { eventRequests, activityRequests } = renderEntry();
+          if (kind === 'event')
+            fireEvent.click(screen.getByRole('radio', { name: 'Evento' }));
+          fireEvent.change(screen.getByPlaceholderText('Titolo'), {
+            target: { value: 'Passeggiata' },
+          });
+          fireEvent.focus(
+            screen.getByRole('combobox', { name: 'Cerca Mondi' }),
+          );
+          fireEvent.click(
+            await screen.findByRole('option', { name: 'Viaggi' }),
+          );
+          fireEvent.click(screen.getByRole('button', { name: 'Fine' }));
+          fireEvent.click(
+            screen.getByRole('button', { name: /Opzioni avanzate/ }),
+          );
+          expect(
+            await screen.findAllByRole('button', { name: 'Scollega Viaggi' }),
+          ).toHaveLength(1);
+          fireEvent.focus(
+            screen.getByRole('combobox', { name: 'Cerca Mondi' }),
+          );
+          fireEvent.click(await screen.findByRole('option', { name: 'Corsa' }));
+          fireEvent.click(screen.getByRole('button', { name: 'Fine' }));
+          if (!advanced)
+            fireEvent.click(
+              screen.getByRole('button', { name: /Nascondi opzioni avanzate/ }),
+            );
+          fireEvent.click(screen.getByRole('button', { name: 'Aggiungi' }));
+          const requests =
+            kind === 'activity' ? activityRequests : eventRequests;
+          await waitFor(() => expect(requests).toHaveLength(1));
+          expect(requests[0]?.worldRefs).toEqual([items[1]!.id, items[0]!.id]);
+        },
+      );
+    }
+  }
 
   it('routes a scheduled Event through the U2 Event endpoint', async () => {
     const { eventRequests } = renderEntry();

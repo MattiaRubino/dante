@@ -1,3 +1,4 @@
+import { InspectorWorlds } from '../../../temporal/temporal-worlds';
 import { Temporal, type PlainDate } from '@dante/time';
 import {
   type CSSProperties,
@@ -940,7 +941,7 @@ function OpenEventDetailDialog({
         event.key === 'Escape' &&
         event.target instanceof Element &&
         event.target.closest(
-          '.temporal-create-quick-reminder [aria-expanded="true"]',
+          '.temporal-create-quick-reminder [aria-expanded="true"], .worlds [aria-expanded="true"]',
         )
       ) {
         return;
@@ -994,7 +995,7 @@ function OpenEventDetailDialog({
   const accentColorCode = appearance
     ? appearance.accentColorCode
     : (detail.accentColorCode ?? null);
-  const lifeAreaSection =
+  const area =
     groupLabel &&
     groupLabel !== LEGACY_UNASSIGNED_GROUP &&
     groupLabel !== 'Senza Area' ? (
@@ -1009,6 +1010,24 @@ function OpenEventDetailDialog({
         </p>
       </section>
     ) : null;
+  const worldSubject = detail.occurrenceRef ?? activityRef ?? detail.eventRef;
+  const lifeAreaSection = (
+    <>
+      {area}
+      {worldSubject && !currentEditingProfile && !eventEditorMode ? (
+        <InspectorWorlds
+          kind={
+            detail.occurrenceRef
+              ? 'occurrence'
+              : activityRef
+                ? 'activity'
+                : 'event'
+          }
+          subject={worldSubject}
+        />
+      ) : null}
+    </>
+  );
 
   return createPortal(
     <div

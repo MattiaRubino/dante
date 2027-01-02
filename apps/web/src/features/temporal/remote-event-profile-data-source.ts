@@ -1,3 +1,4 @@
+import { type WorldChange } from './temporal-worlds';
 import { createWebFetch } from '../../platform/api/web-fetch';
 import { createRemoteTemporalEventAgendaDataSource } from './remote-event-agenda-data-source';
 import { namedEventAgendaParts } from './event-agenda-defaults';
@@ -42,6 +43,7 @@ export type EventSchedulePlacementInput =
 export type EventAtomicDraft = Readonly<{
   profile?: EventProfileDraft;
   agendaParts?: readonly string[];
+  worlds?: WorldChange;
   lifeArea?: Readonly<{
     ref: string | null;
     expectedRevision: number;
@@ -164,6 +166,7 @@ export function createRemoteEventProfileDataSource(
                   },
                 }
               : {}),
+            ...(changes.worlds ? { worlds: changes.worlds } : {}),
             ...(changes.lifeArea
               ? {
                   life_area: {

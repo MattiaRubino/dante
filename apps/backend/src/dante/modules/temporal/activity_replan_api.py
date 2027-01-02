@@ -47,6 +47,7 @@ from dante.modules.temporal.schedule import (
     _unschedule_fingerprint,
     establish_schedule_in_session,
 )
+from dante.modules.temporal.world_links import WorldChange, WorldLinks
 from dante.platform.database.references import MaterialStateRef, NativeRef, ScopedRecordRef
 from dante.platform.http.problem import ProblemError
 from dante.platform.time import validate_iana_timezone
@@ -294,6 +295,7 @@ class ActivityAtomicEditCommand(BaseModel):
     core: ActivityCoreEditCommand | None = None
     placement_lock: AtomicPlacementLock | None = None
     planned_names: list[AtomicPlannedName] = Field(default_factory=list, max_length=100)
+    worlds: WorldChange | None = None
     life_area: AtomicLifeArea | None = None
     occurrence_profile: AtomicOccurrenceProfile | None = None
 
@@ -306,6 +308,7 @@ class ActivityAtomicEditCommand(BaseModel):
                 self.core,
                 self.placement_lock,
                 self.planned_names,
+                self.worlds,
                 self.life_area,
                 self.occurrence_profile,
                 self.session_deletions,
@@ -1268,7 +1271,9 @@ async def _commit_activity_atomic_edit_once(
     actor = context.self_person_ref
     async with request.app.state.database_runtime.session_factory() as session, session.begin():
         await session.execute(text("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE"))
-        fingerprint = deletion_intent(body.model_dump(mode="json"))
+        fingerprint = deletion_intent(
+            body.model_dump(mode="json", exclude={"worlds"} if body.worlds is None else set())
+        )
         if body.session_deletions is not None:
             receipt = await apply_recording_deletions(
                 session,
@@ -1317,6 +1322,10 @@ async def _commit_activity_atomic_edit_once(
                     "expected": change.expected_name,
                     "name": name,
                 },
+            )
+        if body.worlds is not None:
+            await WorldLinks(session, context.principal.account_ref, actor).edit(
+                "activity", activity_ref, body.worlds
             )
         if body.life_area is not None:
             await _apply_atomic_area(session, actor, activity_ref, body.life_area)

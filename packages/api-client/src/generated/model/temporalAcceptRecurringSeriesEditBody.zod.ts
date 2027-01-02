@@ -42,6 +42,10 @@ export const temporalAcceptRecurringSeriesEditBodyRecurrenceYearMonthDaysMax = 3
 
 export const temporalAcceptRecurringSeriesEditBodyRecurrenceZoneIdOneMax = 200;
 
+export const temporalAcceptRecurringSeriesEditBodyWorldsOneExpectedMax = 99;
+
+export const temporalAcceptRecurringSeriesEditBodyWorldsOneRefsMax = 99;
+
 export const TemporalAcceptRecurringSeriesEditBody = /*#__PURE__*/ zod.object({
   expected_preview_fingerprint: /*#__PURE__*/ zod.optional(
     /*#__PURE__*/ zod.union([
@@ -274,6 +278,27 @@ export const TemporalAcceptRecurringSeriesEditBody = /*#__PURE__*/ zod.object({
   structure_snapshot: /*#__PURE__*/ zod.record(
     /*#__PURE__*/ zod.string(),
     /*#__PURE__*/ zod.unknown(),
+  ),
+  worlds: /*#__PURE__*/ zod.optional(
+    /*#__PURE__*/ zod.union([
+      /*#__PURE__*/ zod.object({
+        expected: /*#__PURE__*/ zod
+          .array(/*#__PURE__*/ zod.string())
+          .check(
+            /*#__PURE__*/ zod.maxLength(
+              temporalAcceptRecurringSeriesEditBodyWorldsOneExpectedMax,
+            ),
+          ),
+        refs: /*#__PURE__*/ zod
+          .array(/*#__PURE__*/ zod.string())
+          .check(
+            /*#__PURE__*/ zod.maxLength(
+              temporalAcceptRecurringSeriesEditBodyWorldsOneRefsMax,
+            ),
+          ),
+      }),
+      /*#__PURE__*/ zod.null(),
+    ]),
   ),
 });
 

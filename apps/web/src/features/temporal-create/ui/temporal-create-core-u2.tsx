@@ -1,3 +1,4 @@
+import { CreateWorlds } from '../../temporal/temporal-worlds';
 import {
   Temporal,
   moveCivilStartPreservingDuration,
@@ -1243,6 +1244,10 @@ export function TemporalCreateCoreFieldsU2({
         {renderError('contextId')}
       </section>
 
+      <CreateWorlds
+        ids={authoringDraft.worldRefs}
+        onChange={(worldRefs) => patchAuthoring({ worldRefs })}
+      />
       {realityObjectives}
 
       <input

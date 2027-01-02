@@ -253,7 +253,8 @@
               "AI-CONNECTOR-ACCESS",
               "AI-SCHEDULED-OCCURRENCES",
               "AI-RECEIPT-ACCESS",
-              "WORLDS-CATALOG"
+              "WORLDS-CATALOG",
+              "WORLDS-TIMELINE"
             ]
           }
         },
@@ -618,7 +619,8 @@
                   "AI-CONNECTOR-ACCESS",
                   "AI-SCHEDULED-OCCURRENCES",
                   "AI-RECEIPT-ACCESS",
-                  "WORLDS-CATALOG"
+                  "WORLDS-CATALOG",
+                  "WORLDS-TIMELINE"
                 ]
               }
             }

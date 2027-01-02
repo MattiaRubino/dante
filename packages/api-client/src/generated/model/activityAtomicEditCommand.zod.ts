@@ -126,6 +126,10 @@ export const activityAtomicEditCommandSessionDeletionsOneNotPerformedMax = 101;
 
 export const activityAtomicEditCommandSessionDeletionsOneSessionRefsMax = 101;
 
+export const activityAtomicEditCommandWorldsOneExpectedMax = 99;
+
+export const activityAtomicEditCommandWorldsOneRefsMax = 99;
+
 export const ActivityAtomicEditCommand = /*#__PURE__*/ zod
   .object({
     core: /*#__PURE__*/ zod.optional(
@@ -1084,6 +1088,27 @@ export const ActivityAtomicEditCommand = /*#__PURE__*/ zod
                 ),
               ),
           ),
+        }),
+        /*#__PURE__*/ zod.null(),
+      ]),
+    ),
+    worlds: /*#__PURE__*/ zod.optional(
+      /*#__PURE__*/ zod.union([
+        /*#__PURE__*/ zod.object({
+          expected: /*#__PURE__*/ zod
+            .array(/*#__PURE__*/ zod.string())
+            .check(
+              /*#__PURE__*/ zod.maxLength(
+                activityAtomicEditCommandWorldsOneExpectedMax,
+              ),
+            ),
+          refs: /*#__PURE__*/ zod
+            .array(/*#__PURE__*/ zod.string())
+            .check(
+              /*#__PURE__*/ zod.maxLength(
+                activityAtomicEditCommandWorldsOneRefsMax,
+              ),
+            ),
         }),
         /*#__PURE__*/ zod.null(),
       ]),

@@ -4,6 +4,8 @@
 
 **Stato** — riferimento grafico approvato, specifica tecnica candidata. La route reale e la persistenza devono ancora essere implementate. La versione 1.2 del prototipo è indipendente dai numeri delle tappe V01.1–V01.5.
 
+[Disponibilità degli elementi della Timeline nei Mondi](timeline.md) copre il primo collegamento persistente e i percorsi manuali di creazione e modifica.
+
 ## La prima dimostrazione dentro Dante
 
 Con un account vuoto apro Mondi e attendo la risposta. Creo «Inglese B2» con il solo nome. Accedo al suo spazio vuoto, aggiorno il browser, copio il link e lo riapro con lo stesso account. Torno al catalogo e ritrovo la stessa identità nelle tre viste. Un altro account non può leggerla. Il percorso deve funzionare a servizio AI spento.

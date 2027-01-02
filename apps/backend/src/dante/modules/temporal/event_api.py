@@ -74,6 +74,7 @@ from dante.modules.temporal.schedule_reminder import (
     ScheduleReminderNotFoundError,
     ScheduleReminderPersistenceError,
 )
+from dante.modules.temporal.world_links import WorldChange, WorldLinks
 from dante.platform.database.references import MaterialStateRef, NativeRef, ScopedRecordRef
 from dante.platform.database.runtime import DatabaseRuntime
 from dante.platform.http.problem import ProblemError
@@ -863,6 +864,7 @@ class EventAtomicEditCommand(BaseModel):
     operation_id: str = Field(min_length=1, max_length=140)
     profile: ReviseEventProfileRequest | None = None
     agenda: ReplaceEventAgendaRequest | None = None
+    worlds: WorldChange | None = None
     life_area: EventAtomicLifeAreaChange | None = None
     schedule: EventAtomicScheduleChange | None = None
     placement_lock: EventAtomicPlacementLockChange | None = None
@@ -878,6 +880,7 @@ class EventAtomicEditCommand(BaseModel):
             for value in (
                 self.profile,
                 self.agenda,
+                self.worlds,
                 self.life_area,
                 self.schedule,
                 self.placement_lock,
@@ -1172,6 +1175,10 @@ async def _commit_one_off_event_atomic_edit_once(
                 operation_id=change_agenda.operation_id,
                 expected_revision=change_agenda.expected_revision,
                 agenda_parts=change_agenda.agenda_parts,
+            )
+        if body.worlds is not None:
+            await WorldLinks(session, context.principal.account_ref, actor).edit(
+                "event", event_ref, body.worlds
             )
         if body.life_area is not None:
             change_area = body.life_area

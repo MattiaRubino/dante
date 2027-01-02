@@ -93,6 +93,10 @@ export const temporalAcceptEventOccurrenceLocalEditBodyStructureNewLifeAreaOneCo
   new RegExp('^#[0-9A-F]{6}$');
 export const temporalAcceptEventOccurrenceLocalEditBodyStructureNewLifeAreaOneNameMax = 100;
 
+export const temporalAcceptEventOccurrenceLocalEditBodyWorldsOneExpectedMax = 99;
+
+export const temporalAcceptEventOccurrenceLocalEditBodyWorldsOneRefsMax = 99;
+
 export const TemporalAcceptEventOccurrenceLocalEditBody =
   /*#__PURE__*/ zod.object({
     expected_recurrence_state_ref: /*#__PURE__*/ zod.union([
@@ -739,6 +743,27 @@ export const TemporalAcceptEventOccurrenceLocalEditBody =
         ]),
       ),
     }),
+    worlds: /*#__PURE__*/ zod.optional(
+      /*#__PURE__*/ zod.union([
+        /*#__PURE__*/ zod.object({
+          expected: /*#__PURE__*/ zod
+            .array(/*#__PURE__*/ zod.string())
+            .check(
+              /*#__PURE__*/ zod.maxLength(
+                temporalAcceptEventOccurrenceLocalEditBodyWorldsOneExpectedMax,
+              ),
+            ),
+          refs: /*#__PURE__*/ zod
+            .array(/*#__PURE__*/ zod.string())
+            .check(
+              /*#__PURE__*/ zod.maxLength(
+                temporalAcceptEventOccurrenceLocalEditBodyWorldsOneRefsMax,
+              ),
+            ),
+        }),
+        /*#__PURE__*/ zod.null(),
+      ]),
+    ),
   });
 
 export type TemporalAcceptEventOccurrenceLocalEditBody = zod.input<

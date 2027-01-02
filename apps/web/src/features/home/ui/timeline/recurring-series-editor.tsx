@@ -1,4 +1,8 @@
 import {
+  TemporalWorlds,
+  useWorldLinks,
+} from '../../../temporal/temporal-worlds';
+import {
   remapSource,
   plannedSources,
   sessionMeasure,
@@ -389,6 +393,7 @@ export function RecurringSeriesEditor({
     null,
   );
   const previewEpochRef = useRef(0);
+  const worldLinks = useWorldLinks('series', occurrenceRef);
   const discardReview = useCallback(() => {
     previewEpochRef.current += 1;
     reviewLeaseRef.current?.release();
@@ -888,6 +893,7 @@ export function RecurringSeriesEditor({
       if (color.trim() !== (source.colorCode ?? ''))
         patch.color_code = color.trim() || null;
       const intent = {
+        ...(worldLinks.change ? { worlds: worldLinks.change } : {}),
         selectedRef: occurrenceRef,
         source,
         scope,
@@ -2036,6 +2042,7 @@ export function RecurringSeriesEditor({
                 </small>
               ) : null}
             </section>
+            <TemporalWorlds links={worldLinks} onEdit={discardReview} />
             <section
               className="temporal-create-reality-objectives timeline-activity-editor__outcome"
               aria-label="Configurazione obiettivi"

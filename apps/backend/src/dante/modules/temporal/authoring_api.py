@@ -39,6 +39,7 @@ from dante.modules.temporal.schedule import (
     NamedZoneLocalIntervalPlacement,
     SchedulePlacement,
 )
+from dante.modules.temporal.world_links import WorldRefs
 from dante.platform.database.runtime import DatabaseRuntime
 from dante.platform.http.problem import ProblemError
 
@@ -77,6 +78,7 @@ class AuthorItemRequest(BaseModel):
     description: str | None = None
     location: str | None = None
     item_color_code: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
+    world_refs: WorldRefs = Field(default_factory=list)
     life_area: AuthoringLifeAreaRequest | None = None
     placement: SchedulePlacementRequest | None = None
 
@@ -383,6 +385,8 @@ async def author_activity(
             self_person_ref=context.self_person_ref,
             operation_id=payload.operation_id,
             title=payload.title,
+            world_refs=payload.world_refs,
+            world_account=context.principal.account_ref,
             life_area_intent=_life_area_intent(payload.life_area),
             description=payload.description,
             location=payload.location,
@@ -478,6 +482,8 @@ async def author_event(
             self_person_ref=context.self_person_ref,
             operation_id=payload.operation_id,
             title=payload.title,
+            world_refs=payload.world_refs,
+            world_account=context.principal.account_ref,
             life_area_intent=_life_area_intent(payload.life_area),
             description=payload.description,
             location=payload.location,

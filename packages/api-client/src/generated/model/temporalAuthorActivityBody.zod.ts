@@ -87,6 +87,8 @@ export const temporalAuthorActivityBodyPlannedSlicesMax = 100;
 
 export const temporalAuthorActivityBodyTitleMax = 300;
 
+export const temporalAuthorActivityBodyWorldRefsMax = 99;
+
 export const TemporalAuthorActivityBody = /*#__PURE__*/ zod
   .object({
     activity_intervals: /*#__PURE__*/ zod.optional(
@@ -732,6 +734,13 @@ export const TemporalAuthorActivityBody = /*#__PURE__*/ zod
       .string()
       .check(/*#__PURE__*/ zod.minLength(1))
       .check(/*#__PURE__*/ zod.maxLength(temporalAuthorActivityBodyTitleMax)),
+    world_refs: /*#__PURE__*/ zod.optional(
+      /*#__PURE__*/ zod
+        .array(/*#__PURE__*/ zod.string())
+        .check(
+          /*#__PURE__*/ zod.maxLength(temporalAuthorActivityBodyWorldRefsMax),
+        ),
+    ),
   })
   .check(
     /*#__PURE__*/ zod.describe(

@@ -42,6 +42,10 @@ export const recurringSeriesEditCommandRecurrenceYearMonthDaysMax = 372;
 
 export const recurringSeriesEditCommandRecurrenceZoneIdOneMax = 200;
 
+export const recurringSeriesEditCommandWorldsOneExpectedMax = 99;
+
+export const recurringSeriesEditCommandWorldsOneRefsMax = 99;
+
 export const RecurringSeriesEditCommand = /*#__PURE__*/ zod.object({
   expected_preview_fingerprint: /*#__PURE__*/ zod.optional(
     /*#__PURE__*/ zod.union([
@@ -270,6 +274,27 @@ export const RecurringSeriesEditCommand = /*#__PURE__*/ zod.object({
   structure_snapshot: /*#__PURE__*/ zod.record(
     /*#__PURE__*/ zod.string(),
     /*#__PURE__*/ zod.unknown(),
+  ),
+  worlds: /*#__PURE__*/ zod.optional(
+    /*#__PURE__*/ zod.union([
+      /*#__PURE__*/ zod.object({
+        expected: /*#__PURE__*/ zod
+          .array(/*#__PURE__*/ zod.string())
+          .check(
+            /*#__PURE__*/ zod.maxLength(
+              recurringSeriesEditCommandWorldsOneExpectedMax,
+            ),
+          ),
+        refs: /*#__PURE__*/ zod
+          .array(/*#__PURE__*/ zod.string())
+          .check(
+            /*#__PURE__*/ zod.maxLength(
+              recurringSeriesEditCommandWorldsOneRefsMax,
+            ),
+          ),
+      }),
+      /*#__PURE__*/ zod.null(),
+    ]),
   ),
 });
 

@@ -61,6 +61,7 @@ from dante.modules.temporal.recurring_structure_preview import (
     RecurringStructurePreviewApplication,
 )
 from dante.modules.temporal.routine_occurrence_policy import RoutineOccurrencePolicyApplication
+from dante.modules.temporal.world_links import WorldChange, WorldLinks
 from dante.platform.database.references import NativeRef
 from dante.platform.observability.logging import log_event
 
@@ -242,6 +243,7 @@ def _request_hash(
     effective_zone_id: str,
     proposed_recurrence: CalendarRecurrence,
     proposed_structure: dict[str, object],
+    worlds: WorldChange | None = None,
     profile_patch: dict[str, str | None] | None,
 ) -> str:
     intent = {
@@ -253,6 +255,7 @@ def _request_hash(
         "zone": effective_zone_id,
         "recurrence": asdict(proposed_recurrence),
         "structure": proposed_structure,
+        **({"worlds": worlds.model_dump(mode="json")} if worlds is not None else {}),
         "profile": profile_patch,
     }
     return hashlib.sha256(
@@ -929,6 +932,8 @@ class RecurringSeriesEditApplication:
         effective_zone_id: str,
         proposed_recurrence: CalendarRecurrence,
         proposed_structure: dict[str, object],
+        worlds: WorldChange | None = None,
+        world_account: UUID | None = None,
         profile_patch: dict[str, str | None] | None = None,
     ) -> RecurringSeriesPrepared:
         async with self._session_factory() as session, session.begin():
@@ -943,6 +948,8 @@ class RecurringSeriesEditApplication:
                 effective_zone_id=effective_zone_id,
                 proposed_recurrence=proposed_recurrence,
                 proposed_structure=proposed_structure,
+                worlds=worlds,
+                world_account=world_account,
                 profile_patch=profile_patch,
             )
 
@@ -957,6 +964,8 @@ class RecurringSeriesEditApplication:
         effective_zone_id: str,
         proposed_recurrence: CalendarRecurrence,
         proposed_structure: dict[str, object],
+        worlds: WorldChange | None = None,
+        world_account: UUID | None = None,
         profile_patch: dict[str, str | None] | None,
         expected_fingerprint: str,
         operation_id: str,
@@ -979,6 +988,8 @@ class RecurringSeriesEditApplication:
                     effective_zone_id=effective_zone_id,
                     proposed_recurrence=proposed_recurrence,
                     proposed_structure=proposed_structure,
+                    worlds=worlds,
+                    world_account=world_account,
                     profile_patch=profile_patch,
                     expected_fingerprint=expected_fingerprint,
                     operation_id=operation_id,
@@ -1009,6 +1020,8 @@ class RecurringSeriesEditApplication:
         effective_zone_id: str,
         proposed_recurrence: CalendarRecurrence,
         proposed_structure: dict[str, object],
+        worlds: WorldChange | None = None,
+        world_account: UUID | None = None,
         profile_patch: dict[str, str | None] | None,
         expected_fingerprint: str,
         operation_id: str,
@@ -1023,6 +1036,7 @@ class RecurringSeriesEditApplication:
             effective_zone_id=effective_zone_id,
             proposed_recurrence=proposed_recurrence,
             proposed_structure=proposed_structure,
+            worlds=worlds,
             profile_patch=profile_patch,
         )
         failure_stage = "operation_lookup"
@@ -1083,6 +1097,8 @@ class RecurringSeriesEditApplication:
                     effective_zone_id=effective_zone_id,
                     proposed_recurrence=proposed_recurrence,
                     proposed_structure=proposed_structure,
+                    worlds=worlds,
+                    world_account=world_account,
                     profile_patch=profile_patch,
                 )
                 if prepared.fingerprint != expected_fingerprint:
@@ -1150,6 +1166,10 @@ class RecurringSeriesEditApplication:
                     recurrence=prepared.replacement_recurrence,
                 )
                 new_state = replacement.recurrence.material_state_ref
+                if world_account is not None:
+                    await WorldLinks(session, world_account, self_person_ref).inherit(
+                        prepared.owner, expected_state_ref, new_state, worlds
+                    )
                 # A converted original Event is a physical FIRST instance of
                 # the series (same ownership model as a linked Activity). It
                 # must remain the current Occurrence across source revisions:
@@ -1284,6 +1304,8 @@ class RecurringSeriesEditApplication:
         effective_zone_id: str,
         proposed_recurrence: CalendarRecurrence,
         proposed_structure: dict[str, object],
+        worlds: WorldChange | None = None,
+        world_account: UUID | None = None,
         profile_patch: dict[str, str | None] | None = None,
     ) -> RecurringSeriesPrepared:
         """Re-read every materialized source instance under one admission lock.
@@ -1454,6 +1476,7 @@ class RecurringSeriesEditApplication:
             "structural_fingerprint": preview.proposed_preview_fingerprint,
             "recurrence": asdict(proposed_recurrence),
             "structure": proposed_structure,
+            **({"worlds": worlds.model_dump(mode="json")} if worlds is not None else {}),
             "profile_patch": profile_patch,
             "reconciled_targets": [str(ref) for ref in scope.target_occurrence_refs],
             "protected": [(str(ref), reason) for ref, reason in protected],

@@ -26,6 +26,8 @@ A mismatch is a defect. Protected `main` remains integration authority; candidat
 
 ## Personal world catalog
 
+[Revision 255](tables/world_timeline_link.json) adds one table, three indexes, seven foreign keys and two checks. The runtime can select catalog display columns and select, insert or delete links. The occurrence protection function preserves local exceptions.
+
 [Revision 254](../../../apps/backend/migrations/versions/20270114_254_world_catalog.py) adds [world](tables/world.json), [page](tables/world_page.json), [personal state](tables/world_personal_state.json), [generation](tables/world_catalog_generation.json), [receipt](tables/world_operation.json) and [removal preview](tables/world_removal_preview.json). These tables have no direct runtime grants. See the [transaction boundaries](../../workstreams/mondi/V01/database.md) and [PostgreSQL proofs](../../../apps/backend/tests/integration/database/test_world_catalog.py). The candidate adds six tables, thirteen indexes, seven foreign keys and twenty-one checks.
 
 ## Receipt access on the candidate

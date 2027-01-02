@@ -103,6 +103,10 @@ export const eventAtomicEditCommandScheduleOnePlacementThreeZoneIdMax = 200;
 
 export const eventAtomicEditCommandScheduleOnePlacementFourKindDefault = `absolute_interval`;
 export const eventAtomicEditCommandScheduleOnePlacementFiveKindDefault = `coarse_local_period`;
+export const eventAtomicEditCommandWorldsOneExpectedMax = 99;
+
+export const eventAtomicEditCommandWorldsOneRefsMax = 99;
+
 export const EventAtomicEditCommand = /*#__PURE__*/ zod
   .object({
     agenda: /*#__PURE__*/ zod.optional(
@@ -826,6 +830,27 @@ export const EventAtomicEditCommand = /*#__PURE__*/ zod
             }),
           ]),
           schedule_ref: /*#__PURE__*/ zod.uuid(),
+        }),
+        /*#__PURE__*/ zod.null(),
+      ]),
+    ),
+    worlds: /*#__PURE__*/ zod.optional(
+      /*#__PURE__*/ zod.union([
+        /*#__PURE__*/ zod.object({
+          expected: /*#__PURE__*/ zod
+            .array(/*#__PURE__*/ zod.string())
+            .check(
+              /*#__PURE__*/ zod.maxLength(
+                eventAtomicEditCommandWorldsOneExpectedMax,
+              ),
+            ),
+          refs: /*#__PURE__*/ zod
+            .array(/*#__PURE__*/ zod.string())
+            .check(
+              /*#__PURE__*/ zod.maxLength(
+                eventAtomicEditCommandWorldsOneRefsMax,
+              ),
+            ),
         }),
         /*#__PURE__*/ zod.null(),
       ]),

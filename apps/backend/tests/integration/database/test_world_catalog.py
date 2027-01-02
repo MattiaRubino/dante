@@ -6,6 +6,12 @@ from uuid import UUID, uuid4, uuid7
 import psycopg
 import pytest
 from psycopg import errors, sql
+from pydantic import ValidationError
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+
+from dante.modules.temporal.world_links import WorldChange, WorldLinks
+from dante.platform.http.problem import ProblemError
 
 pytestmark = pytest.mark.postgres
 
@@ -206,8 +212,13 @@ def test_removal_preserves_only_scoped_technical_evidence(migrated_database: Any
 
 def test_no_implicit_runtime_access_to_world_content(migrated_database: Any) -> None:
     with _owner(migrated_database) as connection:
+        assert connection.execute("""
+            SELECT has_column_privilege('dante_runtime','dante.world','name','SELECT'),
+                   has_column_privilege('dante_runtime','dante.world','revision','SELECT'),
+                   has_any_column_privilege('dante_runtime','dante.world','INSERT,UPDATE,REFERENCES'),
+                   has_table_privilege('dante_runtime','dante.world','DELETE,TRUNCATE,TRIGGER')
+        """).fetchone() == (True, False, False, False)
         for table in (
-            "world",
             "world_page",
             "world_personal_state",
             "world_catalog_generation",
@@ -285,3 +296,121 @@ def test_receipts_are_scoped_and_reject_mixed_results(migrated_database: Any) ->
                         ),
                     )
                 assert failure.value.diag.constraint_name == "ck_world_operation_result"
+
+
+@pytest.mark.parametrize("size", [0, 1, 99, 100])
+def test_world_change_has_one_bounded_ordered_selection(size: int) -> None:
+    ids = [uuid7() for _ in range(size)]
+    if size > 99:
+        with pytest.raises(ValidationError):
+            WorldChange(expected=[], refs=ids)
+    else:
+        assert WorldChange(expected=[], refs=ids).refs == ids
+    if ids:
+        with pytest.raises(ValidationError):
+            WorldChange(expected=[ids[0], ids[0]], refs=[])
+
+
+def test_timeline_local_override_survives_world_deletion(migrated_database: Any) -> None:
+    with _owner(migrated_database) as connection:
+        scope = _context(connection)
+        first, _ = _create(connection, scope)
+        second, _ = _create(connection, scope)
+        other, _ = _create(connection, _context(connection))
+        # An isolated native identity is sufficient to check immediate FKs.
+        # Roll back before deferred generation provenance would be required.
+        with connection.transaction(force_rollback=True):
+            target = uuid7()
+            connection.execute("INSERT INTO dante.occurrence(occurrence_ref) VALUES(%s)", (target,))
+
+            def attach(slot: int, world: UUID | None) -> None:
+                connection.execute(
+                    """INSERT INTO dante.world_timeline_link
+                 (account_ref,self_person_ref,kind,target_ref,slot,world_ref,occurrence_ref)
+                 VALUES(%s,%s,'occurrence',%s,%s,%s,%s)""",
+                    (*scope, target, slot, world, target),
+                )
+
+            attach(0, None)
+            attach(1, first)
+            attach(2, second)
+            with pytest.raises(errors.UniqueViolation), connection.transaction():
+                attach(3, first)
+            with pytest.raises(errors.ForeignKeyViolation), connection.transaction():
+                attach(3, other)
+            with pytest.raises(errors.CheckViolation), connection.transaction():
+                attach(100, first)
+            for world, expected in [(first, [(None,), (second,)]), (second, [(None,)])]:
+                for table in ("world_personal_state", "world_page", "world"):
+                    connection.execute(
+                        sql.SQL(
+                            "DELETE FROM dante.{} WHERE account_ref=%s AND self_person_ref=%s AND world_ref=%s"
+                        ).format(sql.Identifier(table)),
+                        (*scope, world),
+                    )
+                assert (
+                    connection.execute(
+                        "SELECT world_ref FROM dante.world_timeline_link WHERE target_ref=%s ORDER BY slot",
+                        (target,),
+                    ).fetchall()
+                    == expected
+                )
+            assert connection.execute(
+                "SELECT occurrence_ref FROM dante.occurrence WHERE occurrence_ref=%s", (target,)
+            ).fetchone() == (target,)
+
+
+@pytest.mark.asyncio
+async def test_world_links_transaction_and_ownership(migrated_database: Any) -> None:
+    with _owner(migrated_database) as connection:
+        account, actor = scope = _context(connection)
+        first, _ = _create(connection, scope)
+        second, _ = _create(connection, scope)
+        other, _ = _create(connection, _context(connection))
+    kwargs = migrated_database.connection_kwargs(
+        "dante_migrator", migrated_database.cluster.migrator_password
+    )
+    engine = create_async_engine("postgresql+psycopg://", connect_args=kwargs)
+    try:
+        async with AsyncSession(engine) as session:
+            await session.execute(text("SET LOCAL ROLE dante_owner"))
+            ref = uuid7()
+            await session.execute(
+                text("INSERT INTO dante.occurrence(occurrence_ref) VALUES(:ref)"), {"ref": ref}
+            )
+            links = WorldLinks(session, account, actor)
+            catalog = await links.catalog(None, None)
+            assert {w.id for w in catalog.items} == {first, second}
+            assert catalog.selected == []
+            event = uuid7()
+            await session.execute(
+                text("INSERT INTO dante.event(event_ref) VALUES(:ref)"), {"ref": event}
+            )
+            await session.execute(
+                text("""
+                INSERT INTO dante.event_expectation(event_ref,self_person_ref,title,created_at)
+                VALUES(:ref,:actor,'Viaggio',now())"""),
+                {"ref": event, "actor": actor},
+            )
+            await links.edit("event", event, WorldChange(expected=[], refs=[second, first]))
+            assert (await links.catalog("event", event)).selected == [second, first]
+            with pytest.raises(ProblemError):
+                await links.edit("event", event, WorldChange(expected=[first], refs=[]))
+            with pytest.raises(ProblemError):
+                await WorldLinks(session, uuid7(), uuid7()).catalog("event", event)
+            assert (await links.catalog("event", event)).selected == [second, first]
+            await links.edit("event", event, WorldChange(expected=[second, first], refs=[]))
+            assert (await links.catalog("event", event)).selected == []
+            await links.replace("occurrence", ref, [second, first])
+            assert await links._read("occurrence", ref) == [None, second, first]
+            with pytest.raises(ProblemError) as failure:
+                await links.replace("occurrence", ref, [first, other])
+            assert failure.value.status == 409
+            assert await links._read("occurrence", ref) == [None, second, first]
+            await links.replace("occurrence", ref, [])
+            assert await links._read("occurrence", ref) == [None]
+            await session.rollback()
+            await session.execute(text("SET LOCAL ROLE dante_owner"))
+            assert await links._read("occurrence", ref) == []
+    finally:
+        await engine.dispose()

@@ -348,6 +348,7 @@ MAPPED_TABLES: tuple[Table, ...] = cast(
         email_delivery.EmailDeliveryAttemptRow.__table__,
         email_delivery.EmailProviderEventRow.__table__,
         email_delivery.EmailRecipientSuppressionRow.__table__,
+        worlds.WorldTimelineLinkRow.__table__,
         worlds.WorldRow.__table__,
         worlds.WorldPageRow.__table__,
         worlds.WorldPersonalStateRow.__table__,

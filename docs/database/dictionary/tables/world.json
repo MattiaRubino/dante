@@ -36,7 +36,7 @@
       "module": "dante.platform.database.mappings.worlds",
       "symbol": "WorldRow"
     },
-    "runtime_acl_stage": "WORLDS-CATALOG"
+    "runtime_acl_stage": "WORLDS-TIMELINE"
   },
   "structure": {
     "columns": [
@@ -365,7 +365,21 @@
   "security": {
     "owner_role": "dante_owner",
     "default_deny_non_owner": true,
-    "expected_grants": []
+    "expected_grants": [
+      {
+        "grantee": "dante_runtime",
+        "privilege": "SELECT",
+        "columns": [
+          "account_ref",
+          "self_person_ref",
+          "world_ref",
+          "name",
+          "icon_key",
+          "color_key"
+        ],
+        "grant_option": false
+      }
+    ]
   },
   "proof": {
     "obligations": [

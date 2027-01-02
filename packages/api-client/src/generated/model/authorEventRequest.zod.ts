@@ -32,6 +32,8 @@ export const authorEventRequestPlacementOneFiveKindDefault = `coarse_local_perio
 export const authorEventRequestPlacementProtectedDefault = false;
 export const authorEventRequestTitleMax = 300;
 
+export const authorEventRequestWorldRefsMax = 99;
+
 export const AuthorEventRequest = /*#__PURE__*/ zod
   .object({
     agenda_parts: /*#__PURE__*/ zod.optional(
@@ -205,6 +207,11 @@ export const AuthorEventRequest = /*#__PURE__*/ zod
       .string()
       .check(/*#__PURE__*/ zod.minLength(1))
       .check(/*#__PURE__*/ zod.maxLength(authorEventRequestTitleMax)),
+    world_refs: /*#__PURE__*/ zod.optional(
+      /*#__PURE__*/ zod
+        .array(/*#__PURE__*/ zod.string())
+        .check(/*#__PURE__*/ zod.maxLength(authorEventRequestWorldRefsMax)),
+    ),
   })
   .check(
     /*#__PURE__*/ zod.describe('One transactional Event Quick Create command.'),

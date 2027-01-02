@@ -771,6 +771,9 @@ export function TemporalCreateEntry({
       await recurringAuthoringDataSource.createRoutine({
         operationId: systemTemporalIdFactory.operationId(),
         title: fields.title.trim(),
+        ...(u2DraftRef.current.worldRefs?.length
+          ? { worldRefs: u2DraftRef.current.worldRefs }
+          : {}),
         ...(lifeArea ? { lifeArea } : {}),
         tagRefs: Object.freeze([]),
         recurrence: buildTemporalCreateActivityRecurrence(fields),
@@ -837,6 +840,9 @@ export function TemporalCreateEntry({
       const created = await recurringAuthoringDataSource.createEvent({
         operationId: systemTemporalIdFactory.operationId(),
         title: fields.title.trim(),
+        ...(u2DraftRef.current.worldRefs?.length
+          ? { worldRefs: u2DraftRef.current.worldRefs }
+          : {}),
         ...(lifeArea ? { lifeArea } : {}),
         ...(description ? { description } : {}),
         ...(location ? { location } : {}),

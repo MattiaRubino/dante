@@ -1052,6 +1052,16 @@
                 "type": "null"
               }
             ]
+          },
+          "worlds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorldChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "title": "ActivityAtomicEditCommand",
@@ -3816,6 +3826,15 @@
             "minLength": 1,
             "title": "Title",
             "type": "string"
+          },
+          "world_refs": {
+            "items": {
+              "format": "uuid7",
+              "type": "string"
+            },
+            "maxItems": 99,
+            "title": "World Refs",
+            "type": "array"
           }
         },
         "required": ["operation_id", "title"],
@@ -3931,6 +3950,15 @@
             "minLength": 1,
             "title": "Title",
             "type": "string"
+          },
+          "world_refs": {
+            "items": {
+              "format": "uuid7",
+              "type": "string"
+            },
+            "maxItems": 99,
+            "title": "World Refs",
+            "type": "array"
           }
         },
         "required": ["operation_id", "title"],
@@ -6498,6 +6526,15 @@
             "minLength": 1,
             "title": "Title",
             "type": "string"
+          },
+          "world_refs": {
+            "items": {
+              "format": "uuid7",
+              "type": "string"
+            },
+            "maxItems": 99,
+            "title": "World Refs",
+            "type": "array"
           }
         },
         "required": ["operation_id", "title", "recurrence", "placement_kind"],
@@ -6594,6 +6631,15 @@
             "minLength": 1,
             "title": "Title",
             "type": "string"
+          },
+          "world_refs": {
+            "items": {
+              "format": "uuid7",
+              "type": "string"
+            },
+            "maxItems": 99,
+            "title": "World Refs",
+            "type": "array"
           }
         },
         "required": ["operation_id", "title", "recurrence", "duration_minutes"],
@@ -8574,6 +8620,16 @@
                 "type": "null"
               }
             ]
+          },
+          "worlds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorldChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": ["operation_id"],
@@ -9071,6 +9127,16 @@
           },
           "structure": {
             "$ref": "#/components/schemas/EventOccurrenceLocalStructure"
+          },
+          "worlds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorldChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -16572,6 +16638,16 @@
             "minProperties": 1,
             "title": "Structure Snapshot",
             "type": "object"
+          },
+          "worlds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorldChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -24244,6 +24320,78 @@
         },
         "required": ["start", "end"],
         "title": "Window",
+        "type": "object"
+      },
+      "WorldCatalog": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WorldOption"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "selected": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Selected",
+            "type": "array"
+          }
+        },
+        "required": ["items", "selected"],
+        "title": "WorldCatalog",
+        "type": "object"
+      },
+      "WorldChange": {
+        "additionalProperties": false,
+        "properties": {
+          "expected": {
+            "items": {
+              "format": "uuid7",
+              "type": "string"
+            },
+            "maxItems": 99,
+            "title": "Expected",
+            "type": "array"
+          },
+          "refs": {
+            "items": {
+              "format": "uuid7",
+              "type": "string"
+            },
+            "maxItems": 99,
+            "title": "Refs",
+            "type": "array"
+          }
+        },
+        "required": ["expected", "refs"],
+        "title": "WorldChange",
+        "type": "object"
+      },
+      "WorldOption": {
+        "properties": {
+          "color": {
+            "title": "Color",
+            "type": "string"
+          },
+          "icon": {
+            "title": "Icon",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": ["id", "name", "icon", "color"],
+        "title": "WorldOption",
         "type": "object"
       },
       "dante__modules__temporal__api__AbsoluteIntervalPlacementRequest": {
@@ -48476,6 +48624,71 @@
           }
         },
         "summary": "Get Timeline Window",
+        "tags": ["temporal"]
+      }
+    },
+    "/api/v1/temporal/worlds": {
+      "get": {
+        "operationId": "temporal_worlds_api_v1_temporal_worlds_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "subject_kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": ["activity", "event", "occurrence", "series"],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Subject Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subject_ref",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Subject Ref"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorldCatalog"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Temporal Worlds",
         "tags": ["temporal"]
       }
     }

@@ -88,6 +88,8 @@ export const authorActivityRequestPlannedSlicesMax = 100;
 
 export const authorActivityRequestTitleMax = 300;
 
+export const authorActivityRequestWorldRefsMax = 99;
+
 export const AuthorActivityRequest = /*#__PURE__*/ zod
   .object({
     activity_intervals: /*#__PURE__*/ zod.optional(
@@ -727,6 +729,11 @@ export const AuthorActivityRequest = /*#__PURE__*/ zod
       .string()
       .check(/*#__PURE__*/ zod.minLength(1))
       .check(/*#__PURE__*/ zod.maxLength(authorActivityRequestTitleMax)),
+    world_refs: /*#__PURE__*/ zod.optional(
+      /*#__PURE__*/ zod
+        .array(/*#__PURE__*/ zod.string())
+        .check(/*#__PURE__*/ zod.maxLength(authorActivityRequestWorldRefsMax)),
+    ),
   })
   .check(
     /*#__PURE__*/ zod.describe(

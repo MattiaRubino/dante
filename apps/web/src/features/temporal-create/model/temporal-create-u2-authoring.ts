@@ -52,6 +52,7 @@ export type TemporalCreateObjectiveDraft = Readonly<{
 
 export type TemporalCreateU2AuthoringDraft = Readonly<{
   endDate: string;
+  worldRefs?: readonly string[];
   lifeArea: TemporalCreateU2LifeAreaDraft;
   itemColorCode: string | null;
   eventPlacementProtected?: boolean;
@@ -122,6 +123,7 @@ export function createTemporalCreateU2AuthoringDraft(
 ): TemporalCreateU2AuthoringDraft {
   return Object.freeze({
     endDate: inferredEndDate(fields),
+    worldRefs: [],
     lifeArea: Object.freeze({ kind: 'none' as const }),
     itemColorCode: TEMPORAL_CREATE_U2_DEFAULT_COLOR,
     eventPlacementProtected: false,

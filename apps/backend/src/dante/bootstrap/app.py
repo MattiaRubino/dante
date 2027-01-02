@@ -79,6 +79,7 @@ from dante.modules.temporal.session_panel_api import router as temporal_session_
 from dante.modules.temporal.temporal_constraint_api import (
     router as temporal_constraint_router,
 )
+from dante.modules.temporal.world_links_api import router as temporal_worlds_router
 from dante.modules.watches.api import router as notification_router
 from dante.modules.watches.api import suggestion_router
 from dante.modules.watches.runtime import WatchRuntime
@@ -167,6 +168,7 @@ def create_app(
     app.include_router(temporal_occurrence_router)
     app.include_router(temporal_open_recurrence_allowance_router)
     app.include_router(temporal_life_area_assignment_router)
+    app.include_router(temporal_worlds_router)
     app.include_router(temporal_constraint_router)
     app.include_router(temporal_constrained_activity_router)
     app.include_router(temporal_schedule_reminder_router)

@@ -82,6 +82,8 @@ export const temporalCreateRecurringEventBodyReminderLeadMinutesOneMax = 10080;
 
 export const temporalCreateRecurringEventBodyTitleMax = 300;
 
+export const temporalCreateRecurringEventBodyWorldRefsMax = 99;
+
 export const TemporalCreateRecurringEventBody = /*#__PURE__*/ zod.object({
   agenda_parts: /*#__PURE__*/ zod.optional(
     /*#__PURE__*/ zod
@@ -607,6 +609,15 @@ export const TemporalCreateRecurringEventBody = /*#__PURE__*/ zod.object({
     .check(
       /*#__PURE__*/ zod.maxLength(temporalCreateRecurringEventBodyTitleMax),
     ),
+  world_refs: /*#__PURE__*/ zod.optional(
+    /*#__PURE__*/ zod
+      .array(/*#__PURE__*/ zod.string())
+      .check(
+        /*#__PURE__*/ zod.maxLength(
+          temporalCreateRecurringEventBodyWorldRefsMax,
+        ),
+      ),
+  ),
 });
 
 export type TemporalCreateRecurringEventBody = zod.input<

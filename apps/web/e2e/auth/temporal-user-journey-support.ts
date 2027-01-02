@@ -40,6 +40,7 @@ type JourneySlot =
   | BrowserSlot
   | keyof typeof CREATE_SLOTS
   | { recording: BrowserSlot }
+  | { worlds: 1 | 2 | 3 | 4 | 5 | 6 }
   | { dailySeries: Subject };
 const PASSWORD = 'correct horse battery staple';
 const REQUEST_TIMEOUT = 25_000;
@@ -85,6 +86,11 @@ export function scenarioEmail(info: TestInfo, slot: JourneySlot): string {
   let account: number;
   if (typeof slot === 'number') account = base.lifecycle + slot;
   else if (typeof slot === 'string') account = base.create + CREATE_SLOTS[slot];
+  else if ('worlds' in slot)
+    account =
+      640 +
+      ['chromium', 'firefox', 'webkit'].indexOf(info.project.name) * 6 +
+      slot.worlds;
   else if ('dailySeries' in slot)
     account = base.dailySeries + (slot.dailySeries === 'activity' ? 1 : 2);
   else account = base.recording + slot.recording;

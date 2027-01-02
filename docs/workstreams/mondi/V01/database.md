@@ -15,6 +15,8 @@ La revisione candidata [20270114_254](../../../../apps/backend/migrations/versio
 | [world_operation](../../../database/dictionary/tables/world_operation.json) | UUIDv4 dell'intenzione unico per contesto, impronta di 32 byte, combinazione chiusa per W03, W04, W06, W07 o W08 | Autorizzare nuovamente il ritento e confrontare l'impronta. Una ricevuta confermata non permette di ricreare un Mondo, recuperare il titolo o saltare l'autorizzazione |
 | [world_removal_preview](../../../database/dictionary/tables/world_removal_preview.json) | Anteprima UUIDv4 opaca distinta dall'intenzione, unica per intenzione nel contesto, bersaglio esistente, revisione e impatto con scadenza | W05 prepara la conferma. W06 ricontrolla diritto, bersaglio, revisione, operazione, validità e impatto prima della rimozione |
 
+La [revisione 255](timeline.md) estende il catalogo 254 con la disponibilità degli impegni. Il runtime può leggere solo le colonne identificative e grafiche di world e gestire le associazioni nella nuova relazione. I confini seguenti descrivono la revisione 254.
+
 ## Confini di sicurezza
 
 L'attore V01 è il titolare del catalogo personale. La coppia `account_ref` e `self_person_ref` proviene dal contesto applicativo autenticato. La chiave esterna usa `uq_context_owner_person`. Per le righe figlie la chiave comprende anche `world_ref`. Una pagina di un altro Mondo dello stesso utente non può essere la pagina iniziale.

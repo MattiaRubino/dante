@@ -1,0 +1,511 @@
+{
+  "$schema": "../schema/object-v1.schema.json",
+  "dictionary_version": 1,
+  "object": {
+    "key": "table:dante.world_timeline_link",
+    "type": "table",
+    "schema": "dante",
+    "name": "world_timeline_link",
+    "ownership_class": "dante_owned"
+  },
+  "purpose": "Ordered availability of a temporal target in personal worlds.",
+  "classification": {
+    "persistence_role": "world_timeline_link",
+    "canonicality": "canonical",
+    "family": "worlds"
+  },
+  "semantic_traceability": {
+    "authority_sources": [
+      "docs/workstreams/mondi/V01/timeline.md",
+      "docs/workstreams/mondi/V01/contratti.md"
+    ],
+    "domain_concepts": [
+      "Person"
+    ],
+    "logical_families": [
+      "Worlds"
+    ],
+    "reference_families": [],
+    "material_facets": []
+  },
+  "implementation": {
+    "introducing_stage": "WORLDS-TIMELINE",
+    "alembic_revision": "20270115_255",
+    "sqlalchemy": {
+      "mode": "orm_row",
+      "module": "dante.platform.database.mappings.worlds",
+      "symbol": "WorldTimelineLinkRow"
+    },
+    "runtime_acl_stage": "WORLDS-TIMELINE"
+  },
+  "structure": {
+    "columns": [
+      {
+        "name": "account_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Authenticated personal account acting on its own catalog.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "self_person_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Self person bound to this account by the application context.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "kind",
+        "postgres_type": "text",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Native target discriminator.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "target_ref",
+        "postgres_type": "uuid",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Identity of the item, occurrence or version.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "slot",
+        "postgres_type": "integer",
+        "nullable": false,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Position 1 to 99. Zero reserves an explicit local override.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Explicit value required from the owning writer."
+      },
+      {
+        "name": "world_ref",
+        "postgres_type": "uuid",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Linked personal world. Only an override marker omits this value.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Optional only in the documented command or lifecycle state."
+      },
+      {
+        "name": "activity_ref",
+        "postgres_type": "uuid",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Native identity for activity targets only.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Optional only in the documented command or lifecycle state."
+      },
+      {
+        "name": "event_ref",
+        "postgres_type": "uuid",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Native identity for event targets only.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Optional only in the documented command or lifecycle state."
+      },
+      {
+        "name": "occurrence_ref",
+        "postgres_type": "uuid",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Native identity for occurrence targets only.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Optional only in the documented command or lifecycle state."
+      },
+      {
+        "name": "routine_state_ref",
+        "postgres_type": "uuid",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Native identity for routine_state targets only.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Optional only in the documented command or lifecycle state."
+      },
+      {
+        "name": "event_state_ref",
+        "postgres_type": "uuid",
+        "nullable": true,
+        "default": {
+          "kind": "none",
+          "expression": null
+        },
+        "meaning": "Native identity for event_state targets only.",
+        "semantic_type": null,
+        "value_contract": "V01 personal catalog. Optional only in the documented command or lifecycle state."
+      }
+    ],
+    "primary_key": {
+      "name": "pk_world_timeline_link",
+      "columns": [
+        "account_ref",
+        "self_person_ref",
+        "kind",
+        "target_ref",
+        "slot"
+      ],
+      "reason": "One stable identity in the exact personal context.",
+      "deferrable": false,
+      "initially": "NOT DEFERRABLE",
+      "enforced": true
+    },
+    "foreign_keys": [
+      {
+        "name": "fk_world_timeline_link_context",
+        "columns": [
+          "account_ref",
+          "self_person_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "account_application_context",
+          "columns": [
+            "account_ref",
+            "self_person_ref"
+          ]
+        },
+        "on_delete": "CASCADE",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Reject a mismatched account and self person."
+      },
+      {
+        "name": "fk_world_timeline_link_world",
+        "columns": [
+          "account_ref",
+          "self_person_ref",
+          "world_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "world",
+          "columns": [
+            "account_ref",
+            "self_person_ref",
+            "world_ref"
+          ]
+        },
+        "on_delete": "CASCADE",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Require a live world in the exact same personal context."
+      },
+      {
+        "name": "fk_world_timeline_link_activity",
+        "columns": [
+          "activity_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "activity_intention",
+          "columns": [
+            "activity_ref"
+          ]
+        },
+        "on_delete": "CASCADE",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Remove links with their native activity target."
+      },
+      {
+        "name": "fk_world_timeline_link_event",
+        "columns": [
+          "event_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "event_expectation",
+          "columns": [
+            "event_ref"
+          ]
+        },
+        "on_delete": "CASCADE",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Remove links with their native event target."
+      },
+      {
+        "name": "fk_world_timeline_link_occurrence",
+        "columns": [
+          "occurrence_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "occurrence",
+          "columns": [
+            "occurrence_ref"
+          ]
+        },
+        "on_delete": "CASCADE",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Remove links with their native occurrence target."
+      },
+      {
+        "name": "fk_world_timeline_link_routine_state",
+        "columns": [
+          "routine_state_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "routine_recurrence_state",
+          "columns": [
+            "material_state_ref"
+          ]
+        },
+        "on_delete": "CASCADE",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Remove links with their native routine_state target."
+      },
+      {
+        "name": "fk_world_timeline_link_event_state",
+        "columns": [
+          "event_state_ref"
+        ],
+        "target": {
+          "schema": "dante",
+          "table": "event_recurrence_state",
+          "columns": [
+            "material_state_ref"
+          ]
+        },
+        "on_delete": "CASCADE",
+        "on_update": "NO ACTION",
+        "match_type": "SIMPLE",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true,
+        "validated": true,
+        "reference_family": null,
+        "cardinality": "many_to_one",
+        "semantic_reason": "Remove links with their native event_state target."
+      }
+    ],
+    "unique_constraints": [
+      {
+        "name": "uq_world_timeline_link_selection",
+        "columns": [
+          "account_ref",
+          "self_person_ref",
+          "kind",
+          "target_ref",
+          "world_ref"
+        ],
+        "reason": "Reject duplicate selections.",
+        "deferrable": false,
+        "initially": "NOT DEFERRABLE",
+        "enforced": true
+      }
+    ],
+    "check_constraints": [
+      {
+        "name": "ck_world_timeline_link_target",
+        "expression_contract": "num_nonnulls(activity_ref, event_ref, occurrence_ref, routine_state_ref, event_state_ref) = 1 AND CASE kind WHEN 'activity' THEN activity_ref WHEN 'event' THEN event_ref WHEN 'occurrence' THEN occurrence_ref WHEN 'routine_state' THEN routine_state_ref WHEN 'event_state' THEN event_state_ref END IS NOT DISTINCT FROM target_ref",
+        "reason": "Bind exactly one native foreign key.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      },
+      {
+        "name": "ck_world_timeline_link_slot",
+        "expression_contract": "(slot BETWEEN 1 AND 99 AND world_ref IS NOT NULL) OR (slot = 0 AND kind = 'occurrence' AND world_ref IS NULL)",
+        "reason": "Bound the list and preserve explicit empty overrides.",
+        "enforced": true,
+        "validated": true,
+        "no_inherit": false
+      }
+    ],
+    "indexes": [
+      {
+        "name": "pk_world_timeline_link",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "kind",
+          "target_ref",
+          "slot"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "primary_key",
+        "reason": "Enforce the scoped primary key.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "uq_world_timeline_link_selection",
+        "method": "btree",
+        "unique": true,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "kind",
+          "target_ref",
+          "world_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "unique_constraint",
+        "reason": "Reject duplicate selections.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      },
+      {
+        "name": "ix_world_timeline_link_world",
+        "method": "btree",
+        "unique": false,
+        "keys": [
+          "account_ref",
+          "self_person_ref",
+          "world_ref"
+        ],
+        "predicate": null,
+        "include": [],
+        "source": "explicit_index",
+        "reason": "Look up dependent links before removal.",
+        "valid": true,
+        "ready": true,
+        "live": true
+      }
+    ],
+    "triggers": [],
+    "table": {
+      "persistence": "permanent",
+      "access_method": "heap",
+      "partitioned": false,
+      "row_security": false,
+      "force_row_security": false,
+      "replica_identity": "default",
+      "reloptions": []
+    },
+    "view": null,
+    "routine": null
+  },
+  "state_history": {
+    "material_state_behavior": null,
+    "current_binding": "Ordered availability of a temporal target in personal worlds.",
+    "chronology": "Versioned recurrence defaults are inherited until an occurrence is explicitly changed.",
+    "immutability_policy": "Replace ordered links in the transaction of the source command."
+  },
+  "lifecycle": {
+    "retention": "Drop only the association with either endpoint.",
+    "redaction": "Keep private field values out of logs, traces and diagnostics.",
+    "retirement_tombstone": null,
+    "delete_behavior": "Cascade links only. A link never owns either endpoint."
+  },
+  "security": {
+    "owner_role": "dante_owner",
+    "default_deny_non_owner": true,
+    "expected_grants": [
+      {
+        "grantee": "dante_runtime",
+        "privilege": "SELECT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "INSERT",
+        "columns": [],
+        "grant_option": false
+      },
+      {
+        "grantee": "dante_runtime",
+        "privilege": "DELETE",
+        "columns": [],
+        "grant_option": false
+      }
+    ]
+  },
+  "proof": {
+    "obligations": [
+      "Ordered availability of a temporal target in personal worlds.",
+      "Versioned recurrence defaults are inherited until an occurrence is explicitly changed."
+    ],
+    "test_refs": [
+      "apps/backend/tests/integration/database/test_current_catalog.py",
+      "apps/backend/tests/integration/database/test_database_current_catalog.py",
+      "apps/backend/tests/integration/database/test_world_catalog.py"
+    ],
+    "staged_evidence": []
+  }
+}

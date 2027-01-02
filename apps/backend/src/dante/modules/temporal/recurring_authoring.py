@@ -105,6 +105,7 @@ from dante.modules.temporal.routine_occurrence_policy import (
     RoutineOccurrencePolicyInputError,
     RoutineOccurrencePolicyPersistenceError,
 )
+from dante.modules.temporal.world_links import WorldLinks
 from dante.platform.database.references import NativeRef
 
 RecurringOwner = Literal["routine", "event"]
@@ -307,6 +308,7 @@ async def _create_routine_source_in_session(
     operation_id: str,
     title: str,
     life_area_ref: UUID | None,
+    world_refs: list[UUID] | None = None,
     tag_refs: tuple[UUID, ...],
     starts_on: date,
     wall_time: time | None,
@@ -321,6 +323,7 @@ async def _create_routine_source_in_session(
             "version": 1,
             "kind": "create",
             "title": label,
+            **({"worlds": list(map(str, world_refs))} if world_refs else {}),
             "life_area_ref": (str(life_area_ref) if life_area_ref else None),
             "tag_refs": sorted(str(tag) for tag in tag_refs),
             "initial_recurrence": {
@@ -401,6 +404,8 @@ class RecurringAuthoringApplication:
         operation_id: str,
         title: str,
         life_area_intent: AuthoringLifeAreaIntent | None,
+        world_account: UUID | None = None,
+        world_refs: list[UUID] | None = None,
         recurrence: RecurrenceSpec,
         tag_refs: tuple[UUID, ...] = (),
         policy: RoutineAuthoringPolicy | None = None,
@@ -425,6 +430,7 @@ class RecurringAuthoringApplication:
                     self_person_ref=self_person_ref,
                     operation_id=normalized_operation_id,
                     title=title,
+                    world_refs=world_refs,
                     life_area_ref=(
                         None if resolved_life_area is None else resolved_life_area.life_area_ref
                     ),
@@ -494,6 +500,12 @@ class RecurringAuthoringApplication:
                         activity_template=policy.activity_template,
                     )
 
+                if world_refs:
+                    if world_account is None:
+                        raise ValueError("Missing world context.")
+                    await WorldLinks(session, world_account, self_person_ref).replace(
+                        "routine_state", current.material_state_ref, world_refs
+                    )
                 return RecurringAuthoringResult(
                     owner_kind="routine",
                     source_ref=source.routine_ref,
@@ -528,6 +540,8 @@ class RecurringAuthoringApplication:
         operation_id: str,
         title: str,
         life_area_intent: AuthoringLifeAreaIntent | None,
+        world_account: UUID | None = None,
+        world_refs: list[UUID] | None = None,
         recurrence: RecurrenceSpec,
         agenda_parts: tuple[str, ...] | list[str] = (),
         description: str | None = None,
@@ -565,6 +579,7 @@ class RecurringAuthoringApplication:
                         location=normalized_location,
                         item_color_code=normalized_item_color,
                         life_area=resolved_life_area,
+                        world_refs=world_refs,
                     )
                 except IntegrityError as exc:
                     constraint = _authoring_constraint_name(exc)
@@ -645,6 +660,12 @@ class RecurringAuthoringApplication:
                         reality_mode=policy.reality_mode,
                         objectives=policy.objectives,
                         placement_protected=policy.placement_protected,
+                    )
+                if world_refs:
+                    if world_account is None:
+                        raise ValueError("Missing world context.")
+                    await WorldLinks(session, world_account, self_person_ref).replace(
+                        "event_state", mutation.recurrence.material_state_ref, world_refs
                     )
                 return RecurringAuthoringResult(
                     owner_kind="event",

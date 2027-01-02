@@ -103,6 +103,10 @@ export const temporalApplyOneOffEventAtomicEditBodyScheduleOnePlacementThreeZone
 
 export const temporalApplyOneOffEventAtomicEditBodyScheduleOnePlacementFourKindDefault = `absolute_interval`;
 export const temporalApplyOneOffEventAtomicEditBodyScheduleOnePlacementFiveKindDefault = `coarse_local_period`;
+export const temporalApplyOneOffEventAtomicEditBodyWorldsOneExpectedMax = 99;
+
+export const temporalApplyOneOffEventAtomicEditBodyWorldsOneRefsMax = 99;
+
 export const TemporalApplyOneOffEventAtomicEditBody = /*#__PURE__*/ zod
   .object({
     agenda: /*#__PURE__*/ zod.optional(
@@ -830,6 +834,27 @@ export const TemporalApplyOneOffEventAtomicEditBody = /*#__PURE__*/ zod
             }),
           ]),
           schedule_ref: /*#__PURE__*/ zod.uuid(),
+        }),
+        /*#__PURE__*/ zod.null(),
+      ]),
+    ),
+    worlds: /*#__PURE__*/ zod.optional(
+      /*#__PURE__*/ zod.union([
+        /*#__PURE__*/ zod.object({
+          expected: /*#__PURE__*/ zod
+            .array(/*#__PURE__*/ zod.string())
+            .check(
+              /*#__PURE__*/ zod.maxLength(
+                temporalApplyOneOffEventAtomicEditBodyWorldsOneExpectedMax,
+              ),
+            ),
+          refs: /*#__PURE__*/ zod
+            .array(/*#__PURE__*/ zod.string())
+            .check(
+              /*#__PURE__*/ zod.maxLength(
+                temporalApplyOneOffEventAtomicEditBodyWorldsOneRefsMax,
+              ),
+            ),
         }),
         /*#__PURE__*/ zod.null(),
       ]),

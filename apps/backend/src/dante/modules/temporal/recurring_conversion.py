@@ -48,6 +48,7 @@ from dante.modules.temporal.recurring_series_reconciliation import SeriesReconci
 from dante.modules.temporal.routine import RoutineApplication
 from dante.modules.temporal.routine_occurrence_policy import RoutineOccurrencePolicyApplication
 from dante.modules.temporal.temporal_constraint import _READ_CONSTRAINT_BASE
+from dante.modules.temporal.world_links import WorldLinks
 from dante.platform.database.references import NativeRef
 
 
@@ -519,6 +520,7 @@ class RecurringConversionApplication:
         *,
         self_person_ref: NativeRef,
         operation_id: str,
+        world_account: UUID | None = None,
         basis: ExistingEventBasis,
         recurrence: CalendarRecurrence,
     ) -> RecurringAuthoringResult:
@@ -652,6 +654,11 @@ class RecurringConversionApplication:
                         "first_day": first_date,
                     },
                 )
+                if world_account is not None and not replayed:
+                    links = WorldLinks(session, world_account, self_person_ref)
+                    await links.convert(
+                        "event", basis.event_ref, "event_state", current.material_state_ref
+                    )
                 return RecurringAuthoringResult(
                     owner_kind="event",
                     source_ref=source_ref,
@@ -679,6 +686,7 @@ class RecurringConversionApplication:
         *,
         self_person_ref: NativeRef,
         operation_id: str,
+        world_account: UUID | None = None,
         basis: ExistingActivityBasis,
         recurrence: CalendarRecurrence,
     ) -> RecurringAuthoringResult:
@@ -786,6 +794,14 @@ class RecurringConversionApplication:
                         "activity": basis.activity_ref,
                     },
                 )
+                if world_account is not None and not source.replayed:
+                    links = WorldLinks(session, world_account, self_person_ref)
+                    await links.convert(
+                        "activity",
+                        basis.activity_ref,
+                        "routine_state",
+                        saved_recurrence.material_state_ref,
+                    )
                 return RecurringAuthoringResult(
                     owner_kind="routine",
                     source_ref=source.routine_ref,

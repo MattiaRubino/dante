@@ -15,6 +15,8 @@
 
 ## Personal world catalog
 
+[Revision 255](../workstreams/mondi/V01/timeline.md) adds scoped Timeline links and read access to catalog display columns only. No runtime permission to remove worlds or their contents.
+
 [Revision 254](../../apps/backend/migrations/versions/20270114_254_world_catalog.py) creates the six [V01 catalog relations](../workstreams/mondi/V01/database.md) with scoped ownership, an initial page checked at commit, independent personal state and technical receipts. No runtime access, backfill, Timeline links or application activation. The [candidate dictionary](dictionary/README.md#personal-world-catalog) records the delta. Preserve the schema on application rollback.
 
 ## Actual receipt access

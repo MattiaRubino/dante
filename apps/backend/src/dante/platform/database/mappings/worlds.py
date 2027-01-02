@@ -250,3 +250,85 @@ class WorldRemovalPreviewRow(Base):
     impact_fingerprint: Mapped[bytes] = mapped_column(LargeBinary)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class WorldTimelineLinkRow(Base):
+    """Ordered availability of a temporal target in personal worlds."""
+
+    __tablename__ = "world_timeline_link"
+    __table_args__ = (
+        UniqueConstraint(
+            "account_ref",
+            "self_person_ref",
+            "kind",
+            "target_ref",
+            "world_ref",
+            name="uq_world_timeline_link_selection",
+        ),
+        ForeignKeyConstraint(
+            ["account_ref", "self_person_ref"],
+            [
+                "dante.account_application_context.account_ref",
+                "dante.account_application_context.self_person_ref",
+            ],
+            name="fk_world_timeline_link_context",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["account_ref", "self_person_ref", "world_ref"],
+            ["dante.world.account_ref", "dante.world.self_person_ref", "dante.world.world_ref"],
+            name="fk_world_timeline_link_world",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["activity_ref"],
+            ["dante.activity_intention.activity_ref"],
+            name="fk_world_timeline_link_activity",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["event_ref"],
+            ["dante.event_expectation.event_ref"],
+            name="fk_world_timeline_link_event",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["occurrence_ref"],
+            ["dante.occurrence.occurrence_ref"],
+            name="fk_world_timeline_link_occurrence",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["routine_state_ref"],
+            ["dante.routine_recurrence_state.material_state_ref"],
+            name="fk_world_timeline_link_routine_state",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["event_state_ref"],
+            ["dante.event_recurrence_state.material_state_ref"],
+            name="fk_world_timeline_link_event_state",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint(
+            "num_nonnulls(activity_ref, event_ref, occurrence_ref, routine_state_ref, event_state_ref) = 1 AND CASE kind WHEN 'activity' THEN activity_ref WHEN 'event' THEN event_ref WHEN 'occurrence' THEN occurrence_ref WHEN 'routine_state' THEN routine_state_ref WHEN 'event_state' THEN event_state_ref END IS NOT DISTINCT FROM target_ref",
+            name="target",
+        ),
+        CheckConstraint(
+            "(slot BETWEEN 1 AND 99 AND world_ref IS NOT NULL) OR (slot = 0 AND kind = 'occurrence' AND world_ref IS NULL)",
+            name="slot",
+        ),
+        Index("ix_world_timeline_link_world", "account_ref", "self_person_ref", "world_ref"),
+    )
+
+    account_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    self_person_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(Text, primary_key=True)
+    target_ref: Mapped[UUID] = mapped_column(primary_key=True)
+    slot: Mapped[int] = mapped_column(Integer, primary_key=True)
+    world_ref: Mapped[UUID | None]
+    activity_ref: Mapped[UUID | None]
+    event_ref: Mapped[UUID | None]
+    occurrence_ref: Mapped[UUID | None]
+    routine_state_ref: Mapped[UUID | None]
+    event_state_ref: Mapped[UUID | None]

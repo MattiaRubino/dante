@@ -32,6 +32,8 @@ export const temporalAuthorEventBodyPlacementOneFiveKindDefault = `coarse_local_
 export const temporalAuthorEventBodyPlacementProtectedDefault = false;
 export const temporalAuthorEventBodyTitleMax = 300;
 
+export const temporalAuthorEventBodyWorldRefsMax = 99;
+
 export const TemporalAuthorEventBody = /*#__PURE__*/ zod
   .object({
     agenda_parts: /*#__PURE__*/ zod.optional(
@@ -211,6 +213,13 @@ export const TemporalAuthorEventBody = /*#__PURE__*/ zod
       .string()
       .check(/*#__PURE__*/ zod.minLength(1))
       .check(/*#__PURE__*/ zod.maxLength(temporalAuthorEventBodyTitleMax)),
+    world_refs: /*#__PURE__*/ zod.optional(
+      /*#__PURE__*/ zod
+        .array(/*#__PURE__*/ zod.string())
+        .check(
+          /*#__PURE__*/ zod.maxLength(temporalAuthorEventBodyWorldRefsMax),
+        ),
+    ),
   })
   .check(
     /*#__PURE__*/ zod.describe('One transactional Event Quick Create command.'),

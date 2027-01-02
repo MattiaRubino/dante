@@ -1060,6 +1060,7 @@ export function buildTemporalCreateU2Request(
     ...(draft.lifeArea.kind === 'none' && draft.itemColorCode
       ? { itemColorCode: draft.itemColorCode }
       : {}),
+    ...(draft.worldRefs?.length ? { worldRefs: draft.worldRefs } : {}),
     ...(lifeArea ? { lifeArea } : {}),
     ...(placement ? { placement } : {}),
   } as const;

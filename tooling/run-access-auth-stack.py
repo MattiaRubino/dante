@@ -63,7 +63,8 @@ _E2E_CONTROL_LABEL = "dante.e2e.control_id"
 # 629-631: isolated personal memory, no watch grants.
 # 632-634: Per te only, one isolated catalog per browser.
 # 635-640: branch withdrawal and lost receipt, separate per path and browser.
-_E2E_ACCOUNT_COUNT = 640
+# 641-658: six independent world scenarios per browser.
+_E2E_ACCOUNT_COUNT = 658
 
 
 class SyntheticAuthority:
@@ -390,6 +391,60 @@ def _seed_due_check(connection: psycopg.Connection, owner: Owner, now: datetime)
     )
 
 
+def _seed_timeline_worlds(
+    connection: psycopg.Connection, account: UUID, scenario: int
+) -> None:
+    row = connection.execute(
+        "SELECT self_person_ref FROM dante.ensure_account_application_context(%s,%s)",
+        (account, uuid7()),
+    ).fetchone()
+    if not row:
+        raise RuntimeError("Missing world owner")
+    owner = (account, row[0])
+    count = 100 if scenario == 5 else 4
+    for index in range(count):
+        ref, page = uuid7(), uuid7()
+        name = (
+            [
+                "Corsa",
+                "Inglese",
+                "Palestra",
+                "Viaggio in Giappone e fotografia di paesaggio al tramonto",
+            ][index]
+            if index < 4
+            else f"Percorso {index:03d}"
+        )
+        connection.execute(
+            """
+            INSERT INTO dante.world
+                (account_ref,self_person_ref,world_ref,name,search_key,icon_key,color_key,
+                 revision,initial_page_ref,created_at,changed_at)
+            VALUES (%s,%s,%s,%s,%s,'run','#57e0d2',1,%s,now(),now())
+        """,
+            (*owner, ref, name, name.casefold(), page),
+        )
+        connection.execute(
+            """
+            INSERT INTO dante.world_page
+                (account_ref,self_person_ref,world_ref,page_ref,page_position,format_version)
+            VALUES (%s,%s,%s,%s,0,1)
+        """,
+            (*owner, ref, page),
+        )
+        connection.execute(
+            """
+            INSERT INTO dante.world_personal_state
+                (account_ref,self_person_ref,world_ref,favorite,favorite_revision)
+            VALUES (%s,%s,%s,false,1)
+        """,
+            (*owner, ref),
+        )
+    connection.execute(
+        "INSERT INTO dante.world_catalog_generation (account_ref,self_person_ref,generation) VALUES (%s,%s,%s)",
+        (*owner, count),
+    )
+
+
 def _seed_account_with_e2e_accounts(
     original: Callable[..., None],
     *,
@@ -493,6 +548,8 @@ def _seed_account_with_e2e_accounts(
                 )
                 # Temporal scenarios start after the first Home offer. Keep the
                 # profile empty, as if the user closed the prompt without saving.
+                if 641 <= index <= 658:
+                    _seed_timeline_worlds(connection, account_ref, (index - 641) % 6)
                 if 626 <= index <= 628 or 632 <= index <= 634:
                     result = connection.execute(
                         "SELECT self_person_ref FROM dante.ensure_account_application_context(%s,%s)",

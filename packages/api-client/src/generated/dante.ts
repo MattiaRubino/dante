@@ -318,6 +318,7 @@ import type {
   TemporalPreviewHardDeletionParams,
   TemporalRetireDraftParams,
   TemporalSearchSelfPlanStepCandidatesParams,
+  TemporalWorldsApiV1TemporalWorldsGetParams,
   TimelineWindowEmptyResponse,
   TimelineWindowItemsResponse,
   UnassignedLifeAreaItemResponse,
@@ -328,6 +329,7 @@ import type {
   UnscheduledScheduleResponse,
   VisibilityLifeAreaRequest,
   WatchTarget,
+  WorldCatalog,
 } from './model';
 
 export type authBeginAppleAuthenticationResponse200 = {
@@ -20471,4 +20473,73 @@ export const getTimelineWindowApiV1TemporalTimelineWindowGet = async (
     status: res.status,
     headers: res.headers,
   } as getTimelineWindowApiV1TemporalTimelineWindowGetResponse;
+};
+
+export type temporalWorldsApiV1TemporalWorldsGetResponse200 = {
+  data: WorldCatalog;
+  status: 200;
+};
+
+export type temporalWorldsApiV1TemporalWorldsGetResponse422 = {
+  data: HTTPValidationError;
+  status: 422;
+};
+
+export type temporalWorldsApiV1TemporalWorldsGetResponseSuccess =
+  temporalWorldsApiV1TemporalWorldsGetResponse200 & {
+    headers: Headers;
+  };
+export type temporalWorldsApiV1TemporalWorldsGetResponseError =
+  temporalWorldsApiV1TemporalWorldsGetResponse422 & {
+    headers: Headers;
+  };
+
+export type temporalWorldsApiV1TemporalWorldsGetResponse =
+  | temporalWorldsApiV1TemporalWorldsGetResponseSuccess
+  | temporalWorldsApiV1TemporalWorldsGetResponseError;
+
+export const getTemporalWorldsApiV1TemporalWorldsGetUrl = (
+  params?: TemporalWorldsApiV1TemporalWorldsGetParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/temporal/worlds?${stringifiedParams}`
+    : `/api/v1/temporal/worlds`;
+};
+
+/**
+ * @summary Temporal Worlds
+ */
+export const temporalWorldsApiV1TemporalWorldsGet = async (
+  params?: TemporalWorldsApiV1TemporalWorldsGetParams,
+  options?: RequestInit,
+  fetchFn?: typeof globalThis.fetch,
+): Promise<temporalWorldsApiV1TemporalWorldsGetResponse> => {
+  const res = await (fetchFn ?? fetch)(
+    getTemporalWorldsApiV1TemporalWorldsGetUrl(params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: temporalWorldsApiV1TemporalWorldsGetResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as temporalWorldsApiV1TemporalWorldsGetResponse;
 };

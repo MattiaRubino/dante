@@ -126,6 +126,10 @@ export const temporalApplyActivityAtomicEditBodySessionDeletionsOneNotPerformedM
 
 export const temporalApplyActivityAtomicEditBodySessionDeletionsOneSessionRefsMax = 101;
 
+export const temporalApplyActivityAtomicEditBodyWorldsOneExpectedMax = 99;
+
+export const temporalApplyActivityAtomicEditBodyWorldsOneRefsMax = 99;
+
 export const TemporalApplyActivityAtomicEditBody = /*#__PURE__*/ zod
   .object({
     core: /*#__PURE__*/ zod.optional(
@@ -1086,6 +1090,27 @@ export const TemporalApplyActivityAtomicEditBody = /*#__PURE__*/ zod
                 ),
               ),
           ),
+        }),
+        /*#__PURE__*/ zod.null(),
+      ]),
+    ),
+    worlds: /*#__PURE__*/ zod.optional(
+      /*#__PURE__*/ zod.union([
+        /*#__PURE__*/ zod.object({
+          expected: /*#__PURE__*/ zod
+            .array(/*#__PURE__*/ zod.string())
+            .check(
+              /*#__PURE__*/ zod.maxLength(
+                temporalApplyActivityAtomicEditBodyWorldsOneExpectedMax,
+              ),
+            ),
+          refs: /*#__PURE__*/ zod
+            .array(/*#__PURE__*/ zod.string())
+            .check(
+              /*#__PURE__*/ zod.maxLength(
+                temporalApplyActivityAtomicEditBodyWorldsOneRefsMax,
+              ),
+            ),
         }),
         /*#__PURE__*/ zod.null(),
       ]),

@@ -76,6 +76,8 @@ export const temporalCreateRecurringRoutineBodyTagRefsMax = 100;
 
 export const temporalCreateRecurringRoutineBodyTitleMax = 300;
 
+export const temporalCreateRecurringRoutineBodyWorldRefsMax = 99;
+
 export const TemporalCreateRecurringRoutineBody = /*#__PURE__*/ zod.object({
   activity_template: /*#__PURE__*/ zod.optional(
     /*#__PURE__*/ zod.union([
@@ -551,6 +553,15 @@ export const TemporalCreateRecurringRoutineBody = /*#__PURE__*/ zod.object({
     .check(
       /*#__PURE__*/ zod.maxLength(temporalCreateRecurringRoutineBodyTitleMax),
     ),
+  world_refs: /*#__PURE__*/ zod.optional(
+    /*#__PURE__*/ zod
+      .array(/*#__PURE__*/ zod.string())
+      .check(
+        /*#__PURE__*/ zod.maxLength(
+          temporalCreateRecurringRoutineBodyWorldRefsMax,
+        ),
+      ),
+  ),
 });
 
 export type TemporalCreateRecurringRoutineBody = zod.input<

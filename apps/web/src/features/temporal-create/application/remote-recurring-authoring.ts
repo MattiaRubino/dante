@@ -137,6 +137,7 @@ export type RecurringActivityTemplate = Readonly<{
 export type CreateRecurringRoutineRequest = Readonly<{
   operationId: string;
   title: string;
+  worldRefs?: readonly string[];
   lifeArea?: TemporalAuthoringLifeAreaInput;
   tagRefs?: readonly string[];
   recurrence: RecurringAuthoringRecurrence;
@@ -148,6 +149,7 @@ export type CreateRecurringRoutineRequest = Readonly<{
 export type CreateRecurringEventRequest = Readonly<{
   operationId: string;
   title: string;
+  worldRefs?: readonly string[];
   lifeArea?: TemporalAuthoringLifeAreaInput;
   description?: string;
   location?: string;
@@ -365,6 +367,7 @@ export function createRemoteRecurringAuthoringDataSource(
       return post('/api/v1/temporal/recurring/routines', {
         operation_id: request.operationId,
         title: request.title,
+        ...(request.worldRefs?.length ? { world_refs: request.worldRefs } : {}),
         life_area: lifeAreaPayload(request.lifeArea) ?? null,
         tag_refs: [...(request.tagRefs ?? [])],
         recurrence: request.recurrence,
@@ -377,6 +380,7 @@ export function createRemoteRecurringAuthoringDataSource(
       return post('/api/v1/temporal/recurring/events', {
         operation_id: request.operationId,
         title: request.title,
+        ...(request.worldRefs?.length ? { world_refs: request.worldRefs } : {}),
         life_area: lifeAreaPayload(request.lifeArea) ?? null,
         description: request.description ?? null,
         location: request.location ?? null,

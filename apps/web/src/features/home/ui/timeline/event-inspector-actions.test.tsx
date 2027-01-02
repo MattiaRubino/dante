@@ -3247,7 +3247,14 @@ describe('Event Inspector actions', () => {
       newExpectedCount: 1,
       protected: [],
     });
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json([])));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        Response.json(
+          url.includes('/temporal/worlds') ? { items: [], selected: [] } : [],
+        ),
+      ),
+    );
     render(
       <RecurringSeriesEditor
         occurrenceRef={occurrenceRef}
@@ -3374,7 +3381,14 @@ describe('Event Inspector actions', () => {
         },
       ],
     });
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json([])));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        Response.json(
+          url.includes('/temporal/worlds') ? { items: [], selected: [] } : [],
+        ),
+      ),
+    );
     render(
       <RecurringSeriesEditor
         occurrenceRef={occurrenceRef}

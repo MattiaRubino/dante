@@ -1,3 +1,7 @@
+import {
+  TemporalWorlds,
+  useWorldLinks,
+} from '../../../temporal/temporal-worlds';
 import { useObjectiveRecordingEdit } from './use-objective-recording-edit';
 import { type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -474,6 +478,7 @@ export function EventInspectorActions({
     }
     if (profile && profileDraft) {
       const changed =
+        !!worldLinks.change ||
         recordingEdit.isCorrecting ||
         profileDraft.title !== profile.title ||
         (profileDraft.description ?? '') !== (profile.description ?? '') ||
@@ -525,6 +530,11 @@ export function EventInspectorActions({
     };
   });
 
+  const worldLinks = useWorldLinks(
+    recurringContext ? 'occurrence' : 'event',
+    recurringContext?.occurrenceRef ?? eventRef,
+    editingProfile && (!recurringContext || editScope === 'only_this'),
+  );
   const prepareObjectives =
     async (): Promise<ActivityObjectiveBatch | null> => {
       const retained = objectiveRows.filter(
@@ -725,6 +735,7 @@ export function EventInspectorActions({
           JSON.stringify(scheduleDraft) !== JSON.stringify(scheduleInitial);
         const reminderChanged = reminderLead !== reminderInitial;
         const structureChanged =
+          !!worldLinks.change ||
           JSON.stringify(agendaDraft) !==
             JSON.stringify(profile.agendaParts ?? []) ||
           (areaSelection || null) !== (profile.lifeAreaRef ?? null) ||
@@ -791,6 +802,7 @@ export function EventInspectorActions({
           changed,
           {
             agendaParts: agendaDraft,
+            ...(worldLinks.change ? { worlds: worldLinks.change } : {}),
             lifeAreaRef: areaSelection || null,
             participants: participantsDraft,
             ...(creatingLocalArea
@@ -918,6 +930,7 @@ export function EventInspectorActions({
         if (
           !profileChanged &&
           !agendaChanged &&
+          !worldLinks.change &&
           !areaChanged &&
           !objectives &&
           !realityChanged &&
@@ -934,6 +947,7 @@ export function EventInspectorActions({
         }
         if (
           agendaChanged ||
+          worldLinks.change ||
           areaChanged ||
           objectives ||
           realityChanged ||
@@ -948,6 +962,7 @@ export function EventInspectorActions({
             {
               ...(profileChanged ? { profile: normalized } : {}),
               ...(agendaChanged ? { agendaParts: agendaDraft } : {}),
+              ...(worldLinks.change ? { worlds: worldLinks.change } : {}),
               ...(areaChanged && areaChoice
                 ? {
                     lifeArea: {
@@ -1618,6 +1633,7 @@ export function EventInspectorActions({
                   ) : null}
                 </div>
               </section>
+              <TemporalWorlds links={worldLinks} />
               <section
                 className="temporal-create-reality-objectives timeline-activity-editor__outcome"
                 aria-label="Configurazione obiettivi"

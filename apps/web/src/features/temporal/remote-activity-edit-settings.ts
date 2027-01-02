@@ -1,3 +1,4 @@
+import { type WorldChange } from './temporal-worlds';
 import {
   serializeRecordingDeletions,
   type SessionRecordingDeletions,
@@ -419,6 +420,7 @@ export function createRemoteActivityEditSettings(
       expectedName: string | null;
       name: string | null;
     }>[];
+    worlds?: WorldChange;
     lifeArea?: Readonly<{
       expectedAssignmentRevision: number;
       lifeAreaRef: string | null;
@@ -543,6 +545,7 @@ export function createRemoteActivityEditSettings(
                 })),
               }
             : {}),
+          ...(edit.worlds ? { worlds: edit.worlds } : {}),
           ...(edit.lifeArea
             ? {
                 life_area: {

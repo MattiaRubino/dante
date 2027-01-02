@@ -678,6 +678,7 @@ function requestBody(
     description: request.description?.trim() || null,
     location: request.location?.trim() || null,
     item_color_code: request.itemColorCode?.toUpperCase() ?? null,
+    ...(request.worldRefs?.length ? { world_refs: request.worldRefs } : {}),
     life_area: lifeAreaPayload(request.lifeArea) ?? null,
     placement:
       request.placement === undefined

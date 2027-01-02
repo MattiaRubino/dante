@@ -1,3 +1,4 @@
+import { type WorldChange } from './temporal-worlds';
 import { createWebFetch } from '../../platform/api/web-fetch';
 import {
   holdTemporalOccurrenceInventoryReview,
@@ -47,6 +48,8 @@ export type RecurringSeriesReview = Readonly<{
 }>;
 
 type Intent = Readonly<{
+  worlds?: WorldChange;
+
   selectedRef: string;
   source: RecurringSeriesSource;
   scope: SeriesScope;
@@ -118,6 +121,7 @@ export function createRemoteRecurringSeriesEdit(
       expected_recurrence_state_ref: intent.source.recurrenceStateRef,
       scope_code: intent.scope,
       recurrence: intent.recurrence,
+      ...(intent.worlds ? { worlds: intent.worlds } : {}),
       structure_snapshot: intent.structure,
       profile_patch: intent.profilePatch,
       ...(fingerprint ? { expected_preview_fingerprint: fingerprint } : {}),

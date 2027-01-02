@@ -1,3 +1,7 @@
+import {
+  TemporalWorlds,
+  useWorldLinks,
+} from '../../../temporal/temporal-worlds';
 import { useSavedAreaColor } from './timeline-organization';
 import { useObjectiveRecordingEdit } from './use-objective-recording-edit';
 import {
@@ -825,6 +829,7 @@ export function ActivityEditPanel({
       (area) =>
         area.name.toLocaleLowerCase() === newAreaName.toLocaleLowerCase(),
     );
+  const worldLinks = useWorldLinks('activity', profile.activityRef);
   const areaDirty =
     areaChoice !== null &&
     (creatingArea ||
@@ -857,6 +862,7 @@ export function ActivityEditPanel({
       (row) => !removedObjectives.includes(row.id) && objectiveChanged(row),
     );
   const dirty =
+    !!worldLinks.change ||
     recordingEdit.isCorrecting ||
     coreDirty ||
     planDirty ||
@@ -1520,6 +1526,7 @@ export function ActivityEditPanel({
           !coreDirty &&
           !planDirty &&
           !lockDirty &&
+          !worldLinks.change &&
           !areaDirty &&
           !objectiveDirty &&
           !nameDirty &&
@@ -1564,6 +1571,7 @@ export function ActivityEditPanel({
                 coreDirty ||
                 planDirty ||
                 lockDirty ||
+                worldLinks.change ||
                 areaDirty ||
                 objectiveDirty ||
                 nameDirty ||
@@ -1685,6 +1693,7 @@ export function ActivityEditPanel({
                     }
                   : {}),
                 ...(renamed.length ? { plannedNames: renamed } : {}),
+                ...(worldLinks.change ? { worlds: worldLinks.change } : {}),
                 ...(areaDirty && areaChoice
                   ? {
                       lifeArea: {
@@ -2742,6 +2751,10 @@ export function ActivityEditPanel({
                 </div>
               </div>
             </section>
+            <TemporalWorlds
+              links={worldLinks}
+              onEdit={() => setPlanOperation(null)}
+            />
             <section
               className="temporal-create-reality-objectives timeline-activity-editor__outcome"
               aria-label="Configurazione obiettivi"

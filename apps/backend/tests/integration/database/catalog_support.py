@@ -4,4 +4,4 @@ Only current-catalog checks share this explicit value. Historical probes
 continue to name their original migration and topology.
 """
 
-CANDIDATE_HEAD = "20270114_254"
+CANDIDATE_HEAD = "20270115_255"

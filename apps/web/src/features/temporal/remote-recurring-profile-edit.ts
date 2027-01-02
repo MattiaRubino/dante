@@ -1,3 +1,4 @@
+import { type WorldChange } from './temporal-worlds';
 import { createWebFetch } from '../../platform/api/web-fetch';
 import {
   createRemoteActivityInspector,
@@ -284,6 +285,7 @@ export function createRemoteRecurringProfileEdit(
       changes: ProfileChanges,
       structure: Readonly<{
         agendaParts: readonly string[];
+        worlds?: WorldChange;
         lifeAreaRef: string | null;
         participants: readonly TemporalCreateEventParticipantDraft[];
         newArea?: Readonly<{ name: string; colorCode: string | null }>;
@@ -331,6 +333,7 @@ export function createRemoteRecurringProfileEdit(
                 ? { color_code: changes.colorCode }
                 : {}),
             },
+            ...(structure.worlds ? { worlds: structure.worlds } : {}),
             structure: {
               agenda_parts: structure.agendaParts,
               life_area_ref: structure.lifeAreaRef,

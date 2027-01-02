@@ -18,6 +18,7 @@ export type TemporalAuthoringBaseRequest = Readonly<{
   description?: string;
   location?: string;
   itemColorCode?: string;
+  worldRefs?: readonly string[];
   lifeArea?: TemporalAuthoringLifeAreaInput;
   placement?: TemporalSchedulePlacementInput;
 }>;

@@ -35,6 +35,7 @@ from dante.modules.temporal.temporal_constraint import (
     SessionMinimumDurationRule,
     _mutate_in_session,
 )
+from dante.modules.temporal.world_links import WorldLinks
 from dante.platform.database.references import (
     NativeRef,
     new_material_state_ref,
@@ -525,6 +526,7 @@ class TemporalAuthoringApplication:
         location: str | None,
         item_color_code: str | None,
         life_area: ResolvedAuthoringLifeArea | None,
+        world_refs: list[UUID] | None = None,
         session_capture_mode: str | None,
         structure_digest: str | None = None,
     ) -> tuple[AuthoredItemView, bool]:
@@ -543,6 +545,10 @@ class TemporalAuthoringApplication:
             session_capture_mode=session_capture_mode,
             structure_digest=structure_digest,
         )
+        if world_refs:
+            fingerprint = _json_fingerprint(
+                {"item": fingerprint, "worlds": list(map(str, world_refs))}
+            )
         row = (
             (
                 await session.execute(
@@ -583,6 +589,7 @@ class TemporalAuthoringApplication:
         location: str | None,
         item_color_code: str | None,
         life_area: ResolvedAuthoringLifeArea | None,
+        world_refs: list[UUID] | None = None,
     ) -> tuple[AuthoredItemView, bool]:
         if life_area is not None and item_color_code is not None:
             raise TemporalAuthoringInputError(
@@ -597,6 +604,10 @@ class TemporalAuthoringApplication:
             location=location,
             color_code=item_color_code,
         )
+        if world_refs:
+            fingerprint = _json_fingerprint(
+                {"item": fingerprint, "worlds": list(map(str, world_refs))}
+            )
         row = (
             (
                 await session.execute(
@@ -635,6 +646,8 @@ class TemporalAuthoringApplication:
         operation_id: str,
         title: str,
         life_area_intent: AuthoringLifeAreaIntent | None,
+        world_account: UUID | None = None,
+        world_refs: list[UUID] | None = None,
         description: str | None,
         location: str | None,
         item_color_code: str | None,
@@ -841,6 +854,7 @@ class TemporalAuthoringApplication:
                         location=normalized_location,
                         item_color_code=normalized_item_color,
                         life_area=life_area,
+                        world_refs=world_refs,
                         session_capture_mode=session_capture_mode,
                         structure_digest=structure_digest,
                     )
@@ -855,8 +869,15 @@ class TemporalAuthoringApplication:
                         location=normalized_location,
                         item_color_code=normalized_item_color,
                         life_area=life_area,
+                        world_refs=world_refs,
                     )
 
+                if world_refs and not replayed:
+                    if world_account is None:
+                        raise TemporalAuthoringInputError("Missing world context.")
+                    await WorldLinks(session, world_account, self_person_ref).replace(
+                        subject_kind, item.subject_native_ref, world_refs
+                    )
                 schedule: EstablishedScheduleView | None = None
                 if placement is not None:
                     schedule = await establish_schedule_in_session(
@@ -1346,6 +1367,8 @@ class TemporalAuthoringApplication:
         operation_id: str,
         title: str,
         life_area_intent: AuthoringLifeAreaIntent | None = None,
+        world_account: UUID | None = None,
+        world_refs: list[UUID] | None = None,
         description: str | None = None,
         location: str | None = None,
         item_color_code: str | None = None,
@@ -1365,6 +1388,8 @@ class TemporalAuthoringApplication:
             operation_id=operation_id,
             title=title,
             life_area_intent=life_area_intent,
+            world_account=world_account,
+            world_refs=world_refs,
             description=description,
             location=location,
             item_color_code=item_color_code,
@@ -1387,6 +1412,8 @@ class TemporalAuthoringApplication:
         operation_id: str,
         title: str,
         life_area_intent: AuthoringLifeAreaIntent | None = None,
+        world_account: UUID | None = None,
+        world_refs: list[UUID] | None = None,
         description: str | None = None,
         location: str | None = None,
         item_color_code: str | None = None,
@@ -1400,6 +1427,8 @@ class TemporalAuthoringApplication:
             operation_id=operation_id,
             title=title,
             life_area_intent=life_area_intent,
+            world_account=world_account,
+            world_refs=world_refs,
             description=description,
             location=location,
             item_color_code=item_color_code,
