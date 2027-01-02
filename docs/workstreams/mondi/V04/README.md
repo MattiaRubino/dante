@@ -1,5 +1,21 @@
 # V04.1 · Strumenti dentro un Mondo
 
+## Seconda proposta · Lavagna e forme del widget
+
+[Apri la prova della lavagna](Dante-Mondi-Lavagna.html) dopo aver scaricato il file. Revisione del 2 gennaio 2027, per discutere insieme V03 e V04.1. La prima proposta rimane disponibile per esaminare le funzioni. La sua disposizione a colonne è stata scartata. La lavagna conserva le coordinate e i vuoti lasciati intenzionalmente. Un widget può essere un quadrante, una curva, un indicatore testuale, un oggetto illustrato o anche una scheda, a seconda del contenuto.
+
+- Selezionare Obiettivo e alternare Quadrante, Traguardo e Cifra. Cambiare l’aspetto conserva i dati. Panoramica e Sintesi usano gli stessi esempi con posizioni e forme indipendenti.
+- Trascinare un widget. Appaiono le guide. La prova applica la [regola di posizionamento V00](../V00/05-frontend.md) su 24 colonne. Un rilascio non valido ripristina la posizione. Se una variante richiede più spazio viene proposto un posto libero vicino, da confermare. Nessun vicino si sposta.
+- Il più laterale permette di inserire una vista con selezione o trascinamento. L’inserimento automatico cerca il primo spazio libero per riga. Sono rappresentate 39 voci con 60 combinazioni fra strumento e forma. Le varianti si scelgono per utilità, senza una quota obbligatoria.
+- Rotella, due dita, pulsanti e trascinamento del fondo modificano soltanto l’inquadratura. Inquadra tutto torna all’insieme degli elementi della pagina attiva. Le frecce della tastiera spostano l’elemento selezionato. Con Fine si passa all’uso. Selezionare il widget apre il dettaglio.
+- Registrare 5 km, cambiare pagina, annullare una modifica di posizione. Il totale rimane 79 km. La cronologia dei dati è separata dalla cronologia della disposizione.
+
+**Limiti della prova** — Dati e modifiche rimangono in memoria fino al ricaricamento. Il tracciato è un’illustrazione. Le copie dello stesso strumento condividono la fonte di esempio. Tre pagine e il limite verticale di 96 righe servono per provare le interazioni. Restano aperti gli ingombri minimi, il comportamento della navigazione su schermi stretti, il salvataggio, le fonti indipendenti e le forme definitive per ogni strumento. Nessuna modifica alla chat o all’app.
+
+Controlli locali in Chromium con dati sintetici su 60 combinazioni alla dimensione iniziale, aggiunta, trascinamento con zoom, collisione, proposta alternativa, correzione della disposizione, registrazione, rotella e gesto a due dita simulato. Verifica visiva su desktop e anteprima mobile. Le prove non sostituiscono la verifica in Dante.
+
+## Prima proposta · Catalogo e dettaglio delle funzioni
+
 [Indice](../README.md) · [Roadmap](../ROADMAP.md) · [Catalogo V00](../V00/catalogo.csv) · [Contratti dello Studio 11](../11/contratti.csv) · [Dati personali](../12/README.md)
 
 **Stato della revisione del 1 gennaio 2027** — Proposta di design da discutere. Il riferimento per l’ingresso resta V01.2. Questo studio anticipa la revisione V04.1 nella roadmap. V01–V03 e i verticali operativi restano da realizzare. La testata del prototipo riprende Dante, la modalità di revisione non è il menu finale. Nessuna nuova esperienza chat.
